@@ -5,11 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 ## [Unreleased] — Rust porting (branch `rust-porting`, work in progress)
 ### Added
 - **Rust core crate (`core/`, v0.1.0)**: `notchlyrics-core` cdylib with a C ABI (`include/notchlyrics_core.h`) for Swift/macOS integration
-  - `fetch_lyrics`: real LRCLIB search (`/api/search`) returning synced LRC (word-tag stripped) or plain lyrics with estimated timing; NetEase/Kugou/Kuwo sources are not implemented yet
+  - `fetch_lyrics`: multi-source fallback LRCLIB -> NetEase (YRC/LRC with roma attach) -> Kugou (base64 LRC, GB18030 fallback) -> Kuwo (lrclist, JS-style search parsing + candidate scoring); synced lyrics preferred, plain lyrics get estimated timing. Note: Kuwo's lyric endpoint intermittently answers 301 for a given IP, so Kuwo results can be flaky while the other sources are stable.
   - LRC parser (`parse_lrc`) with unit tests; the live-network fetch test is `#[ignore]`d
-  - Romanizers: Japanese simplified (particles, sokuon, choonpu); Korean and Mandarin are passthrough placeholders
+  - Romanizers: Japanese simplified (particles, sokuon, choonpu); Korean basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin tone-less pinyin via the `pinyin` crate
   - `CacheManager` JSON persistence with FFI bridge (`cache_manager_*`); the FFI save currently stores an empty-lines entry (existence/freshness marker)
-- **RustBridge.swift**: Swift FFI bridge skeleton (runtime `dlsym` loading, path helpers); not yet wired into AppDelegate
+- **RustBridge.swift**: real `dlopen`/`dlsym` loader (`RustCoreLoader`) implementing fetch/romanize/cache entry points with stub-identical fallback when the library is absent; not yet wired into AppDelegate
 - **build.sh**: optional Rust core build section — correct Rust target triples and `target/<triple>/release/` artifact paths, skips cleanly when `cargo` is absent and never fails the app build
 - **windows/package.json**: `build:rust` script (`cargo build --release --target x86_64-pc-windows-msvc`)
 

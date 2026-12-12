@@ -128,6 +128,534 @@ fn c_string_or_empty(s: &str) -> *const c_char {
     CString::new(s).unwrap_or_else(|_| CString::new("").unwrap()).into_raw()
 }
 
+/// A fetched track normalized across sources: (start_ms, text, romaji) triples.
+struct ParsedTrack {
+    title: String,
+    artist: String,
+    lines: Vec<(i64, String, String)>,
+}
+
+fn romaji_for(text: &str) -> String {
+    if text.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
+        romanize_japanese_str(text)
+    } else {
+        text.to_string()
+    }
+}
+
+fn lines_with_romaji(parsed: Vec<(i64, String)>) -> Vec<(i64, String, String)> {
+    parsed
+        .into_iter()
+        .map(|(ms, text)| {
+            let romaji = romaji_for(&text);
+            (ms, text, romaji)
+        })
+        .collect()
+}
+
+/// Plain (unsynced) lyrics have no timing: estimate 4 seconds per line.
+fn plain_lines(plain: &str) -> Vec<(i64, String)> {
+    plain
+        .lines()
+        .enumerate()
+        .map(|(i, l)| (i as i64 * 4000, l.trim().to_string()))
+        .filter(|(_, t)| !t.is_empty())
+        .collect()
+}
+
+fn fetch_lrclib(client: &reqwest::blocking::Client, artist: &str, title: &str) -> Option<ParsedTrack> {
+    let response = client
+        .get("https://lrclib.net/api/search")
+        .query(&[("track_name", title), ("artist_name", artist)])
+        .send()
+        .ok()?;
+    let entries: Vec<LrcLibEntry> = response.json().ok()?;
+    let entry = entries
+        .iter()
+        .find(|e| e.synced_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+        .or_else(|| {
+            entries
+                .iter()
+                .find(|e| e.plain_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+        })?;
+    let parsed = match entry.synced_lyrics.as_deref() {
+        Some(synced) if !synced.trim().is_empty() => parse_lrc(synced),
+        _ => entry.plain_lyrics.as_deref().map(plain_lines).unwrap_or_default(),
+    };
+    if parsed.is_empty() {
+        return None;
+    }
+    Some(ParsedTrack {
+        title: entry.name.clone().unwrap_or_else(|| title.to_string()),
+        artist: entry.artist_name.clone().unwrap_or_else(|| artist.to_string()),
+        lines: lines_with_romaji(parsed),
+    })
+}
+
+/// Parse NetEase YRC lines (`[startMs,durMs](offMs,durMs,flag)word...`)
+/// into line-level (start_ms, joined text) pairs, skipping credit lines.
+fn parse_yrc(yrc: &str) -> Vec<(i64, String)> {
+    const CREDITS: [&str; 11] = [
+        "作词", "作曲", "编曲", "制作人", "混音", "母带", "和声", "吉他", "贝斯", "鼓", "录音",
+    ];
+    let mut out = Vec::new();
+    for raw in yrc.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('{') || !line.starts_with('[') {
+            continue;
+        }
+        let Some(close) = line.find(']') else { continue };
+        let header = &line[1..close];
+        let Some((start_str, _dur)) = header.split_once(',') else { continue };
+        let Ok(start_ms) = start_str.trim().parse::<i64>() else { continue };
+        let body = &line[close + 1..];
+        let mut text = String::new();
+        let mut rest = body;
+        while let Some(open) = rest.find('(') {
+            let after = &rest[open + 1..];
+            let Some(close2) = after.find(')') else { break };
+            let tag = &after[..close2];
+            let mut parts = tag.split(',');
+            let valid = parts.next().map(|p| p.trim().parse::<i64>().is_ok()).unwrap_or(false)
+                && parts.next().map(|p| p.trim().parse::<i64>().is_ok()).unwrap_or(false);
+            if !valid {
+                break;
+            }
+            let tail = &after[close2 + 1..];
+            let next_open = tail.find('(').unwrap_or(tail.len());
+            text.push_str(&tail[..next_open]);
+            if next_open >= tail.len() {
+                break;
+            }
+            rest = &tail[next_open..];
+        }
+        let text = text.trim().to_string();
+        if text.is_empty() || CREDITS.iter().any(|c| text.starts_with(c)) {
+            continue;
+        }
+        out.push((start_ms, text));
+    }
+    out.sort_by_key(|(ms, _)| *ms);
+    out
+}
+
+/// Extract (id, name, artist) triples from a NetEase search response.
+fn netease_songs(search: &serde_json::Value) -> Vec<(i64, String, String)> {
+    let mut out = Vec::new();
+    if let Some(songs) = search.get("result").and_then(|r| r.get("songs")).and_then(|s| s.as_array()) {
+        for song in songs {
+            let Some(id) = song.get("id").and_then(|v| v.as_i64()) else { continue };
+            let name = song.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let artist = song
+                .get("artists")
+                .and_then(|a| a.as_array())
+                .and_then(|a| a.first())
+                .and_then(|a| a.get("name"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            out.push((id, name, artist));
+        }
+    }
+    out
+}
+
+fn fetch_netease(client: &reqwest::blocking::Client, artist: &str, title: &str) -> Option<ParsedTrack> {
+    let query = format!("{} {}", title, artist);
+    let search: serde_json::Value = client
+        .get("https://music.163.com/api/search/get")
+        .query(&[("s", query.as_str()), ("type", "1"), ("limit", "5")])
+        .header("User-Agent", "Mozilla/5.0")
+        .header("Referer", "https://music.163.com/")
+        .send()
+        .ok()?
+        .json()
+        .ok()?;
+    for (id, name, sartist) in netease_songs(&search).into_iter().take(2) {
+        let payload: serde_json::Value = match client
+            .get("https://music.163.com/api/song/lyric")
+            .query(&[
+                ("os", "pc"),
+                ("id", &id.to_string()),
+                ("lv", "-1"),
+                ("yv", "-1"),
+                ("tv", "-1"),
+                ("rv", "-1"),
+            ])
+            .header("User-Agent", "Mozilla/5.0")
+            .header("Referer", "https://music.163.com/")
+            .send()
+            .and_then(|r| r.json())
+        {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let roma_lines: Vec<(i64, String)> = ["romalrc", "romanlrc", "roma"]
+            .iter()
+            .find_map(|k| payload.get(*k).and_then(|o| o.get("lyric")).and_then(|v| v.as_str()))
+            .map(parse_lrc)
+            .unwrap_or_default();
+        let attach = |parsed: Vec<(i64, String)>| -> Vec<(i64, String, String)> {
+            parsed
+                .into_iter()
+                .map(|(ms, text)| {
+                    let romaji = roma_lines
+                        .iter()
+                        .min_by_key(|(t, _)| (*t - ms).abs())
+                        .filter(|(t, _)| (*t - ms).abs() <= 600)
+                        .map(|(_, s)| s.clone())
+                        .unwrap_or_else(|| romaji_for(&text));
+                    (ms, text, romaji)
+                })
+                .collect()
+        };
+        if let Some(yrc) = payload.get("yrc").and_then(|o| o.get("lyric")).and_then(|v| v.as_str()) {
+            let parsed = parse_yrc(yrc);
+            if !parsed.is_empty() {
+                return Some(ParsedTrack {
+                    title: if name.is_empty() { title.to_string() } else { name },
+                    artist: if sartist.is_empty() { artist.to_string() } else { sartist },
+                    lines: attach(parsed),
+                });
+            }
+        }
+        if let Some(lrc) = payload.get("lrc").and_then(|o| o.get("lyric")).and_then(|v| v.as_str()) {
+            let parsed = parse_lrc(lrc);
+            if !parsed.is_empty() {
+                return Some(ParsedTrack {
+                    title: if name.is_empty() { title.to_string() } else { name },
+                    artist: if sartist.is_empty() { artist.to_string() } else { sartist },
+                    lines: attach(parsed),
+                });
+            }
+        }
+    }
+    None
+}
+
+/// Decode Kugou's base64 LRC payload (UTF-8, falling back to GB18030).
+fn decode_kugou_content(encoded: &str) -> String {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let bytes = match STANDARD.decode(encoded.trim().as_bytes()) {
+        Ok(b) => b,
+        Err(_) => return String::new(),
+    };
+    match String::from_utf8(bytes.clone()) {
+        Ok(s) => s.trim_start_matches('\u{feff}').to_string(),
+        Err(_) => encoding_rs::GB18030.decode(&bytes).0.trim_start_matches('\u{feff}').to_string(),
+    }
+}
+
+fn fetch_kugou(client: &reqwest::blocking::Client, artist: &str, title: &str) -> Option<ParsedTrack> {
+    // Kugou's lyric index is keyed mostly by original-language titles, so
+    // try a few keyword shapes before giving up.
+    let keywords = [
+        format!("{} - {}", artist, title),
+        format!("{} {}", title, artist),
+        title.to_string(),
+    ];
+    for kw in keywords.iter() {
+        let search: serde_json::Value = match client
+            .get("https://lyrics.kugou.com/search")
+            .query(&[("ver", "1"), ("man", "yes"), ("client", "pc"), ("keyword", kw), ("duration", "0")])
+            .header("User-Agent", "Mozilla/5.0")
+            .send()
+            .and_then(|r| r.json())
+        {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let Some(cands) = search.get("candidates").and_then(|c| c.as_array()) else { continue };
+        for item in cands.iter().take(2) {
+            let id_str = match item.get("id") {
+                Some(serde_json::Value::Number(n)) => n.to_string(),
+                Some(serde_json::Value::String(s)) => s.clone(),
+                _ => continue,
+            };
+            let key_str = match item.get("accesskey") {
+                Some(serde_json::Value::String(s)) => s.clone(),
+                _ => continue,
+            };
+            let dl: serde_json::Value = match client
+                .get("https://lyrics.kugou.com/download")
+                .query(&[
+                    ("ver", "1"),
+                    ("client", "pc"),
+                    ("id", &id_str),
+                    ("accesskey", &key_str),
+                    ("fmt", "lrc"),
+                    ("charset", "utf8"),
+                ])
+                .header("User-Agent", "Mozilla/5.0")
+                .send()
+                .and_then(|r| r.json())
+            {
+                Ok(v) => v,
+                Err(_) => continue,
+            };
+            let Some(content) = dl.get("content").and_then(|v| v.as_str()) else { continue };
+            let raw = decode_kugou_content(content);
+            let parsed = parse_lrc(&raw);
+            if parsed.is_empty() {
+                continue;
+            }
+            return Some(ParsedTrack {
+                title: item.get("song").and_then(|v| v.as_str()).unwrap_or(title).to_string(),
+                artist: item.get("singer").and_then(|v| v.as_str()).unwrap_or(artist).to_string(),
+                lines: lines_with_romaji(parsed),
+            });
+        }
+    }
+    None
+}
+
+fn parse_kuwo_lrclist(list: &serde_json::Value) -> Vec<(i64, String)> {
+    let mut out = Vec::new();
+    if let Some(arr) = list.as_array() {
+        for (i, item) in arr.iter().enumerate() {
+            let txt = item.get("lineLyric").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            // Kuwo returns `time` as a JSON string ("5.34") at least as often as a number.
+            let t = match item.get("time") {
+                Some(serde_json::Value::Number(n)) => n.as_f64().unwrap_or(-1.0),
+                Some(serde_json::Value::String(s)) => s.trim().parse::<f64>().unwrap_or(-1.0),
+                _ => -1.0,
+            };
+            if t < 0.0 {
+                continue;
+            }
+            if i == 0 && (txt.contains("词：") || txt.contains("曲：") || txt.contains(" - ")) {
+                continue;
+            }
+            if txt.is_empty() {
+                continue;
+            }
+            out.push(((t * 1000.0).round() as i64, txt));
+        }
+    }
+    out.sort_by_key(|(ms, _)| *ms);
+    out
+}
+
+/// Read a field from a Kuwo search item chunk (JS-object style, single-quoted).
+fn kuwo_read_field(chunk: &str, key: &str) -> String {
+    // Prefer exact quoted keys ('KEY' or "KEY") so AARTIST does not shadow ARTIST.
+    let after_key = {
+        let mut found: Option<usize> = None;
+        for pat in [format!("'{key}'"), format!("\"{key}\"")] {
+            if let Some(pos) = chunk.find(pat.as_str()) {
+                found = Some(pos + pat.len());
+                break;
+            }
+        }
+        match found {
+            Some(p) => p,
+            None => {
+                // Bare key fallback: preceded by { , or whitespace.
+                let bytes = chunk.as_bytes();
+                let mut from = 0usize;
+                let mut got: Option<usize> = None;
+                while let Some(rel) = chunk[from..].find(key) {
+                    let idx = from + rel;
+                    let before_ok = idx == 0 || matches!(bytes[idx - 1], b'{' | b',' | b' ' | b'\t');
+                    if before_ok {
+                        got = Some(idx + key.len());
+                        break;
+                    }
+                    from = idx + key.len();
+                }
+                match got {
+                    Some(p) => p,
+                    None => return String::new(),
+                }
+            }
+        }
+    };
+    let rest = chunk[after_key..].trim_start();
+    let rest = rest
+        .strip_prefix('\'')
+        .or_else(|| rest.strip_prefix('"'))
+        .map(|r| r.trim_start())
+        .unwrap_or(rest);
+    let Some(after_colon) = rest.strip_prefix(':') else { return String::new() };
+    let v = after_colon.trim_start();
+    if v.starts_with('\'') || v.starts_with('"') {
+        let q = v.chars().next().unwrap();
+        if let Some(end) = v[1..].find(q) {
+            return v[1..1 + end].to_string();
+        }
+        return String::new();
+    }
+    let end = v
+        .find(|c: char| c == ',' || c == '}' || c.is_whitespace())
+        .unwrap_or(v.len());
+    v[..end].to_string()
+}
+
+/// Parse a Kuwo search response body into (rid, song, artist) triples.
+///
+/// The endpoint usually returns a JS-like object (single-quoted keys and
+/// values) rather than strict JSON, so fall back to field extraction.
+fn parse_kuwo_search_body(body: &str) -> Vec<(String, String, String)> {
+    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(body) {
+        if let Some(list) = parsed
+            .get("abslist")
+            .or_else(|| parsed.get("data").and_then(|d| d.get("abslist")))
+            .and_then(|v| v.as_array())
+        {
+            let mut out = Vec::new();
+            for item in list {
+                let rid_raw = item.get("MUSICRID").and_then(|v| v.as_str()).unwrap_or("");
+                let Some(rid) = rid_raw
+                    .strip_prefix("MUSIC_")
+                    .or_else(|| rid_raw.strip_prefix("music_"))
+                else {
+                    continue;
+                };
+                if rid.is_empty() {
+                    continue;
+                }
+                out.push((
+                    rid.to_string(),
+                    item.get("SONGNAME").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    item
+                        .get("ARTIST")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .replace('&', ", "),
+                ));
+            }
+            if !out.is_empty() {
+                return out;
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(open_rel) = body[cursor..].find('{') {
+        let open = cursor + open_rel;
+        let Some(close_rel) = body[open..].find('}') else { break };
+        let chunk = &body[open..open + close_rel + 1];
+        cursor = open + close_rel + 1;
+        if !chunk.contains("MUSICRID") {
+            continue;
+        }
+        let rid_raw = kuwo_read_field(chunk, "MUSICRID");
+        let digits: String = rid_raw
+            .chars()
+            .skip_while(|c| !c.is_ascii_digit())
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if digits.is_empty() {
+            continue;
+        }
+        let mut song = kuwo_read_field(chunk, "SONGNAME");
+        if song.is_empty() {
+            song = kuwo_read_field(chunk, "NAME");
+        }
+        let artist = kuwo_read_field(chunk, "ARTIST")
+            .replace("&nbsp;", " ")
+            .replace('&', ", ");
+        out.push((digits, song, artist.trim().to_string()));
+    }
+    out
+}
+
+fn kuwo_score(song: &str, singer: &str, title: &str, artist: &str) -> i32 {
+    let s = song.to_lowercase();
+    let a = singer.to_lowercase();
+    let t = title.to_lowercase();
+    let ar = artist.to_lowercase();
+    let mut sc = 0;
+    if s == t {
+        sc += 4;
+    } else if !s.is_empty() && !t.is_empty() && (s.contains(&t) || t.contains(&s)) {
+        sc += 3;
+    }
+    if !ar.is_empty() && !a.is_empty() {
+        if a == ar {
+            sc += 2;
+        } else if a.contains(&ar) || ar.contains(&a) {
+            sc += 1;
+        }
+    }
+    sc
+}
+
+fn fetch_kuwo(client: &reqwest::blocking::Client, artist: &str, title: &str) -> Option<ParsedTrack> {
+    let kw = format!("{} {}", title, artist);
+    let body: String = client
+        .get("https://search.kuwo.cn/r.s")
+        .query(&[
+            ("all", kw.as_str()),
+            ("ft", "music"),
+            ("pn", "0"),
+            ("rn", "4"),
+            ("rformat", "json"),
+            ("encoding", "utf8"),
+        ])
+        .header("User-Agent", "Mozilla/5.0")
+        .send()
+        .ok()?
+        .text()
+        .ok()?;
+    let mut cands = parse_kuwo_search_body(&body);
+    if cands.is_empty() {
+        return None;
+    }
+    cands.sort_by_key(|(_, song, singer)| std::cmp::Reverse(kuwo_score(song, singer, title, artist)));
+    for (rid, song, singer) in cands.into_iter().take(3) {
+        let payload: serde_json::Value = match client
+            .get("https://m.kuwo.cn/newh5/singles/songinfoandlrc")
+            .query(&[("musicId", &rid)])
+            .header("User-Agent", "Mozilla/5.0")
+            .header("Referer", "https://m.kuwo.cn/")
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8")
+            .send()
+            .and_then(|r| r.json())
+        {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let Some(lrclist) = payload.get("data").and_then(|d| d.get("lrclist")) else { continue };
+        let parsed = parse_kuwo_lrclist(lrclist);
+        if parsed.is_empty() {
+            continue;
+        }
+        return Some(ParsedTrack {
+            title: if song.is_empty() { title.to_string() } else { song },
+            artist: if singer.is_empty() { artist.to_string() } else { singer },
+            lines: lines_with_romaji(parsed),
+        });
+    }
+    None
+}
+
+fn build_c_result(parsed: &ParsedTrack, out: *mut TrackResult) -> i32 {
+    let mut lines: Vec<LyricLine> = Vec::with_capacity(parsed.lines.len());
+    for (i, (ms, text, romaji)) in parsed.lines.iter().enumerate() {
+        let end_ms = parsed.lines.get(i + 1).map(|(next, _, _)| *next).unwrap_or(*ms + 4000);
+        lines.push(LyricLine {
+            start_ms: *ms,
+            end_ms,
+            text: c_string_or_empty(text),
+            romaji: c_string_or_empty(romaji),
+        });
+    }
+    let line_count = lines.len() as i32;
+    let lines_raw = Box::leak(lines.into_boxed_slice()).as_mut_ptr();
+    unsafe {
+        *out = TrackResult {
+            title: c_string_or_empty(&parsed.title),
+            artist: c_string_or_empty(&parsed.artist),
+            lines: lines_raw,
+            line_count,
+        };
+    }
+    0
+}
+
 /// Fetch lyrics for the given artist and title.
 /// 
 /// This is the main entry point called from Swift (via C ABI) or napi-rs (via NaN API). 
@@ -146,6 +674,9 @@ pub extern "C" fn fetch_lyrics(
     out: *mut TrackResult,
 ) -> i32 {
     unsafe {
+        if out.is_null() {
+            return -1;
+        }
         let artist_str = match c_str_to_str(artist) {
             Some(s) => s,
             None => return -1,
@@ -158,7 +689,6 @@ pub extern "C" fn fetch_lyrics(
         let artist_owned = artist_str.to_string();
         let title_owned = title_str.to_string();
 
-        // --- Real LRCLIB fetch (other sources still TODO) ---
         let client = match reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .user_agent("NotchLyrics/2.4.0 (rust-core)")
@@ -167,80 +697,20 @@ pub extern "C" fn fetch_lyrics(
             Ok(c) => c,
             Err(_) => return -2,
         };
-        let response = client
-            .get("https://lrclib.net/api/search")
-            .query(&[("track_name", title_owned.as_str()), ("artist_name", artist_owned.as_str())])
-            .send();
-        let entries: Vec<LrcLibEntry> = match response {
-            Ok(r) => match r.json() {
-                Ok(v) => v,
-                Err(_) => return -2,
-            },
-            Err(_) => return -2,
-        };
-        let entry = entries
-            .iter()
-            .find(|e| e.synced_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
-            .or_else(|| {
-                entries
-                    .iter()
-                    .find(|e| e.plain_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
-            });
-        let entry = match entry {
-            Some(e) => e,
+
+        // Multi-source fallback: LRCLIB -> NetEase -> Kugou -> Kuwo.
+        let track = fetch_lrclib(&client, &artist_owned, &title_owned)
+            .or_else(|| fetch_netease(&client, &artist_owned, &title_owned))
+            .or_else(|| fetch_kugou(&client, &artist_owned, &title_owned))
+            .or_else(|| fetch_kuwo(&client, &artist_owned, &title_owned));
+
+        match track {
+            Some(parsed) => build_c_result(&parsed, out),
             None => {
-                unsafe { *out = std::mem::zeroed::<TrackResult>() };
-                return 1; // not found
+                *out = std::mem::zeroed::<TrackResult>();
+                1 // not found on any source
             }
-        };
-
-        let mut parsed: Vec<(i64, String)> = match entry.synced_lyrics.as_deref() {
-            Some(synced) if !synced.trim().is_empty() => parse_lrc(synced),
-            _ => match entry.plain_lyrics.as_deref() {
-                // Plain lyrics have no timing: estimate 4 seconds per line.
-                Some(plain) => plain
-                    .lines()
-                    .enumerate()
-                    .map(|(i, l)| (i as i64 * 4000, l.trim().to_string()))
-                    .filter(|(_, t)| !t.is_empty())
-                    .collect(),
-                None => Vec::new(),
-            },
-        };
-        if parsed.is_empty() {
-            unsafe { *out = std::mem::zeroed::<TrackResult>() };
-            return 1; // not found / no usable lyrics
         }
-
-        let result_title = entry.name.clone().unwrap_or_else(|| title_owned.clone());
-        let result_artist = entry.artist_name.clone().unwrap_or_else(|| artist_owned.clone());
-
-        let mut lines: Vec<LyricLine> = Vec::with_capacity(parsed.len());
-        for (i, (ms, text)) in parsed.iter().enumerate() {
-            let end_ms = parsed.get(i + 1).map(|(next, _)| *next).unwrap_or(*ms + 4000);
-            let romaji = if text.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
-                romanize_japanese_str(text)
-            } else {
-                text.clone()
-            };
-            lines.push(LyricLine {
-                start_ms: *ms,
-                end_ms,
-                text: c_string_or_empty(text),
-                romaji: c_string_or_empty(&romaji),
-            });
-        }
-        let line_count = lines.len() as i32;
-        let lines_raw = Box::leak(lines.into_boxed_slice()).as_mut_ptr();
-
-        *out = TrackResult {
-            title: c_string_or_empty(&result_title),
-            artist: c_string_or_empty(&result_artist),
-            lines: lines_raw,
-            line_count,
-        };
-
-        0 // success
     }
 }
 
@@ -288,6 +758,18 @@ pub extern "C" fn free_track_result(result: *mut TrackResult) {
 // ============================================================
 // Romanizer: script conversion (M2)
 // ============================================================
+
+/// Free a string allocated by a romanizer FFI function (`romanize_*`).
+/// Null pointers are ignored.
+#[no_mangle]
+pub extern "C" fn notchlyrics_free_string(ptr: *mut c_char) {
+    if ptr.is_null() {
+        return;
+    }
+    unsafe {
+        let _ = CString::from_raw(ptr);
+    }
+}
 
 /// Romanize Japanese text: particle correction, sokuon, chōonpu.
 /// 
@@ -415,10 +897,36 @@ pub extern "C" fn romanize_korean(input: *const c_char) -> *const c_char {
 }
 
 fn romanize_korean_str(s: &str) -> String {
-    // Simplified Korean RR romanization placeholder
-    // Full implementation would decompose Hangul syllables
-    // Basic: return the string as-is, with known mappings for common words
-    s.to_string()
+    // Basic Revised Romanization: decompose Hangul syllables into
+    // initial/medial/final jamo and map each part. Liaison and other
+    // phonological rules across syllable boundaries are not applied.
+    const INITIALS: [&str; 19] = [
+        "g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h",
+    ];
+    const MEDIALS: [&str; 21] = [
+        "a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we",
+        "wi", "yu", "eu", "ui", "i",
+    ];
+    const FINALS: [&str; 28] = [
+        "", "k", "kk", "ks", "n", "nj", "nh", "t", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "p",
+        "bs", "t", "ss", "ng", "t", "t", "k", "t", "p", "t",
+    ];
+    let mut out = String::with_capacity(s.len() * 2);
+    for ch in s.chars() {
+        let code = ch as u32;
+        if (0xac00..=0xd7a3).contains(&code) {
+            let idx = code - 0xac00;
+            let initial = (idx / 588) as usize;
+            let medial = ((idx % 588) / 28) as usize;
+            let final_idx = (idx % 28) as usize;
+            out.push_str(INITIALS[initial]);
+            out.push_str(MEDIALS[medial]);
+            out.push_str(FINALS[final_idx]);
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 /// Romanize Mandarin Chinese text: pinyin (M2).
@@ -442,9 +950,19 @@ pub extern "C" fn romanize_mandarin(input: *const c_char) -> *const c_char {
 }
 
 fn romanize_mandarin_str(s: &str) -> String {
-    // Placeholder: return input as-is for M2 prototype
-    // Full pinyin conversion would need pinyin library or manual mapping
-    s.to_string()
+    use pinyin::ToPinyin;
+    let mut out = String::new();
+    for item in s.to_pinyin().flatten() {
+        let plain = item.plain();
+        if plain.is_empty() {
+            continue;
+        }
+        if !out.is_empty() && !out.ends_with(' ') && !plain.starts_with(' ') {
+            out.push(' ');
+        }
+        out.push_str(plain);
+    }
+    out.trim().to_string()
 }
 
 // ============================================================
@@ -740,6 +1258,79 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_yrc_lines() {
+        let yrc = "[1000,500](1000,400,0)Hello (1400,300,0)world\n[2000,500](2000,500,0)Second line\n[3000,500](3000,500,0)\u{4f5c}\u{8bcd}\u{ff1a}Someone";
+        let parsed = parse_yrc(yrc);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0], (1000, "Hello world".to_string()));
+        assert_eq!(parsed[1], (2000, "Second line".to_string()));
+    }
+
+    #[test]
+    fn test_netease_songs_parse() {
+        let json: serde_json::Value = serde_json::json!({
+            "result": {
+                "songs": [
+                    {"id": 123, "name": "Song A", "artists": [{"name": "Artist A"}]},
+                    {"id": 456, "name": "Song B", "artists": [{"name": "Artist B"}]}
+                ]
+            }
+        });
+        let songs = netease_songs(&json);
+        assert_eq!(songs.len(), 2);
+        assert_eq!(songs[0], (123, "Song A".to_string(), "Artist A".to_string()));
+        assert_eq!(songs[1], (456, "Song B".to_string(), "Artist B".to_string()));
+    }
+
+    #[test]
+    fn test_decode_kugou_content() {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        let utf8_lrc = "[00:01.00]Hello\n[00:02.00]World";
+        let encoded = STANDARD.encode(utf8_lrc.as_bytes());
+        assert_eq!(decode_kugou_content(&encoded), utf8_lrc);
+
+        // GB18030 bytes for "[00:01.00]" + the CJK char U+4E2D (D6 D0).
+        let mut gb_bytes = b"[00:01.00]".to_vec();
+        gb_bytes.extend_from_slice(&[0xD6, 0xD0]);
+        let encoded_gb = STANDARD.encode(&gb_bytes);
+        assert_eq!(decode_kugou_content(&encoded_gb), "[00:01.00]\u{4e2d}");
+    }
+
+    #[test]
+    fn test_parse_kuwo_lrclist() {
+        let list: serde_json::Value = serde_json::json!([
+            {"time": 0, "lineLyric": "\u{8bcd}\u{ff1a}Someone"},
+            {"time": 1.5, "lineLyric": "Hello"},
+            {"time": "2.5", "lineLyric": "StringTime"},
+            {"time": 3.0, "lineLyric": ""}
+        ]);
+        let parsed = parse_kuwo_lrclist(&list);
+        assert_eq!(parsed, vec![(1500, "Hello".to_string()), (2500, "StringTime".to_string())]);
+    }
+
+    #[test]
+    fn test_parse_kuwo_search_body_js_style() {
+        let body = "{'abslist':[{'MUSICRID':'MUSIC_12345','SONGNAME':'SongX','ARTIST':'Singer&nbsp;Y','DURATION':'200'}]}";
+        let out = parse_kuwo_search_body(body);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0], ("12345".to_string(), "SongX".to_string(), "Singer Y".to_string()));
+    }
+
+    #[test]
+    fn test_romanize_korean_rr() {
+        assert_eq!(romanize_korean_str("\u{c548}\u{b155}\u{d558}\u{c138}\u{c694}"), "annyeonghaseyo");
+        assert_eq!(romanize_korean_str("\u{c0ac}\u{b791}\u{d574}\u{c694}"), "saranghaeyo");
+        assert_eq!(romanize_korean_str("\u{b178}\u{b798}"), "norae");
+    }
+
+    #[test]
+    fn test_romanize_mandarin_pinyin() {
+        let out = romanize_mandarin_str("\u{4f60}\u{597d}");
+        assert!(out.contains("ni"), "expected pinyin tone-less 'ni' in {out:?}");
+        assert!(out.contains("hao"), "expected pinyin tone-less 'hao' in {out:?}");
+    }
+
+    #[test]
     fn test_fetch_lyrics_invalid_args() {
         let mut result = unsafe { std::mem::zeroed::<TrackResult>() };
         assert_eq!(
@@ -768,6 +1359,38 @@ mod tests {
         assert!(first.end_ms >= first.start_ms, "line end should not precede start");
 
         free_track_result(&mut result);
+    }
+
+    fn live_client() -> reqwest::blocking::Client {
+        reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .user_agent("NotchLyrics/2.4.0 (rust-core)")
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    #[ignore = "requires network access to music.163.com"]
+    fn test_fetch_netease_live() {
+        let track = fetch_netease(&live_client(), "YOASOBI", "Yoru ni Kakeru");
+        assert!(track.is_some(), "NetEase should return lyrics for a known track");
+        assert!(!track.unwrap().lines.is_empty());
+    }
+
+    #[test]
+    #[ignore = "requires network access to lyrics.kugou.com"]
+    fn test_fetch_kugou_live() {
+        let track = fetch_kugou(&live_client(), "YOASOBI", "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}");
+        assert!(track.is_some(), "Kugou should return lyrics for a known track");
+        assert!(!track.unwrap().lines.is_empty());
+    }
+
+    #[test]
+    #[ignore = "requires network access to kuwo.cn"]
+    fn test_fetch_kuwo_live() {
+        let track = fetch_kuwo(&live_client(), "YOASOBI", "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}");
+        assert!(track.is_some(), "Kuwo should return lyrics for a known track");
+        assert!(!track.unwrap().lines.is_empty());
     }
 
     #[test]

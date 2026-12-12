@@ -2,32 +2,27 @@
 //  RustBridge.swift
 //  NotchLyrics
 //
-//  Created by Rafli on 2026-12-13.
-//  Porting to Rust: https://github.com/Rafli161102/notchlyrics
+//  Swift FFI bridge to the Rust core library (`libnotchlyrics_core.dylib`
+//  on macOS, built by the optional Rust section in build.sh and bundled
+//  into Contents/Resources). The library is loaded at runtime with
+//  dlopen/dlsym; when it is missing every entry point falls back to the
+//  previous stub behavior (empty/nil/-1), so the app works exactly as
+//  before. Not yet wired into AppDelegate — call RustCoreLoader.shared
+//  explicitly when integrating.
+//
+//  Build the Rust library first:
+//    macOS:  cargo build --release --target aarch64-apple-darwin
+//            (or x86_64-apple-darwin)
+//    Linux:  cargo build --release --target x86_64-unknown-linux-gnu
+//    Windows: cargo build --release --target x86_64-pc-windows-msvc
 //
 
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#endif
 
-// MARK: - Rust Core Library Bridge
-//
-// This module provides FFI (Foreign Function Interface) bridges to the Rust core library
-// (`libnotchlyrics-core.dylib` / `.so` / `.dll`). The Rust core handles:
-// - Lyrics fetching from LRCLIB, NetEase, Kugou, Kuwo
-// - LRC/YRC/Enhanced LRC parsing
-// - Japanese/Korean/Romanized text romanization
-// - Persistent cache management
-//
-// Build the Rust library first:
-//   macOS:  cargo build --release --target arm64-apple-darwin (or x86_64-apple-darwin)
-//   Linux:  cargo build --release --target x86_64-unknown-linux-gnu
-//   Windows: cargo build --release --target x86_64-pc-windows-msvc
-//
-// Then copy the built library into the app bundle/Resources:
-//   macOS:  cp target/release/libnotchlyrics-core.dylib ./TouchBarLyrics.app/Contents/Resources/
-//   Linux:  cp target/release/libnotchlyrics-core.so .
-//   Windows: copy target\release\libnotchlyrics-core.dll .\
-
-// MARK: - C Struct Definitions (matching include/notchlyrics_core.h)
+// MARK: - C Struct Layouts (matching include/notchlyrics_core.h)
 
 // A single line of lyrics with timestamps.
 typealias RustLyricLine = (
@@ -45,172 +40,245 @@ typealias RustTrackResult = (
     line_count: Int32
 )
 
-// MARK: - FFI Function Pointers
-//
-// These functions are loaded from the Rust .dylib/.so/.dll at runtime.
-// The Rust library must be compiled with `crate-type = ["cdylib", "napi"]`
-// and exported functions: `fetch_lyrics`, `free_track_result`,
-// `romanize_japanese`, `romanize_korean`, `romanize_mandarin`,
-// `cache_manager_new`, `cache_manager_free`, `cache_manager_save`,
-// `cache_manager_get`, `cache_manager_free_lines`.
+// MARK: - Loaded Core
 
-// Fetch lyrics for the given artist and title from the Rust core library.
-// Returns 0 on success, non-zero on error.
-// The caller must free the result using free_track_result().
+final class RustCoreLoader {
+    static let shared = RustCoreLoader()
+
+    typealias FetchFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutablePointer<RustTrackResult>) -> Int32
+    typealias FreeTrackFn = @convention(c) (UnsafeMutablePointer<RustTrackResult>) -> Void
+    typealias RomanizeFn = @convention(c) (UnsafePointer<CChar>) -> UnsafePointer<CChar>?
+    typealias FreeStringFn = @convention(c) (UnsafeMutablePointer<CChar>) -> Void
+    typealias CacheNewFn = @convention(c) (UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
+    typealias CacheFreeFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
+    typealias CacheSaveFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Int32
+    typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutablePointer<UnsafePointer<RustLyricLine>?>?, UnsafeMutablePointer<Int32>?) -> Int32
+    typealias CacheFreeLinesFn = @convention(c) (UnsafePointer<RustLyricLine>?, Int32) -> Void
+
+    private var handle: UnsafeMutableRawPointer?
+    private(set) var isLoaded = false
+
+    private var fetchFn: FetchFn?
+    private var freeTrackFn: FreeTrackFn?
+    private var romanizeJpFn: RomanizeFn?
+    private var romanizeKrFn: RomanizeFn?
+    private var romanizeZhFn: RomanizeFn?
+    private var freeStringFn: FreeStringFn?
+    private var cacheNewFn: CacheNewFn?
+    private var cacheFreeFn: CacheFreeFn?
+    private var cacheSaveFn: CacheSaveFn?
+    private var cacheGetFn: CacheGetFn?
+    private var cacheFreeLinesFn: CacheFreeLinesFn?
+
+    @discardableResult
+    func load() -> Bool {
+        if isLoaded { return true }
+        let candidates = [
+            rustCoreLibraryPath(),
+            "@executable_path/../Resources/libnotchlyrics_core.dylib",
+            "libnotchlyrics_core.dylib",
+        ]
+        for path in candidates where !path.isEmpty {
+            if let h = dlopen(path, RTLD_NOW) {
+                handle = h
+                break
+            }
+        }
+        guard let h = handle else { return false }
+
+        func symbol<T>(_ name: String) -> T? {
+            guard let sym = dlsym(h, name) else { return nil }
+            return unsafeBitCast(sym, to: T.self)
+        }
+
+        fetchFn = symbol("fetch_lyrics")
+        freeTrackFn = symbol("free_track_result")
+        romanizeJpFn = symbol("romanize_japanese")
+        romanizeKrFn = symbol("romanize_korean")
+        romanizeZhFn = symbol("romanize_mandarin")
+        freeStringFn = symbol("notchlyrics_free_string")
+        cacheNewFn = symbol("cache_manager_new")
+        cacheFreeFn = symbol("cache_manager_free")
+        cacheSaveFn = symbol("cache_manager_save")
+        cacheGetFn = symbol("cache_manager_get")
+        cacheFreeLinesFn = symbol("cache_manager_free_lines")
+        isLoaded = fetchFn != nil && freeTrackFn != nil
+        return isLoaded
+    }
+
+    // Fetch lyrics from the Rust core. On success the caller owns the
+    // Rust-allocated strings/lines in the returned value and must pass
+    // it to freeTrack(_:) exactly once.
+    func fetch(artist: String, title: String) -> RustTrackResult {
+        let empty: RustTrackResult = (title: nil, artist: nil, lines: nil, line_count: 0)
+        guard load(), let fetchFn = fetchFn else { return empty }
+        var result = empty
+        let status = artist.withCString { aPtr in
+            title.withCString { tPtr in
+                withUnsafeMutablePointer(to: &result) { fetchFn(aPtr, tPtr, $0) }
+            }
+        }
+        guard status == 0 else { return empty }
+        return result
+    }
+
+    func freeTrack(_ track: RustTrackResult) {
+        guard let freeTrackFn = freeTrackFn else { return }
+        var copy = track
+        withUnsafeMutablePointer(to: &copy) { freeTrackFn($0) }
+    }
+
+    func romanize(_ input: String, using fn: RomanizeFn?) -> String? {
+        guard load(), let fn = fn else { return nil }
+        let raw: UnsafePointer<CChar>? = input.withCString { fn($0) }
+        guard let raw = raw else { return nil }
+        let value = String(cString: raw)
+        if let freeStringFn = freeStringFn {
+            freeStringFn(UnsafeMutablePointer(mutating: raw))
+        }
+        return value
+    }
+
+    func romanizeJapanese(_ input: String) -> String? {
+        romanize(input, using: romanizeJpFn)
+    }
+
+    func romanizeKorean(_ input: String) -> String? {
+        romanize(input, using: romanizeKrFn)
+    }
+
+    func romanizeMandarin(_ input: String) -> String? {
+        romanize(input, using: romanizeZhFn)
+    }
+
+    func cacheNew(filename: String) -> OpaquePointer? {
+        guard load(), let cacheNewFn = cacheNewFn else { return nil }
+        let raw = filename.withCString { cacheNewFn($0) }
+        return raw.map { OpaquePointer($0) }
+    }
+
+    func cacheFree(_ ptr: OpaquePointer?) {
+        guard let cacheFreeFn = cacheFreeFn, let ptr = ptr else { return }
+        cacheFreeFn(UnsafeMutableRawPointer(ptr))
+    }
+
+    @discardableResult
+    func cacheSave(_ ptr: OpaquePointer?, artist: String, title: String) -> Int32 {
+        guard load(), let cacheSaveFn = cacheSaveFn else { return -1 }
+        let raw = ptr.map { UnsafeMutableRawPointer($0) }
+        return artist.withCString { aPtr in
+            title.withCString { tPtr in
+                cacheSaveFn(raw, aPtr, tPtr)
+            }
+        }
+    }
+
+    func cacheGet(_ ptr: OpaquePointer?, artist: String, title: String)
+        -> (lines: UnsafePointer<RustLyricLine>?, count: Int32, status: Int32)
+    {
+        guard load(), let cacheGetFn = cacheGetFn else { return (nil, 0, -1) }
+        let raw = ptr.map { UnsafeMutableRawPointer($0) }
+        var outLines: UnsafePointer<RustLyricLine>? = nil
+        var outCount: Int32 = 0
+        let status = artist.withCString { aPtr in
+            title.withCString { tPtr in
+                withUnsafeMutablePointer(to: &outLines) { linesPtr in
+                    withUnsafeMutablePointer(to: &outCount) { countPtr in
+                        cacheGetFn(raw, aPtr, tPtr, linesPtr, countPtr)
+                    }
+                }
+            }
+        }
+        return (outLines, outCount, status)
+    }
+
+    func cacheFreeLines(_ lines: UnsafePointer<RustLyricLine>?, count: Int32) {
+        guard let cacheFreeLinesFn = cacheFreeLinesFn else { return }
+        cacheFreeLinesFn(lines, count)
+    }
+}
+
+// MARK: - Top-Level Wrappers (stable surface for future call sites)
+
 func fetchLyrics(artist: String, title: String) -> RustTrackResult {
-    // TODO: Load Rust library dynamically and call fetch_lyrics()
-    // For now, return empty result
-    return (title: nil, artist: nil, lines: nil, line_count: 0)
+    RustCoreLoader.shared.fetch(artist: artist, title: title)
 }
 
-// Free a RustTrackResult previously allocated by fetchLyrics.
-// Must be called to avoid memory leaks (Rust-allocated CStrings).
 func freeTrackResult(_ result: RustTrackResult) {
-    // TODO: Call Rust free_track_result() via FFI
+    RustCoreLoader.shared.freeTrack(result)
 }
 
-// Romanize Japanese text: particle correction (は->wa, へ->e, を->o),
-// sokuon gemination (っ->doubles consonant), chōonpu long vowel marker (ー).
-// Returns romanized string, or nil on error.
 func romanizeJapanese(_ input: String) -> String? {
-    // TODO: Call Rust romanize_japanese() via FFI
-    return nil
+    RustCoreLoader.shared.romanizeJapanese(input)
 }
 
-// Romanize Korean text: Hangul Revised Romanization.
-// Returns romanized string, or nil on error.
 func romanizeKorean(_ input: String) -> String? {
-    // TODO: Call Rust romanize_korean() via FFI
-    return nil
+    RustCoreLoader.shared.romanizeKorean(input)
 }
 
-// Romanize Mandarin Chinese text: pinyin conversion.
-// Returns romanized string, or nil on error.
 func romanizeMandarin(_ input: String) -> String? {
-    // TODO: Call Rust romanize_mandarin() via FFI
-    return nil
+    RustCoreLoader.shared.romanizeMandarin(input)
 }
 
-// Cache manager operations
-
-// Create/opens a cache file and returns an opaque pointer.
-// Must be freed with cacheManagerFree() when done.
 func cacheManagerNew(filename: String) -> OpaquePointer? {
-    // TODO: Call Rust cache_manager_new() via FFI
-    return nil
+    RustCoreLoader.shared.cacheNew(filename: filename)
 }
 
-// Free a CacheManager instance previously allocated by cacheManagerFree().
 func cacheManagerFree(_ ptr: OpaquePointer?) {
-    // TODO: Call Rust cache_manager_free() via FFI
+    RustCoreLoader.shared.cacheFree(ptr)
 }
 
-// Save a cache entry to disk.
-// Returns 0 on success, non-zero on error.
 func cacheManagerSave(_ ptr: OpaquePointer?, artist: String, title: String) -> Int32 {
-    // TODO: Call Rust cache_manager_save() via FFI
-    return -1
+    RustCoreLoader.shared.cacheSave(ptr, artist: artist, title: title)
 }
 
-// Get cached lyrics data.
-// Output parameters: out_lines will be allocated by this function;
-// must be freed via cacheManagerFreeLines().
-// out_line_count: number of lines returned.
-// Returns 0 on success, -1 on error (no cache).
 func cacheManagerGet(_ ptr: OpaquePointer?, artist: String, title: String,
                      out_lines: UnsafeMutablePointer<UnsafePointer<RustLyricLine>?>?,
                      out_line_count: UnsafeMutablePointer<Int32>?) -> Int32 {
-    // TODO: Call Rust cache_manager_get() via FFI
-    return -1
+    guard let outLinesPtr = out_lines, let outCountPtr = out_line_count else { return -1 }
+    let result = RustCoreLoader.shared.cacheGet(ptr, artist: artist, title: title)
+    outLinesPtr.pointee = result.lines
+    outCountPtr.pointee = result.count
+    return result.status
 }
 
-// Free lyric lines array allocated by cacheManagerGet().
 func cacheManagerFreeLines(_ lines: UnsafePointer<RustLyricLine>?, _ count: Int32) {
-    // TODO: Call Rust cache_manager_free_lines() via FFI
-    // Free each line's text and romaji CStrings
+    RustCoreLoader.shared.cacheFreeLines(lines, count: count)
 }
 
 // MARK: - Library Loading
 
-// Load the Rust core library from the app bundle/resources.
-// Returns true on success, false on failure.
-// Should be called once at app launch.
+@discardableResult
 func loadRustCoreLibrary() -> Bool {
-    // TODO: Implement dynamic library loading using DLFCore
-    // On macOS: dlopen("libnotchlyrics-core.dylib", RTLD_NOW)
-    // On Linux: dlopen("libnotchlyrics-core.so", RTLD_NOW)
-    // On Windows: LoadLibrary("notchlyrics-core.dll")
-    return false
+    RustCoreLoader.shared.load()
 }
 
-// Unload the Rust core library.
-// Should be called at app termination.
+// The handle is intentionally kept for the process lifetime; dlclose on
+// termination is unnecessary for a11y of the exit path and risks
+// unloading code that in-flight calls still reference.
 func unloadRustCoreLibrary() {
-    // TODO: Implement dlclose() or FreeLibrary()
 }
 
 // MARK: - Platform-Specific Library Paths
 
-// Returns the path where the Rust .dylib/.so/.dll should be located.
-// On macOS: inside the app bundle Resources folder.
-// On Linux: alongside the executable.
-// On Windows: alongside the executable or in the app directory.
 func rustCoreLibraryPath() -> String {
-    // On macOS (sandboxed app):
-    // "\(NSHomeDirectory())/Applications/TouchBarLyrics.app/Contents/Resources/libnotchlyrics-core.dylib"
-    // Or bundled inside the app:
-    // Bundle.main.resourcePath?.appending("/libnotchlyrics-core.dylib")
-    
-    // For now, return empty string - caller must set up proper path
+    if let resources = Bundle.main.resourcePath {
+        return (resources as NSString).appendingPathComponent("libnotchlyrics_core.dylib")
+    }
     return ""
 }
 
-// MARK: - Example Usage (Commented)
-// 
-// In AppDelegate.swift or a dedicated service class:
-// 
-// ```swift
-// // At app launch:
-// let success = loadRustCoreLibrary()
-// assert(success, "Failed to load Rust core library")
-// 
-// // Fetch lyrics:
-// let result = fetchLyrics(artist: "Yoasobi", title: "Yoru ni Kakeru")
-// if result.line_count > 0 {
-//     let line = result.lines!.pointee
-//     print("LRC: \(String(cString: line.text!))")
-//     print("Romaji: \(String(cString: line.romaji!))")
-// }
-// 
-// // Don't forget to free:
-// freeTrackResult(result)
-// 
-// // Romanize Japanese:
-// if let romaji = romanizeJapanese("こんにちは") {
-//     print("Romanized: \(romaji)")
-// }
-// 
-// // Cache operations:
-// let cachePtr = cacheManagerNew(filename: "notchlyrics-cache.json")
-// let _ = cacheManagerSave(cachePtr, artist: "Yoasobi", title: "Yoru ni Kakeru")
-// let _ = cacheManagerGet(cachePtr, artist: "Yoasobi", title: "Yoru ni Kakeru",
-//                         out_lines: nil, out_line_count: nil)
-// cacheManagerFree(cachePtr)
-// 
-// // At app termination:
-// unloadRustCoreLibrary()
-// ```
-//
 // MARK: - Notes
-// 
+//
 // 1. The Rust library must be built and placed in the correct location
-//    before this bridge can function.
+//    before this bridge can function (build.sh bundles it into
+//    Contents/Resources when cargo is present).
 // 2. All memory ownership follows Rust conventions:
-//    - Strings allocated by Rust must be freed by the corresponding `free_*` function.
+//    - Strings/lines allocated by Rust must be freed by the
+//      corresponding free_* function (freeTrackResult,
+//      notchlyrics_free_string via the romanize wrappers,
+//      cacheManagerFreeLines).
 //    - Swift/Obj-C code must not directly free Rust-allocated memory.
-// 3. Error handling: all FFI functions return error codes;
-//    check return values before using output parameters.
-// 4. Thread safety: the Rust core is thread-safe for concurrent fetching,
-//    but UI updates should happen on the main queue.
-// 5. Fallback: if the Rust library fails to load or returns an error,
-//    the Swift/JS implementations remain active as fallback.
+// 3. Fallback: if the Rust library fails to load, every entry point
+//    returns its previous stub result (empty/nil/-1) and the existing
+//    Swift/JS implementations remain active.

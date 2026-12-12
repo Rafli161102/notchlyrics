@@ -45,4 +45,11 @@ int32_t fetch_lyrics(const char *artist, const char *title, TrackResult *out);
  */
 void free_track_result(TrackResult *result);
 
+/**
+ * Free a string allocated by a romanizer FFI function
+ * (romanize_japanese / romanize_korean / romanize_mandarin).
+ * Null pointers are ignored.
+ */
+void notchlyrics_free_string(char *ptr);
+
 #endif /* NOTCHLYRICS_CORE_H */
