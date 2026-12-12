@@ -780,7 +780,7 @@ final class LyricsParserAndFetcher {
     /// so its score stays below word-timed YRC hits; the existing
     /// finalize path synthesizes word timings and romanization as usual.
     /// When the library is absent this returns immediately with no batch.
-    func fetchRustCoreCandidate(
+    private func fetchRustCoreCandidate(
         token: UUID,
         track: String,
         artist: String,
