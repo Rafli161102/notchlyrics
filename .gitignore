@@ -4,6 +4,7 @@
 .LSOverride
 
 # Build outputs
+target/
 .build/
 DerivedData/
 .build-*

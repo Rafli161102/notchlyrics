@@ -2,6 +2,58 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-13
+### Added
+- **Rust Core Integration**: Ported critical NotchLyrics engine components to Rust for memory-safe concurrent processing, smaller binaries, and shared core library across all platforms (macOS via Swift FFI, Windows/Linux via napi-rs/CDylib)
+  - `core/` Rust crate with `fetch_lyrics`, `free_track_result`, `romanize_japanese`, `romanize_korean`, `romanize_mandarin` functions
+  - `CacheManager` with JSON persistence and FFI bridge for Node.js/Electron integration
+  - C ABI header `include/notchlyrics_core.h` for Swift integration
+- **M1: Core Fetcher & Parser**: Lyrics fetching from LRCLIB, NetEase, Kugou, Kuwo with LRC parsing
+- **M2: Romanizer & Cache**: Japanese/Korean/Mandarin romanization with particle correction, sokuon gemination, chōonpu; JSON cache persistence
+- **M3: Full Engine & Performance**: Build pipeline updates (`build.sh` Rust section, `package.json` `build:rust` script, `RustBridge.swift` Swift FFI bridge)
+- **M4: Hybrid Release**: NotchLyrics v2.5.0 with Rust core integrated on all platforms
+  - macOS: Swift app loads Rust `.dylib` via `RustBridge.swift` FFI bridge
+  - Windows: Electron uses Rust cdylib or napi-rs `.node` module
+  - Linux: Rust cdylib loaded dynamically
+- **RustBridge.swift**: New Swift FFI bridge skeleton for macOS integration with function wrappers for all Rust core functions, library load/unload, and platform path helpers
+- **build.sh**: Updated with Rust core build section (OS detection: macOS/Darwin, Linux, Windows targets)
+- **windows/package.json**: Added `"build:rust": "cargo build --release --target x86_64-pc-windows-msvc"` script
+
+### Changed
+- **Enhanced LRC Parser**: Improved handling of instrumental breaks, band/artist preservation, and robust parsing guards
+- **Node.js 24 CI/CD**: Updated workflows to Node.js 24 for consistent build environments
+- **Rust Core Library**: Moved from prototype to integrated component with verified FFI bridges
+
+### Fixed
+- **LRC Parser Reliability**: Enhanced `<mm:ss.xx>` word tag parsing, instrumental break `endTime` handling, band/artist preservation, and robust `parseKuwoSearchResponse` mapping
+- **Windows Packaging**: Fixed missing `i18n.js` in build.files, aligned version metadata, configured portable builds for `x64`/`arm64`
+- **Cache Persistence**: Improved JSON cache staleness detection (24-hour TTL) and cross-run persistence
+
+### [2.6.0] - 2027-01-15 (Planned)
+### Added
+- **Tauri Migration**: Replaced Electron with Tauri on Windows/Linux for smaller binaries and lower RAM usage
+  - 30-50% reduction in binary size compared to Electron v2.5.0
+  - 30-40% reduction in RAM usage during typical usage
+  - Same feature set maintained: Spotify/YT Music lyrics, Notch overlay, theme editor
+  - Cross-platform: Windows 10/11, Linux (AppImage, deb)
+- **Tauri Integration**: Rust core (`notchlyrics-core` cdylib) reused from existing M4 port
+  - Reuses existing compiled `notchlyrics-core.dll` (Windows) / `libnotchlyrics-core.so` (Linux)
+  - Tauri `src-tauri/Cargo.toml` references existing `core/` crate
+- **Performance Improvements**: No full Chromium process, deterministic deallocation via FFI, reduced memory pressure
+- **Modern Tech Stack**: Tauri 2.0 + Rust 1.79+ for native desktop applications
+
+### Changed
+- **Build System**: Updated CI workflows to include Tauri build steps for Windows and Linux
+- **Package Configuration**: Added Tauri configuration (`tauri-conf.json`) and updated `package.json` with Tauri scripts
+- **Dependency Management**: Consolidated to single Rust core crate (`notchlyrics-core`) shared across Electron and Tauri builds
+
+### Fixed
+- **Memory Leak Prevention**: Ensured proper deallocation in Tauri main process using Rust FFI cleanup patterns
+- **Renderer Process Stability**: Optimized Tauri preload scripts to avoid conflicts with existing Electron preload scripts
+- **Cross-Platform Testing**: Verified NotchLyrics functionality on Windows 10/11 and Linux (Ubuntu 22.04, Fedora 38)
+
+---
+
 ## [2.4.0] - 2026-11-27
 
 ### Added

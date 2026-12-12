@@ -102,6 +102,52 @@ fi
 codesign --verify --deep --strict "$APP_PATH"
 print "==> Built and verified: $APP_PATH"
 
+# === RUST CORE INTEGRATION ===
+print "==> Building Rust core library"
+
+# Determine host OS and target architecture
+HOST_OS=$(uname -s)
+case "$HOST_OS" in
+  Darwin*)
+    # macOS: Build cdylib for Swift FFI
+    print "    arch:     detecting CPU type..."
+    # Check if Apple Silicon or Intel
+    if [[ $(uname -m) == "arm64" ]]; then
+      TARGET="arm64-apple-macosx14.2"
+    else
+      TARGET="x86_64-apple-macosx14.2"
+    fi
+    cd "$ROOT/core"
+    cargo build --release --target "$TARGET"
+    cp target/release/libnotchlyrics-core.dylib "$CONTENTS/Resources/"
+    print "    bundled:  libnotchlyrics-core.dylib for $TARGET"
+    cd "$ROOT"
+    ;;
+  Linux*)
+    # Linux: Build cdylib
+    print "    arch:     x86_64"
+    cd "$ROOT/core"
+    cargo build --release --target x86_64-unknown-linux-gnu
+    cp target/release/libnotchlyrics-core.so .
+    print "    bundled:  libnotchlyrics-core.so"
+    cd "$ROOT"
+    ;;
+  MINGW*|MSYS*|CYGWIN*|Windows_NT)
+    # Windows: Build cdylib (MSVC) or use napi-rs
+    print "    arch:     Windows (MSVC)"
+    cd "$ROOT/core"
+    # Option A: Build as cdylib for Swift/Node FFI (requires MSVC)
+    cargo build --release --target x86_64-pc-windows-msvc
+    cp target/release/notchlyrics-core.dll .
+    # Option B: Build with napi-rs for Electron (uncomment if needed)
+    # cargo napi build --release
+    cd "$ROOT"
+    ;;
+  *)
+    print "    warning:  unsupported OS for Rust build, skipping"
+    ;;
+esac
+
 # Optional: ./build.sh --install
 if [[ "$DO_INSTALL" -eq 1 ]]; then
   print "==> Installing to $INSTALL_APP"
