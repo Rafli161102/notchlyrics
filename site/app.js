@@ -313,7 +313,14 @@
     demoBackingLyric.textContent = line.backing;
     demoBackingLyric.hidden = !line.backing;
 
-    demoArt.textContent = track.badge;
+    if (demoArt.dataset.badge !== track.badge) {
+      demoArt.dataset.badge = track.badge;
+      demoArt.replaceChildren();
+      const artLabel = document.createElement('span');
+      artLabel.className = 'demo-art-label';
+      artLabel.textContent = track.badge;
+      demoArt.appendChild(artLabel);
+    }
     demoTrackTitle.textContent = track.title;
     demoArtistAlbum.textContent = track.artist;
 
@@ -350,6 +357,7 @@
   function setSimPlaying(next) {
     simPlaying = Boolean(next);
     syncPlayButtons();
+    if (demoNotch) demoNotch.classList.toggle('is-playing', simPlaying);
     if (simPlaying) {
       lastTickMs = performance.now();
       if (rafHandle === null) rafHandle = requestAnimationFrame(stepDemo);
@@ -429,6 +437,182 @@
         setNotchExpanded(!demoNotch.classList.contains('expanded'));
       }
     });
+  }
+
+  // --- Luxury motion layer: progress, parallax, tilt, spotlight, waveform ---
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finePointer = window.matchMedia('(pointer: fine)').matches;
+
+  const progressBar = document.getElementById('scroll-progress');
+  const parallaxEls = Array.from(document.querySelectorAll('[data-parallax]'));
+  let scrollTicking = false;
+
+  function onScrollFrame() {
+    scrollTicking = false;
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - window.innerHeight;
+    if (progressBar) {
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      progressBar.style.transform = `scaleX(${ratio})`;
+    }
+    if (!prefersReduced && parallaxEls.length > 0) {
+      const mid = window.innerHeight / 2;
+      parallaxEls.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        const factor = parseFloat(el.dataset.parallax || '0.05');
+        const offset = (rect.top + rect.height / 2 - mid) * -factor;
+        el.style.transform = `translate3d(0, ${offset.toFixed(1)}px, 0)`;
+      });
+    }
+  }
+
+  function requestScrollFrame() {
+    if (!scrollTicking) {
+      scrollTicking = true;
+      requestAnimationFrame(onScrollFrame);
+    }
+  }
+
+  window.addEventListener('scroll', requestScrollFrame, { passive: true });
+  window.addEventListener('resize', requestScrollFrame);
+  onScrollFrame();
+
+  if (finePointer && !prefersReduced) {
+    const stageEl = document.getElementById('preview');
+    const chromeEl = document.getElementById('stage-chrome');
+    if (stageEl && chromeEl) {
+      stageEl.addEventListener('pointermove', (event) => {
+        const rect = chromeEl.getBoundingClientRect();
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        const rotateY = ((px - 0.5) * 5).toFixed(2);
+        const rotateX = ((0.5 - py) * 4).toFixed(2);
+        chromeEl.style.transform = `rotateY(${rotateY}deg) rotateX(${rotateX}deg)`;
+        chromeEl.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        chromeEl.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+      });
+      stageEl.addEventListener('pointerleave', () => {
+        chromeEl.style.transform = '';
+      });
+    }
+
+    document.querySelectorAll('.feature-card, .platform-card').forEach((card) => {
+      card.addEventListener('pointermove', (event) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+        card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+      });
+    });
+
+    if (primaryBtn) {
+      primaryBtn.addEventListener('pointermove', (event) => {
+        const rect = primaryBtn.getBoundingClientRect();
+        const x = ((event.clientX - rect.left) / rect.width - 0.5) * 6;
+        const y = ((event.clientY - rect.top) / rect.height - 0.5) * 4;
+        primaryBtn.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      });
+      primaryBtn.addEventListener('pointerleave', () => {
+        primaryBtn.style.transform = '';
+      });
+    }
+  }
+
+  // Stat count-up when they enter the viewport
+  const counters = document.querySelectorAll('[data-count]');
+  if (counters.length > 0 && !prefersReduced && 'IntersectionObserver' in window) {
+    const counterObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          counterObserver.unobserve(entry.target);
+          const el = entry.target;
+          const target = parseInt(el.dataset.count, 10) || 0;
+          const started = performance.now();
+          const tick = (now) => {
+            const p = Math.min(1, (now - started) / 1100);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = String(Math.round(target * eased));
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+      },
+      { threshold: 0.4 }
+    );
+    counters.forEach((el) => counterObserver.observe(el));
+  }
+
+  // Live spectrum strip (canvas bars, paused off-screen)
+  const waveCanvas = document.getElementById('wave-canvas');
+  if (waveCanvas) {
+    const ctx = waveCanvas.getContext('2d');
+    const capDpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    let waveW = 0;
+    let waveH = 0;
+    let waveVisible = false;
+    let waveRaf = null;
+
+    function drawWave(t) {
+      if (!waveW || !waveH) return;
+      ctx.clearRect(0, 0, waveW, waveH);
+      const step = 5;
+      const count = Math.floor(waveW / step);
+      const base = waveH * 0.66;
+      for (let i = 0; i < count; i++) {
+        const x = i * step;
+        const n1 = 0.5 + 0.5 * Math.sin(i * 0.32 + t * 0.0016) * Math.sin(i * 0.071 - t * 0.0007);
+        const n2 = 0.5 + 0.5 * Math.sin(i * 0.9 - t * 0.0023);
+        const amp = (0.16 + 0.66 * Math.abs(n1 * 0.72 + n2 * 0.28)) * waveH * 0.44;
+        const y = base - amp;
+        const grad = ctx.createLinearGradient(0, y, 0, base);
+        grad.addColorStop(0, 'rgba(246, 218, 132, 0.85)');
+        grad.addColorStop(1, 'rgba(217, 155, 38, 0.07)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, 2, amp);
+      }
+    }
+
+    function waveLoop(t) {
+      drawWave(t);
+      waveRaf = waveVisible && !prefersReduced ? requestAnimationFrame(waveLoop) : null;
+    }
+
+    function startWave() {
+      if (waveRaf === null && waveVisible && !prefersReduced) {
+        waveRaf = requestAnimationFrame(waveLoop);
+      }
+    }
+
+    function resizeWave() {
+      const rect = waveCanvas.parentElement.getBoundingClientRect();
+      waveW = rect.width;
+      waveH = rect.height;
+      waveCanvas.width = Math.max(1, Math.round(waveW * capDpr));
+      waveCanvas.height = Math.max(1, Math.round(waveH * capDpr));
+      ctx.setTransform(capDpr, 0, 0, capDpr, 0, 0);
+      if (prefersReduced) drawWave(1200);
+      else drawWave(performance.now());
+    }
+
+    resizeWave();
+    window.addEventListener('resize', resizeWave);
+
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            waveVisible = entry.isIntersecting;
+            if (waveVisible) startWave();
+          });
+        },
+        { threshold: 0.05 }
+      ).observe(waveCanvas);
+    } else {
+      waveVisible = true;
+    }
+
+    if (prefersReduced) drawWave(1200);
+    else startWave();
   }
 
   // Initialize state cleanly

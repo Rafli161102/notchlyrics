@@ -22,6 +22,7 @@
   <meta name="twitter:description" content="Live word-by-word karaoke lyrics for macOS Touch Bar &amp; Notch, Windows, Linux, and Chrome/Edge/Brave.">
   <meta name="twitter:image" content="https://notchlyrics.mrr.my.id/assets/notchlyrics-banner.svg">
 
+  <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/styles.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -58,6 +59,7 @@
   </div>
 
   <header class="site-header">
+    <div id="scroll-progress" aria-hidden="true"></div>
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="NotchLyrics home">
         <img src="/assets/notchlyrics-icon.svg" alt="" width="34" height="34">
@@ -85,16 +87,19 @@
 
   <main id="main-content">
     <section class="hero" id="top">
+      <div class="hero-disc-wrap" data-parallax="0.05" aria-hidden="true"><div class="hero-disc"></div></div>
+      <p class="hero-side-label" aria-hidden="true">Karaoke sync &middot; 60 fps &middot; 1 : 1.618</p>
       <div class="container hero-grid">
         <div class="hero-copy">
+          <p class="hero-anno" aria-hidden="true"><span>NotchLyrics &mdash; System 2.4.0</span><span>OLED &middot; 60 fps sweep</span></p>
           <p class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
             v2.4.0 release &middot; macOS, Windows, Linux
           </p>
 
-          <h1>
-            Every syllable
-            <span class="grad">lands on the beat.</span>
+          <h1 class="hero-title">
+            <span class="line-mask"><span class="line-inner">Every syllable</span></span>
+            <span class="line-mask"><span class="line-inner">lands on the <em class="serif-accent">beat.</em></span></span>
           </h1>
 
           <p class="hero-lead">
@@ -144,11 +149,11 @@
               <dd>Golden ratio geometry</dd>
             </div>
             <div>
-              <dt>60 fps</dt>
+              <dt><span data-count="60">60</span> fps</dt>
               <dd>rAF lyric sweep</dd>
             </div>
             <div>
-              <dt>5 sources</dt>
+              <dt><span data-count="5">5</span> sources</dt>
               <dd>Raced per track</dd>
             </div>
           </dl>
@@ -157,7 +162,7 @@
         <div class="hero-stage" id="preview" aria-labelledby="preview-heading">
           <div class="stage-glow" aria-hidden="true"></div>
 
-          <div class="stage-chrome">
+          <div class="stage-chrome" id="stage-chrome">
             <div class="stage-header">
               <div>
                 <h2 id="preview-heading" class="stage-title">Notch simulator</h2>
@@ -218,6 +223,11 @@
       </div>
     </section>
 
+    <div class="wave-strip" aria-hidden="true">
+      <span class="wave-strip-label">Live spectrum &mdash; demo</span>
+      <canvas id="wave-canvas"></canvas>
+    </div>
+
     <section class="source-strip" aria-label="Supported lyric sources and media bridges">
       <div class="marquee">
         <div class="marquee-track">
@@ -231,7 +241,7 @@
       <div class="container">
         <div class="section-head">
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Design system</p>
-          <h2>Animation tuned to the same rules as the overlay.</h2>
+          <h2>Animation tuned to the <em class="serif-accent">same rules</em> as the overlay.</h2>
           <p class="section-lead">
             Warm gold ink on pure black, motion that follows the syllable, and a palette lifted from the album art.
             Every effect here mirrors a setting you can change in the app.
@@ -240,7 +250,7 @@
 
         <div class="feature-grid">
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">01</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-audio-lines"></use></svg></span>
               <span class="feature-tag">Sweep</span>
             </div>
@@ -252,7 +262,7 @@
           </article>
 
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">02</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-panel-top"></use></svg></span>
               <span class="feature-tag">Geometry</span>
             </div>
@@ -266,7 +276,7 @@
           </article>
 
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">03</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></span>
               <span class="feature-tag">Palette</span>
             </div>
@@ -281,7 +291,7 @@
           </article>
 
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">04</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg></span>
               <span class="feature-tag">Romaji</span>
             </div>
@@ -295,7 +305,7 @@
           </article>
 
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">05</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
               <span class="feature-tag">Studio</span>
             </div>
@@ -308,7 +318,7 @@
           </article>
 
           <article class="feature-card reveal">
-            <div class="feature-head">
+            <div class="feature-head"><span class="feature-no" aria-hidden="true">06</span>
               <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-waves"></use></svg></span>
               <span class="feature-tag">Audio</span>
             </div>
@@ -327,7 +337,7 @@
         <div class="section-head section-head-split">
           <div>
             <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Platform reality</p>
-            <h2>Native media hooks, no heavy wrapper.</h2>
+            <h2>Native media hooks, <em class="serif-accent">no heavy wrapper.</em></h2>
           </div>
           <p class="section-lead">
             Each desktop target reads playback straight from the operating system, then races lyric sources for the
@@ -337,7 +347,7 @@
 
         <div class="platform-grid">
           <article class="platform-card reveal">
-            <div class="platform-head">
+            <div class="platform-head"><span class="platform-no" aria-hidden="true">01</span>
               <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg></span>
               <h3>macOS 14.2+</h3>
               <span class="platform-chip">Universal</span>
@@ -351,7 +361,7 @@
           </article>
 
           <article class="platform-card reveal">
-            <div class="platform-head">
+            <div class="platform-head"><span class="platform-no" aria-hidden="true">02</span>
               <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
               <h3>Windows 10 / 11</h3>
               <span class="platform-chip">x64 &amp; ARM64</span>
@@ -365,7 +375,7 @@
           </article>
 
           <article class="platform-card reveal">
-            <div class="platform-head">
+            <div class="platform-head"><span class="platform-no" aria-hidden="true">03</span>
               <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
               <h3>Linux X11 / Wayland</h3>
               <span class="platform-chip">AppImage &amp; deb</span>
@@ -379,7 +389,7 @@
           </article>
 
           <article class="platform-card reveal">
-            <div class="platform-head">
+            <div class="platform-head"><span class="platform-no" aria-hidden="true">04</span>
               <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg></span>
               <h3>Chromium extension</h3>
               <span class="platform-chip">Zero build</span>
@@ -394,6 +404,7 @@
         </div>
 
         <div class="pipeline-band reveal">
+          <span class="pipeline-pulse" aria-hidden="true"></span>
           <div class="pipeline-copy">
             <h3>Five lyric sources, raced in parallel</h3>
             <p>
@@ -414,7 +425,7 @@
       <div class="container">
         <div class="section-head">
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Install</p>
-          <h2>Pick your platform.</h2>
+          <h2>Pick your <em class="serif-accent">platform.</em></h2>
           <p class="section-lead">Artifacts below are the ones attached to the latest GitHub release. Builds are unsigned, so expect a first-launch warning on macOS and Windows.</p>
         </div>
 
@@ -616,8 +627,9 @@ sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb</code></pre>
 
     <section class="closing">
       <div class="container closing-inner reveal">
+        <div class="closing-disc" aria-hidden="true"></div>
         <div>
-          <h2>Install the release build.</h2>
+          <h2>Install the <em class="serif-accent">release</em> build.</h2>
           <p>Portable, installer, AppImage, deb, and the universal macOS archive are attached to v2.4.0.</p>
         </div>
         <div class="cta-row">

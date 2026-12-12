@@ -11,6 +11,17 @@ All interface symbols on `notchlyrics.mrr.my.id` are open-source vector icons. N
 
 Lucide icons are inlined as `<symbol>` sprites inside `index.html`. Path data is taken from the upstream repository (`main` branch, ISC licensed) and keeps Lucide's 24x24 viewBox with `stroke="currentColor"`, `stroke-width="1.75"`. The GitHub glyph is a single filled path from Simple Icons.
 
+## Fonts (self-hosted)
+
+| Family | Source | License | Used for |
+| --- | --- | --- | --- |
+| Inter Tight (variable 400–800, incl. italic) | [google/fonts](https://github.com/google/fonts) `ofl/intertight` | SIL Open Font License 1.1 | UI sans, headlines |
+| Instrument Serif (regular + italic) | [google/fonts](https://github.com/google/fonts) `ofl/instrumentserif` | SIL Open Font License 1.1 | Italic serif accent words |
+| JetBrains Mono (variable 400–700) | [google/fonts](https://github.com/google/fonts) `ofl/jetbrainsmono` | SIL Open Font License 1.1 | Mono annotations, labels, timers |
+
+Latin `woff2` subsets are self-hosted under `site/fonts/` and declared in
+`site/fonts.css` with `font-display: swap`. No font is loaded from a third-party CDN.
+
 ## Upstream licenses
 
 **ISC License (Lucide)**
@@ -32,6 +43,13 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
+**SIL Open Font License 1.1 (Inter Tight, Instrument Serif, JetBrains Mono)**
+
+The fonts above are distributed under the SIL Open Font License, Version 1.1.
+Self-hosting the latin subsets is permitted; the font software may not be sold
+by itself. Full license texts ship with the upstream families in the
+`google/fonts` repository.
+
 **CC0 1.0 Universal (Simple Icons)**
 
 Simple Icons releases the SVG path data in this repository to the public domain
@@ -42,5 +60,8 @@ owners; the GitHub mark is used only to link to the project's own repository.
 
 - `assets/notchlyrics-icon.svg` and `assets/notchlyrics-banner.svg` are original
   NotchLyrics artwork (MIT, same as the application).
-- Background orbs, grid, notch bezel, karaoke sweep, equalizer, slider, and
-  marquee are pure CSS: no third-party imagery, no stock photos, no icon fonts.
+- Background orbs, grid, film grain (inline SVG `feTurbulence`), vinyl-disc
+  grooves (CSS repeating gradients), and the spectrum waveform (canvas drawn by
+  `app.js`) are generated in code: no third-party imagery, no stock photos, no
+  icon fonts. The notch bezel, karaoke sweep, equalizer, slider, and marquee
+  are likewise pure CSS.
