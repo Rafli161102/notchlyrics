@@ -204,7 +204,7 @@
           <div class="stage-glow" aria-hidden="true"></div>
 
           <div class="stage-chrome" id="stage-chrome">
-            <div class="stage-header" data-depth="4">
+            <div class="stage-header">
               <div>
                 <h2 id="preview-heading" class="stage-title">Notch simulator</h2>
                 <p class="stage-sub">Hover the notch, or use Play Sweep</p>
@@ -212,9 +212,9 @@
               <span class="stage-ratio">1 : 1.618 OLED</span>
             </div>
 
-            <div class="bezel-canvas" data-depth="10">
+            <div class="bezel-canvas">
               <div class="bezel-reflection" aria-hidden="true"></div>
-              <div id="demo-notch" class="demo-notch style-attached" data-depth="16" tabindex="0" aria-label="Interactive NotchLyrics preview">
+              <div id="demo-notch" class="demo-notch style-attached" tabindex="0" aria-label="Interactive NotchLyrics preview">
                 <div class="demo-upper">
                   <div id="demo-art" class="demo-art" aria-hidden="true">YN</div>
                   <div class="demo-lyrics">
@@ -248,7 +248,7 @@
               </div>
             </div>
 
-            <div class="stage-toolbar" data-depth="6">
+            <div class="stage-toolbar">
               <div class="style-group" role="group" aria-label="Notch display style">
                 <button type="button" class="tool-btn is-active" data-style="attachedBezel" aria-pressed="true">Attached</button>
                 <button type="button" class="tool-btn" data-style="floatingIsland" aria-pressed="false">Floating</button>
@@ -258,6 +258,37 @@
                 <button type="button" class="tool-btn" id="sim-expand" aria-pressed="false">Expand</button>
                 <button type="button" class="tool-btn" id="sim-toggle-play" aria-pressed="false">Play Sweep</button>
               </div>
+            </div>
+
+            <div class="theme-picker">
+              <div class="theme-picker-head">
+                <span class="theme-picker-title">
+                  <svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg>
+                  Accent color
+                </span>
+                <label class="theme-hex-wrap">
+                  <span aria-hidden="true">#</span>
+                  <input type="text" id="theme-hex" maxlength="6" spellcheck="false" autocomplete="off" aria-label="Accent hex value" value="F4D06F">
+                </label>
+              </div>
+              <div class="theme-picker-body">
+                <div class="theme-sv" id="theme-sv" tabindex="0" role="slider" aria-label="Saturation and brightness" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Hue 45, saturation 85%, brightness 69%">
+                  <span class="theme-sv-thumb" id="theme-sv-thumb"></span>
+                </div>
+                <div class="theme-picker-side">
+                  <input type="range" id="theme-hue" class="theme-hue" min="0" max="360" step="1" value="45" aria-label="Hue">
+                  <div class="theme-swatches" role="group" aria-label="Preset accent colors">
+                    <button type="button" class="theme-swatch is-active" data-h="45" data-s="85" data-l="69" style="--sw:#f4d06f" aria-label="Gold preset" aria-pressed="true"></button>
+                    <button type="button" class="theme-swatch" data-h="350" data-s="70" data-l="78" style="--sw:#eea0ad" aria-label="Sakura preset" aria-pressed="false"></button>
+                    <button type="button" class="theme-swatch" data-h="205" data-s="75" data-l="68" style="--sw:#70b8eb" aria-label="Ocean preset" aria-pressed="false"></button>
+                    <button type="button" class="theme-swatch" data-h="160" data-s="60" data-l="65" style="--sw:#70db94" aria-label="Mint preset" aria-pressed="false"></button>
+                    <button type="button" class="theme-swatch" data-h="22" data-s="90" data-l="62" style="--sw:#f58747" aria-label="Ember preset" aria-pressed="false"></button>
+                    <button type="button" class="theme-swatch" data-h="262" data-s="65" data-l="72" style="--sw:#ab89e6" aria-label="Violet preset" aria-pressed="false"></button>
+                    <button type="button" class="theme-swatch" data-h="348" data-s="75" data-l="62" style="--sw:#e75572" aria-label="Crimson preset" aria-pressed="false"></button>
+                  </div>
+                </div>
+              </div>
+              <p class="theme-picker-note">Drag, slide or type a hex — the whole site follows: karaoke ink, spectrum, glows.</p>
             </div>
           </div>
         </div>

@@ -603,33 +603,8 @@
       { passive: true }
     );
 
-    const stageEl = document.getElementById('preview');
-    const chromeEl = document.getElementById('stage-chrome');
-    const stageLayers = stageEl ? Array.from(stageEl.querySelectorAll('[data-depth]')) : [];
-    if (stageEl && chromeEl) {
-      stageEl.addEventListener('pointermove', (event) => {
-        const rect = chromeEl.getBoundingClientRect();
-        const px = (event.clientX - rect.left) / rect.width;
-        const py = (event.clientY - rect.top) / rect.height;
-        const rotateY = ((px - 0.5) * 5).toFixed(2);
-        const rotateX = ((0.5 - py) * 4).toFixed(2);
-        chromeEl.style.transform = `rotateY(${rotateY}deg) rotateX(${rotateX}deg)`;
-        chromeEl.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-        chromeEl.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
-        stageLayers.forEach((layer) => {
-          const depth = parseFloat(layer.dataset.depth || '0');
-          const lx = ((px - 0.5) * depth * 2).toFixed(1);
-          const ly = ((py - 0.5) * depth * 2).toFixed(1);
-          layer.style.transform = `translate3d(${lx}px, ${ly}px, 0)`;
-        });
-      });
-      stageEl.addEventListener('pointerleave', () => {
-        chromeEl.style.transform = '';
-        stageLayers.forEach((layer) => {
-          layer.style.transform = '';
-        });
-      });
-    }
+    // The simulator intentionally does not follow the pointer — only the
+    // background (lyric field above) reacts to it. Cards keep their tilt.
 
     document.querySelectorAll('.feature-card, .platform-card, .closing-inner').forEach((card) => {
       card.addEventListener('pointermove', (event) => {
@@ -708,6 +683,10 @@
     }, 2800);
   }
 
+  // Live accent RGB used by the waveform canvas (kept in sync by the theme picker)
+  let accentRgb = [244, 208, 111];
+  let accentStrongRgb = [217, 155, 38];
+
   // Live spectrum strip (canvas bars, paused off-screen)
   const waveCanvas = document.getElementById('wave-canvas');
   if (waveCanvas) {
@@ -741,8 +720,8 @@
         ampTotal += amp;
         const y = base - amp;
         const grad = ctx.createLinearGradient(0, y, 0, base);
-        grad.addColorStop(0, 'rgba(246, 218, 132, 0.85)');
-        grad.addColorStop(1, 'rgba(217, 155, 38, 0.07)');
+        grad.addColorStop(0, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.85)`);
+        grad.addColorStop(1, `rgba(${accentStrongRgb[0]}, ${accentStrongRgb[1]}, ${accentStrongRgb[2]}, 0.07)`);
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, 2, amp);
       }
@@ -913,6 +892,169 @@
       });
     }
   }
+
+  // --- Accent color picker (Figma-style SV square + hue slider + hex) ---
+  const themeSv = document.getElementById('theme-sv');
+  const themeSvThumb = document.getElementById('theme-sv-thumb');
+  const themeHue = document.getElementById('theme-hue');
+  const themeHex = document.getElementById('theme-hex');
+  const themeSwatches = Array.from(document.querySelectorAll('.theme-swatch'));
+
+  function hslToRgb(h, s, l) {
+    const sn = s / 100;
+    const ln = l / 100;
+    const c = (1 - Math.abs(2 * ln - 1)) * sn;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = ln - c / 2;
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+
+  function rgbToHex(rgb) {
+    return rgb.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  function hexToHsl(hex) {
+    const r = parseInt(hex.slice(0, 2), 16) / 255;
+    const g = parseInt(hex.slice(2, 4), 16) / 255;
+    const b = parseInt(hex.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    let h = 0;
+    let s = 0;
+    if (d > 0) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+      else if (max === g) h = ((b - r) / d + 2) * 60;
+      else h = ((r - g) / d + 4) * 60;
+    }
+    return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+  }
+
+  const themeState = { h: 45, s: 85, l: 69 };
+  try {
+    const saved = JSON.parse(window.localStorage.getItem('notchlyrics-accent') || 'null');
+    if (saved && Number.isFinite(saved.h) && Number.isFinite(saved.s) && Number.isFinite(saved.l)) {
+      themeState.h = ((Math.round(saved.h) % 360) + 360) % 360;
+      themeState.s = Math.min(100, Math.max(0, Math.round(saved.s)));
+      themeState.l = Math.min(95, Math.max(8, Math.round(saved.l)));
+    }
+  } catch (_) {}
+
+  function applyTheme(save = true) {
+    const { h, s, l } = themeState;
+    const rgb = hslToRgb(h, s, l);
+    const softL = Math.min(94, l + 9);
+    const strongL = Math.max(30, l - 17);
+    const strongRgb = hslToRgb(h, Math.min(100, s + 4), strongL);
+    accentRgb = rgb;
+    accentStrongRgb = strongRgb;
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--accent-gold', `hsl(${h} ${s}% ${l}%)`);
+    rootStyle.setProperty('--accent-gold-soft', `hsl(${h} ${s}% ${softL}%)`);
+    rootStyle.setProperty('--accent-gold-strong', `hsl(${h} ${Math.min(100, s + 4)}% ${strongL}%)`);
+    rootStyle.setProperty('--accent-rgb', `${rgb[0]} ${rgb[1]} ${rgb[2]}`);
+    rootStyle.setProperty('--accent-soft-rgb', hslToRgb(h, s, softL).join(' '));
+    rootStyle.setProperty('--accent-strong-rgb', `${strongRgb[0]} ${strongRgb[1]} ${strongRgb[2]}`);
+    rootStyle.setProperty('--accent-backing', `hsl(${(h + 10) % 360} ${s}% ${Math.max(35, l - 6)}%)`);
+    rootStyle.setProperty('--ink-on-gold', l >= 52 ? '#09090b' : '#f6f6f8');
+    rootStyle.setProperty('--sv-hue', `hsl(${h} 100% 50%)`);
+    if (themeHue) themeHue.value = String(h);
+    if (themeHex && document.activeElement !== themeHex) themeHex.value = rgbToHex(rgb);
+    if (themeSvThumb) {
+      themeSvThumb.style.left = `${s}%`;
+      themeSvThumb.style.top = `${100 - l}%`;
+      themeSvThumb.style.background = `hsl(${h} ${s}% ${l}%)`;
+    }
+    if (themeSv) themeSv.setAttribute('aria-valuetext', `Hue ${h}, saturation ${s}%, brightness ${l}%`);
+    themeSwatches.forEach((btn) => {
+      const active = Number(btn.dataset.h) === h && Number(btn.dataset.s) === s && Number(btn.dataset.l) === l;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (save) {
+      try {
+        window.localStorage.setItem('notchlyrics-accent', JSON.stringify(themeState));
+      } catch (_) {}
+    }
+  }
+
+  if (themeSv) {
+    let svDragging = false;
+    const setFromSvEvent = (event) => {
+      const rect = themeSv.getBoundingClientRect();
+      themeState.s = Math.min(100, Math.max(0, Math.round(((event.clientX - rect.left) / rect.width) * 100)));
+      themeState.l = Math.min(100, Math.max(0, Math.round((1 - (event.clientY - rect.top) / rect.height) * 100)));
+      applyTheme();
+    };
+    themeSv.addEventListener('pointerdown', (event) => {
+      svDragging = true;
+      themeSv.setPointerCapture(event.pointerId);
+      setFromSvEvent(event);
+    });
+    themeSv.addEventListener('pointermove', (event) => {
+      if (svDragging) setFromSvEvent(event);
+    });
+    themeSv.addEventListener('pointerup', () => {
+      svDragging = false;
+    });
+    themeSv.addEventListener('pointercancel', () => {
+      svDragging = false;
+    });
+    themeSv.addEventListener('keydown', (event) => {
+      const step = event.shiftKey ? 10 : 2;
+      let handled = true;
+      if (event.key === 'ArrowLeft') themeState.s = Math.max(0, themeState.s - step);
+      else if (event.key === 'ArrowRight') themeState.s = Math.min(100, themeState.s + step);
+      else if (event.key === 'ArrowUp') themeState.l = Math.min(100, themeState.l + step);
+      else if (event.key === 'ArrowDown') themeState.l = Math.max(0, themeState.l - step);
+      else handled = false;
+      if (handled) {
+        event.preventDefault();
+        applyTheme();
+      }
+    });
+  }
+
+  if (themeHue) {
+    themeHue.addEventListener('input', () => {
+      themeState.h = Number(themeHue.value) % 360;
+      applyTheme();
+    });
+  }
+
+  if (themeHex) {
+    themeHex.addEventListener('change', () => {
+      const clean = themeHex.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+        Object.assign(themeState, hexToHsl(clean));
+        applyTheme();
+      } else {
+        themeHex.value = rgbToHex(hslToRgb(themeState.h, themeState.s, themeState.l));
+      }
+    });
+  }
+
+  themeSwatches.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      themeState.h = Number(btn.dataset.h) % 360;
+      themeState.s = Number(btn.dataset.s);
+      themeState.l = Number(btn.dataset.l);
+      applyTheme();
+    });
+  });
+
+  applyTheme(false);
 
   // Initialize state cleanly
   updateDownloadPanel(selectedOS);
