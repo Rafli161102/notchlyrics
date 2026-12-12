@@ -42,20 +42,39 @@ struct RustTrackResult {
     var line_count: Int32
 }
 
+// Swift value types returned by the loader (Rust allocations are
+// converted and freed internally before these are handed out).
+struct LoadedLyricLine {
+    let startMs: Int64
+    let endMs: Int64
+    let text: String
+    let romaji: String
+}
+
+struct LoadedTrack {
+    let title: String
+    let artist: String
+    let lines: [LoadedLyricLine]
+}
+
 // MARK: - Loaded Core
 
 final class RustCoreLoader {
     static let shared = RustCoreLoader()
 
-    typealias FetchFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutablePointer<RustTrackResult>) -> Int32
-    typealias FreeTrackFn = @convention(c) (UnsafeMutablePointer<RustTrackResult>) -> Void
+    // Signatures use raw pointers for the result structs: @convention(c)
+    // function types cannot reference Swift structs through pointers in
+    // argument position, so C structs are accessed via
+    // bindMemory/assumingMemoryBound locally instead.
+    typealias FetchFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer) -> Int32
+    typealias FreeTrackFn = @convention(c) (UnsafeMutableRawPointer) -> Void
     typealias RomanizeFn = @convention(c) (UnsafePointer<CChar>) -> UnsafePointer<CChar>?
     typealias FreeStringFn = @convention(c) (UnsafeMutablePointer<CChar>) -> Void
     typealias CacheNewFn = @convention(c) (UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     typealias CacheFreeFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
     typealias CacheSaveFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Int32
-    typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutablePointer<UnsafePointer<RustLyricLine>?>?, UnsafeMutablePointer<Int32>?) -> Int32
-    typealias CacheFreeLinesFn = @convention(c) (UnsafePointer<RustLyricLine>?, Int32) -> Void
+    typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32
+    typealias CacheFreeLinesFn = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
 
     private var handle: UnsafeMutableRawPointer?
     private(set) var isLoaded = false
@@ -103,26 +122,49 @@ final class RustCoreLoader {
         return isLoaded
     }
 
-    // Fetch lyrics from the Rust core. On success the caller owns the
-    // Rust-allocated strings/lines in the returned value and must pass
-    // it to freeTrack(_:) exactly once.
-    func fetch(artist: String, title: String) -> RustTrackResult {
-        let empty = RustTrackResult(title: nil, artist: nil, lines: nil, line_count: 0)
-        guard load(), let fetchFn = fetchFn else { return empty }
-        var result = empty
+    // Fetch lyrics from the Rust core and convert the result into Swift
+    // value types, freeing the Rust allocations before returning.
+    func fetchTrack(artist: String, title: String) -> LoadedTrack? {
+        guard load(), let fetchFn = fetchFn else { return nil }
+        let byteCount = MemoryLayout<RustTrackResult>.size
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: byteCount, alignment: MemoryLayout<RustTrackResult>.alignment)
+        _ = memset(raw, 0, byteCount)
         let status = artist.withCString { aPtr in
             title.withCString { tPtr in
-                withUnsafeMutablePointer(to: &result) { fetchFn(aPtr, tPtr, $0) }
+                fetchFn(aPtr, tPtr, raw)
             }
         }
-        guard status == 0 else { return empty }
-        return result
+        guard status == 0 else {
+            raw.deallocate()
+            return nil
+        }
+        let result = raw.assumingMemoryBound(to: RustTrackResult.self).pointee
+        let loaded = LoadedTrack(
+            title: result.title.map { String(cString: $0) } ?? title,
+            artist: result.artist.map { String(cString: $0) } ?? artist,
+            lines: convertLines(result.lines, count: result.line_count)
+        )
+        if let freeTrackFn = freeTrackFn {
+            freeTrackFn(raw)
+        }
+        raw.deallocate()
+        return loaded
     }
 
-    func freeTrack(_ track: RustTrackResult) {
-        guard let freeTrackFn = freeTrackFn else { return }
-        var copy = track
-        withUnsafeMutablePointer(to: &copy) { freeTrackFn($0) }
+    private func convertLines(_ lines: UnsafePointer<RustLyricLine>?, count: Int32) -> [LoadedLyricLine] {
+        guard let lines = lines, count > 0 else { return [] }
+        var out: [LoadedLyricLine] = []
+        out.reserveCapacity(Int(count))
+        for i in 0..<Int(count) {
+            let line = lines.advanced(by: i).pointee
+            out.append(LoadedLyricLine(
+                startMs: line.start_ms,
+                endMs: line.end_ms,
+                text: line.text.map { String(cString: $0) } ?? "",
+                romaji: line.romaji.map { String(cString: $0) } ?? ""
+            ))
+        }
+        return out
     }
 
     func romanize(_ input: String, using fn: RomanizeFn?) -> String? {
@@ -170,40 +212,34 @@ final class RustCoreLoader {
         }
     }
 
-    func cacheGet(_ ptr: OpaquePointer?, artist: String, title: String)
-        -> (lines: UnsafePointer<RustLyricLine>?, count: Int32, status: Int32)
-    {
-        guard load(), let cacheGetFn = cacheGetFn else { return (nil, 0, -1) }
-        let raw = ptr.map { UnsafeMutableRawPointer($0) }
+    func cacheGet(_ ptr: OpaquePointer?, artist: String, title: String) -> (lines: [LoadedLyricLine], status: Int32) {
+        guard load(), let cacheGetFn = cacheGetFn else { return ([], -1) }
+        let rawPtr = ptr.map { UnsafeMutableRawPointer($0) }
         var outLines: UnsafePointer<RustLyricLine>? = nil
         var outCount: Int32 = 0
         let status = artist.withCString { aPtr in
             title.withCString { tPtr in
                 withUnsafeMutablePointer(to: &outLines) { linesPtr in
                     withUnsafeMutablePointer(to: &outCount) { countPtr in
-                        cacheGetFn(raw, aPtr, tPtr, linesPtr, countPtr)
+                        cacheGetFn(rawPtr, aPtr, tPtr, UnsafeMutableRawPointer(linesPtr), UnsafeMutableRawPointer(countPtr))
                     }
                 }
             }
         }
-        return (outLines, outCount, status)
+        guard status == 0 else { return ([], status) }
+        let lines = convertLines(outLines, count: outCount)
+        if let cacheFreeLinesFn = cacheFreeLinesFn {
+            cacheFreeLinesFn(outLines.map { UnsafeMutableRawPointer($0) }, outCount)
+        }
+        return (lines, status)
     }
-
-    func cacheFreeLines(_ lines: UnsafePointer<RustLyricLine>?, count: Int32) {
-        guard let cacheFreeLinesFn = cacheFreeLinesFn else { return }
-        cacheFreeLinesFn(lines, count)
-    }
 }
 
-// MARK: - Top-Level Wrappers (stable surface for future call sites)
-
-func fetchLyrics(artist: String, title: String) -> RustTrackResult {
-    RustCoreLoader.shared.fetch(artist: artist, title: title)
-}
-
-func freeTrackResult(_ result: RustTrackResult) {
-    RustCoreLoader.shared.freeTrack(result)
-}
+// MARK: - Top-Level Romanize Wrappers
+//
+// Fetch/cache entry points live on RustCoreLoader (fetchTrack/cacheGet
+// return Swift value types and free Rust allocations internally), so
+// there are intentionally no free-function wrappers for them here.
 
 func romanizeJapanese(_ input: String) -> String? {
     RustCoreLoader.shared.romanizeJapanese(input)
@@ -215,32 +251,6 @@ func romanizeKorean(_ input: String) -> String? {
 
 func romanizeMandarin(_ input: String) -> String? {
     RustCoreLoader.shared.romanizeMandarin(input)
-}
-
-func cacheManagerNew(filename: String) -> OpaquePointer? {
-    RustCoreLoader.shared.cacheNew(filename: filename)
-}
-
-func cacheManagerFree(_ ptr: OpaquePointer?) {
-    RustCoreLoader.shared.cacheFree(ptr)
-}
-
-func cacheManagerSave(_ ptr: OpaquePointer?, artist: String, title: String) -> Int32 {
-    RustCoreLoader.shared.cacheSave(ptr, artist: artist, title: title)
-}
-
-func cacheManagerGet(_ ptr: OpaquePointer?, artist: String, title: String,
-                     out_lines: UnsafeMutablePointer<UnsafePointer<RustLyricLine>?>?,
-                     out_line_count: UnsafeMutablePointer<Int32>?) -> Int32 {
-    guard let outLinesPtr = out_lines, let outCountPtr = out_line_count else { return -1 }
-    let result = RustCoreLoader.shared.cacheGet(ptr, artist: artist, title: title)
-    outLinesPtr.pointee = result.lines
-    outCountPtr.pointee = result.count
-    return result.status
-}
-
-func cacheManagerFreeLines(_ lines: UnsafePointer<RustLyricLine>?, _ count: Int32) {
-    RustCoreLoader.shared.cacheFreeLines(lines, count: count)
 }
 
 // MARK: - Library Loading
