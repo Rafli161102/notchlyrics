@@ -25,20 +25,22 @@ import Darwin
 // MARK: - C Struct Layouts (matching include/notchlyrics_core.h)
 
 // A single line of lyrics with timestamps.
-typealias RustLyricLine = (
-    start_ms: Int64,
-    end_ms: Int64,
-    text: UnsafePointer<CChar>?,
-    romaji: UnsafePointer<CChar>?
-)
+// Plain structs (not tuple typealiases) so they are representable in
+// @convention(c) function types and layout-compatible with the C header.
+struct RustLyricLine {
+    var start_ms: Int64
+    var end_ms: Int64
+    var text: UnsafePointer<CChar>?
+    var romaji: UnsafePointer<CChar>?
+}
 
 // Result of a lyrics search/fetch operation.
-typealias RustTrackResult = (
-    title: UnsafePointer<CChar>?,
-    artist: UnsafePointer<CChar>?,
-    lines: UnsafePointer<RustLyricLine>?,
-    line_count: Int32
-)
+struct RustTrackResult {
+    var title: UnsafePointer<CChar>?
+    var artist: UnsafePointer<CChar>?
+    var lines: UnsafePointer<RustLyricLine>?
+    var line_count: Int32
+}
 
 // MARK: - Loaded Core
 
@@ -86,22 +88,17 @@ final class RustCoreLoader {
         }
         guard let h = handle else { return false }
 
-        func symbol<T>(_ name: String) -> T? {
-            guard let sym = dlsym(h, name) else { return nil }
-            return unsafeBitCast(sym, to: T.self)
-        }
-
-        fetchFn = symbol("fetch_lyrics")
-        freeTrackFn = symbol("free_track_result")
-        romanizeJpFn = symbol("romanize_japanese")
-        romanizeKrFn = symbol("romanize_korean")
-        romanizeZhFn = symbol("romanize_mandarin")
-        freeStringFn = symbol("notchlyrics_free_string")
-        cacheNewFn = symbol("cache_manager_new")
-        cacheFreeFn = symbol("cache_manager_free")
-        cacheSaveFn = symbol("cache_manager_save")
-        cacheGetFn = symbol("cache_manager_get")
-        cacheFreeLinesFn = symbol("cache_manager_free_lines")
+        if let sym = dlsym(h, "fetch_lyrics") { fetchFn = unsafeBitCast(sym, to: FetchFn.self) }
+        if let sym = dlsym(h, "free_track_result") { freeTrackFn = unsafeBitCast(sym, to: FreeTrackFn.self) }
+        if let sym = dlsym(h, "romanize_japanese") { romanizeJpFn = unsafeBitCast(sym, to: RomanizeFn.self) }
+        if let sym = dlsym(h, "romanize_korean") { romanizeKrFn = unsafeBitCast(sym, to: RomanizeFn.self) }
+        if let sym = dlsym(h, "romanize_mandarin") { romanizeZhFn = unsafeBitCast(sym, to: RomanizeFn.self) }
+        if let sym = dlsym(h, "notchlyrics_free_string") { freeStringFn = unsafeBitCast(sym, to: FreeStringFn.self) }
+        if let sym = dlsym(h, "cache_manager_new") { cacheNewFn = unsafeBitCast(sym, to: CacheNewFn.self) }
+        if let sym = dlsym(h, "cache_manager_free") { cacheFreeFn = unsafeBitCast(sym, to: CacheFreeFn.self) }
+        if let sym = dlsym(h, "cache_manager_save") { cacheSaveFn = unsafeBitCast(sym, to: CacheSaveFn.self) }
+        if let sym = dlsym(h, "cache_manager_get") { cacheGetFn = unsafeBitCast(sym, to: CacheGetFn.self) }
+        if let sym = dlsym(h, "cache_manager_free_lines") { cacheFreeLinesFn = unsafeBitCast(sym, to: CacheFreeLinesFn.self) }
         isLoaded = fetchFn != nil && freeTrackFn != nil
         return isLoaded
     }
@@ -110,7 +107,7 @@ final class RustCoreLoader {
     // Rust-allocated strings/lines in the returned value and must pass
     // it to freeTrack(_:) exactly once.
     func fetch(artist: String, title: String) -> RustTrackResult {
-        let empty: RustTrackResult = (title: nil, artist: nil, lines: nil, line_count: 0)
+        let empty = RustTrackResult(title: nil, artist: nil, lines: nil, line_count: 0)
         guard load(), let fetchFn = fetchFn else { return empty }
         var result = empty
         let status = artist.withCString { aPtr in
