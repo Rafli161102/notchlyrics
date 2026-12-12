@@ -2,6 +2,22 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] — Rust porting (branch `rust-porting`, work in progress)
+### Added
+- **Rust core crate (`core/`, v0.1.0)**: `notchlyrics-core` cdylib with a C ABI (`include/notchlyrics_core.h`) for Swift/macOS integration
+  - `fetch_lyrics`: real LRCLIB search (`/api/search`) returning synced LRC (word-tag stripped) or plain lyrics with estimated timing; NetEase/Kugou/Kuwo sources are not implemented yet
+  - LRC parser (`parse_lrc`) with unit tests; the live-network fetch test is `#[ignore]`d
+  - Romanizers: Japanese simplified (particles, sokuon, choonpu); Korean and Mandarin are passthrough placeholders
+  - `CacheManager` JSON persistence with FFI bridge (`cache_manager_*`); the FFI save currently stores an empty-lines entry (existence/freshness marker)
+- **RustBridge.swift**: Swift FFI bridge skeleton (runtime `dlsym` loading, path helpers); not yet wired into AppDelegate
+- **build.sh**: optional Rust core build section — correct Rust target triples and `target/<triple>/release/` artifact paths, skips cleanly when `cargo` is absent and never fails the app build
+- **windows/package.json**: `build:rust` script (`cargo build --release --target x86_64-pc-windows-msvc`)
+
+### Notes
+- This is **not a release**: `VERSION` remains 2.4.0 and the shipped macOS/Windows/Linux apps still use their existing Swift/JS engines. The Rust core is opt-in until the port is complete and verified on each platform.
+
+---
+
 ## [2.4.0] - 2026-11-27
 
 ### Added
