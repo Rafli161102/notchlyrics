@@ -1,12 +1,12 @@
 # Rust Porting Milestones
 
 **Branch:** `rust-porting`  
-**Status:** WIP on the `rust-porting` branch — Rust core crate in progress (not released; see per-milestone status below)
+**Status:** WIP on the `rust-porting` branch — Rust core crate in progress (not released; multi-source fetch and Swift loader implemented, see per-milestone status below)
 
 ---
 
 ## M1: Core Fetcher & Parser (LRCLIB implemented; other sources TODO)
-**Status:** Rust code in `core/`; `fetch_lyrics` performs a real LRCLIB search and parses synced LRC. NetEase/Kugou/Kuwo fetching is not implemented yet.
+**Status:** Rust code in `core/`; `fetch_lyrics` tries LRCLIB, NetEase (YRC/LRC + roma attach), Kugou (base64 LRC with GB18030 fallback), then Kuwo (lrclist with JS-style search parsing and candidate scoring). Kuwo's lyric endpoint intermittently returns 301 for a given IP, so Kuwo results can be flaky while the other sources are stable.
 - `core/Cargo.toml` — Dependencies: `reqwest` (blocking), `serde`, `serde_json`, `regex`, `unicode-segmentation`, `serde_urlencoded`
 - `core/src/lib.rs` — FFI functions: `fetch_lyrics`, `free_track_result`; LRC parser `parse_lrc` (word-tags stripped)
 - Structures: `LyricLine`, `TrackResult` (repr C for FFI)
@@ -16,7 +16,7 @@
 ---
 
 ## M2: Romanizer & Cache (partial — placeholders noted)
-**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean and Mandarin romanizers are passthrough placeholders. Cache FFI save stores an empty-lines entry (existence/freshness marker) because the C ABI carries only artist/title.
+**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache FFI save stores an empty-lines entry (existence/freshness marker) because the C ABI carries only artist/title.
 - Romanizer functions: `romanize_japanese`, `romanize_korean`, `romanize_mandarin`
 - CacheManager with JSON persistence: `new()`, `get()`, `save()`, `exists_tl()`
 - FFI bridge functions: `cache_manager_new`, `cache_manager_free`, `cache_manager_save`, `cache_manager_get`, `cache_manager_free_lines`
@@ -52,16 +52,16 @@
 
 **Deliverables:**
 - ⏳ No v2.5.0 release: `VERSION` remains 2.4.0; the Rust core is opt-in until the port is complete and verified per platform
-- ⏳ macOS: `build.sh` can bundle the Rust `.dylib`; `RustBridge.swift` is not yet wired into AppDelegate
+- ⏳ macOS: `build.sh` can bundle the Rust `.dylib`; `RustBridge.swift` now has a real `dlopen` loader with stub-identical fallback, but is not yet wired into AppDelegate
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
 - ✅ CHANGELOG entry documenting Rust porting (now under [Unreleased], not a release)
 - ⏳ Existing app tests unaffected (Rust core is not called by the shipped apps yet)
 
 **M4 Status Summary:**
-- **Rust Core (WIP)**: `core/` cdylib skeleton — LRCLIB fetch + LRC parsing implemented and `cargo check`/`cargo test` green locally; NetEase/Kugou/Kuwo fetching not implemented yet
-- **Romanizers**: Japanese simplified; Korean/Mandarin passthrough placeholders
-- **macOS**: `RustBridge.swift` skeleton exists (runtime dlsym loading); not wired into AppDelegate
+- **Rust Core (WIP)**: `core/` cdylib — LRCLIB/NetEase/Kugou/Kuwo fetch implemented with `cargo check`/`cargo test` green locally (Kuwo endpoint intermittently 301s from a given IP)
+- **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
+- **macOS**: `RustBridge.swift` has a real `dlopen`/`dlsym` loader with stub-identical fallback; not wired into AppDelegate
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
 - **Not released**: no v2.5.0 — `VERSION` remains 2.4.0 and `main` is unchanged until this branch is reviewed and merged
 
@@ -87,8 +87,8 @@
 
 | Milestone | Code Complete | Build Pipeline | Rust Tested | Status |
 |-----------|--------------|----------------|-------------|--------|
-| **M1** | LRCLIB fetch + LRC parser | — | ✅ `cargo check`/`cargo test` (local) | Other sources TODO |
-| **M2** | Partial (JP simplified; KR/Mandarin placeholders) | — | ✅ `cargo test` (local) | Cache FFI marker semantics |
+| **M1** | LRCLIB/NetEase/Kugou/Kuwo fetch + LRC/YRC parsing | — | ✅ `cargo check`/`cargo test` (local) | Kuwo endpoint intermittent |
+| **M2** | Partial (JP simplified; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Cache FFI marker semantics |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
 | **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
 | **M5** | 📋 Documentation only | — | — | No Tauri code yet |
