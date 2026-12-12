@@ -46,10 +46,66 @@ $manager = Await-WinRT ([Windows.Media.Control.GlobalSystemMediaTransportControl
 $lastThumbKey = ""
 $lastThumbData = ""
 
-# Handle optional command mode: win_smtc.ps1 -Command toggle|next|previous
+# Pick the session that best represents "what the user is actually playing right now".
+# This fixes Windows reporting a paused/non-music tab as the "current" session while
+# a real player (Spotify, browser music tab, VLC, Apple Music, ...) is playing.
+function Select-BestSession {
+  $sessions = @($manager.GetSessions())
+  if ($sessions.Count -eq 0) { return $null }
+
+  $best = $null
+  $bestScore = [double]::NegativeInfinity
+  $bestProps = $null
+
+  foreach ($s in $sessions) {
+    try {
+      $props = Await-WinRT ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $title = [string]$props.Title
+      if ([string]::IsNullOrWhiteSpace($title)) { continue }
+
+      $playback = $s.GetPlaybackInfo()
+      $timeline = $s.GetTimelineProperties()
+      $duration = [Math]::Max(0, $timeline.EndTime.TotalSeconds - $timeline.StartTime.TotalSeconds)
+      $artist = [string]$props.Artist
+
+      $score = 0.0
+      if ($playback.PlaybackStatus -eq [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus]::Playing) {
+        $score += 100
+      } else {
+        $score += 10
+      }
+      if (-not [string]::IsNullOrWhiteSpace($artist)) { $score += 30 }
+      if ($duration -ge 30) { $score += 25 }
+      elseif ($duration -gt 0 -and $duration -le 15) { $score -= 55 }   # ads / short clips
+      if ($duration -le 0) { $score -= 10 }
+      # Prefer whichever session most recently reported a timeline update.
+      if ($timeline.LastUpdatedTime.Year -gt 2000) {
+        $ageSec = ([DateTimeOffset]::UtcNow - $timeline.LastUpdatedTime).TotalSeconds
+        if ($ageSec -ge 0 -and $ageSec -lt 5) { $score += 15 }
+        elseif ($ageSec -ge 30) { $score -= 10 }
+      }
+
+      if ($score -gt $bestScore) {
+        $bestScore = $score
+        $best = $s
+        $bestProps = $props
+      }
+    } catch {
+      continue
+    }
+  }
+
+  if ($null -eq $best) { return $null }
+  return @{ Session = $best; Props = $bestProps }
+}
+
+# Handle optional command mode: win_smtc.ps1 toggle|next|previous
+# Commands must target the same session the overlay is showing (the actively
+# playing one), not whatever Windows reports as "current" (often a stale tab).
 if ($args.Count -ge 1 -and $args[0] -in @("toggle", "next", "previous")) {
-  $session = $manager.GetCurrentSession()
-  if ($null -ne $session) {
+  $pickedCmd = Select-BestSession
+  if ($null -ne $pickedCmd) {
+    $session = $pickedCmd.Session
     if ($args[0] -eq "toggle") { $null = Await-WinRT ($session.TryTogglePlayPauseAsync()) ([bool]) }
     elseif ($args[0] -eq "next") { $null = Await-WinRT ($session.TrySkipNextAsync()) ([bool]) }
     elseif ($args[0] -eq "previous") { $null = Await-WinRT ($session.TrySkipPreviousAsync()) ([bool]) }
@@ -59,11 +115,14 @@ if ($args.Count -ge 1 -and $args[0] -in @("toggle", "next", "previous")) {
 
 while ($true) {
   try {
-    $session = $manager.GetCurrentSession()
-    if ($null -eq $session) {
+    $picked = Select-BestSession
+    if ($null -eq $picked) {
       Write-Output '{"playing":false,"title":"","artist":"","album":"","duration":0,"elapsed":0,"appId":"","artworkUrl":""}'
+      $lastThumbKey = ""
+      $lastThumbData = ""
     } else {
-      $props = Await-WinRT ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $session = $picked.Session
+      $props = $picked.Props
       $playback = $session.GetPlaybackInfo()
       $timeline = $session.GetTimelineProperties()
 
@@ -71,8 +130,11 @@ while ($true) {
       $duration = [Math]::Max(0, $timeline.EndTime.TotalSeconds - $timeline.StartTime.TotalSeconds)
       $rawPos = [Math]::Max(0, $timeline.Position.TotalSeconds - $timeline.StartTime.TotalSeconds)
       if ($playing -and $timeline.LastUpdatedTime.Year -gt 2000) {
+        # Some players (browsers in background tabs) stop pushing timeline updates.
+        # Compensate with the age of the last update so position never freezes.
         $drift = ([DateTimeOffset]::UtcNow - $timeline.LastUpdatedTime).TotalSeconds
-        if ($drift -gt 0 -and $drift -lt 10) {
+        if ($drift -gt 0) {
+          if ($drift -gt 3600) { $drift = 3600 }
           $rawPos += $drift
         }
       }

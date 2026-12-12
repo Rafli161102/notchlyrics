@@ -122,10 +122,128 @@ function romanizeKoreanHangul(text) {
   return out.replace(/\s{2,}/g, ' ').trim();
 }
 
+function containsKana(s) {
+  return /[\u3040-\u30FF\u31F0-\u31FF\uFF66-\uFF9D]/.test(String(s || ''));
+}
+
+function romanizeJapaneseKana(text) {
+  const src = String(text || '');
+  if (!src) return src;
+  const base = {
+    'あ':'a','い':'i','う':'u','え':'e','お':'o',
+    'か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko',
+    'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go',
+    'さ':'sa','し':'shi','す':'su','せ':'se','そ':'so',
+    'ざ':'za','じ':'ji','ず':'zu','ぜ':'ze','ぞ':'zo',
+    'た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to',
+    'だ':'da','ぢ':'ji','づ':'zu','で':'de','ど':'do',
+    'な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
+    'は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho',
+    'ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo',
+    'ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po',
+    'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
+    'や':'ya','ゆ':'yu','よ':'yo',
+    'ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro',
+    'わ':'wa','ゐ':'wi','ゑ':'we','を':'o',
+    'ん':'n',
+    'ぁ':'a','ぃ':'i','ぅ':'u','ぇ':'e','ぉ':'o','ゃ':'ya','ゅ':'yu','ょ':'yo','ゎ':'wa','っ':'',
+    'ゔ':'vu','ー':''
+  };
+  const digraphs = {
+    'きゃ':'kya','きゅ':'kyu','きょ':'kyo',
+    'ぎゃ':'gya','ぎゅ':'gyu','ぎょ':'gyo',
+    'しゃ':'sha','しゅ':'shu','しょ':'sho',
+    'じゃ':'ja','じゅ':'ju','じょ':'jo',
+    'ちゃ':'cha','ちゅ':'chu','ちょ':'cho',
+    'ぢゃ':'ja','ぢゅ':'ju','ぢょ':'jo',
+    'にゃ':'nya','にゅ':'nyu','にょ':'nyo',
+    'ひゃ':'hya','ひゅ':'hyu','ひょ':'hyo',
+    'びゃ':'bya','びゅ':'byu','びょ':'byo',
+    'ぴゃ':'pya','ぴゅ':'pyu','ぴょ':'pyo',
+    'みゃ':'mya','みゅ':'myu','みょ':'myo',
+    'りゃ':'rya','りゅ':'ryu','りょ':'ryo',
+    'ゔぁ':'va','ゔぃ':'vi','ゔぇ':'ve','ゔぉ':'vo','ゔゅ':'vyu',
+    'てぃ':'ti','でぃ':'di','とぅ':'tu','どぅ':'du','ふぁ':'fa','ふぃ':'fi','ふぇ':'fe','ふぉ':'fo'
+  };
+  const toHira = (ch) => {
+    const code = ch.codePointAt(0);
+    // Katakana -> Hiragana
+    if (code >= 0x30A1 && code <= 0x30F6) return String.fromCodePoint(code - 0x60);
+    if (code === 0x30FD) return 'ヽ';
+    if (code === 0x30FE) return 'ヾ';
+    if (code === 0x30FC) return 'ー';
+    return ch;
+  };
+  const chars = Array.from(src);
+  let out = '';
+  let lastVowel = '';
+  const vowelOf = (romaji) => {
+    const m = String(romaji || '').match(/[aeiou](?!.*[aeiou])/i);
+    return m ? m[0].toLowerCase() : '';
+  };
+  for (let i = 0; i < chars.length; i++) {
+    const raw = chars[i];
+    const ch = toHira(raw);
+    const next = i + 1 < chars.length ? toHira(chars[i + 1]) : '';
+    const next2 = i + 2 < chars.length ? toHira(chars[i + 2]) : '';
+
+    // long vowel mark
+    if (ch === 'ー') {
+      if (lastVowel) out += lastVowel;
+      continue;
+    }
+
+    // sokuon
+    if (ch === 'っ') {
+      const combo = digraphs[next + next2];
+      const nxt = combo || base[next] || '';
+      const first = nxt.match(/^[a-z]/i) ? nxt[0] : '';
+      if (first && first !== 'n') out += first;
+      continue;
+    }
+
+    // syllabic n
+    if (ch === 'ん') {
+      // before vowel or y, use n'
+      const nxt = digraphs[next + next2] || base[next] || '';
+      if (nxt && /^[aiueoy]/i.test(nxt)) out += "n'";
+      else out += 'n';
+      lastVowel = '';
+      continue;
+    }
+
+    // digraph
+    const dkey = ch + next;
+    if (digraphs[dkey]) {
+      const rom = digraphs[dkey];
+      out += rom;
+      lastVowel = vowelOf(rom);
+      i += 1;
+      continue;
+    }
+
+    if (base[ch] !== undefined) {
+      const rom = base[ch];
+      out += rom;
+      const v = vowelOf(rom);
+      if (v) lastVowel = v;
+      continue;
+    }
+
+    // non-kana char (kanji, latin, punctuation, spaces)
+    out += raw;
+    // reset long-vowel carry on hard separators
+    if (/\s/.test(raw)) lastVowel = '';
+  }
+  // tidy spaces
+  return out.replace(/\s{2,}/g, ' ').trim();
+}
+
 function romanizeText(text) {
   const s = String(text || '').trim();
   if (!s) return s;
   if (containsHangul(s)) return romanizeKoreanHangul(s);
+  if (containsKana(s)) return romanizeJapaneseKana(s);
   return s;
 }
 
@@ -217,7 +335,10 @@ function scriptConsistencyScore({ lines, trackName, artistName, rawInputTitle, e
     if (cjkCount >= 8) return 30;
     if (enHits >= 3 && cjkCount === 0) return -140;
   } else if (ratio >= 0.45 && (hasJP || hasKO || cjkCount >= 8)) {
-    return -140;
+    // Metadata is Latin/ambiguous (common for romanized JP/KR tracks like "Aiobahn - letter").
+    // Only penalize when lyrics look like an English translation; otherwise stay neutral.
+    if (enHits >= 3) return -140;
+    return 0;
   }
   return 0;
 }
@@ -300,6 +421,38 @@ function scoreCandidate({ trackName, artistName, rawInputTitle, expectedTitle, e
   return score;
 }
 
+function filterParentheticalBackingWords(words) {
+  return partitionParentheticalBackingWords(words).main;
+}
+
+function cleanBackingWordText(txt, hasOpen, hasClose) {
+  let out = String(txt || '');
+  if (hasOpen) out = out.replace(/^\s*\(/, '');
+  if (hasClose) out = out.replace(/\)\s*$/, '');
+  return out;
+}
+
+function partitionParentheticalBackingWords(words) {
+  if (!Array.isArray(words) || !words.length) return { main: [], backing: [] };
+  const main = [];
+  const backing = [];
+  let inBacking = false;
+  for (const w of words) {
+    const txt = String((w && w.text) || '');
+    let skip = inBacking;
+    let hasOpen = false;
+    let hasClose = false;
+    for (let k = 0; k < txt.length; k++) {
+      const ch = txt[k];
+      if (ch === '(') { skip = true; inBacking = true; hasOpen = true; }
+      else if (ch === ')') { skip = true; inBacking = false; hasClose = true; }
+    }
+    if (!skip) main.push(w);
+    else backing.push({ ...w, text: cleanBackingWordText(txt, hasOpen, hasClose) });
+  }
+  return { main, backing };
+}
+
 function splitMainAndBacking(raw) {
   let working = String(raw || '').trim();
   const backingParts = [];
@@ -374,13 +527,22 @@ function parseYRC(yrc) {
     const joined = words.map((w) => w.text).join('').trim();
     if (!joined || credits.some((c) => joined.startsWith(c))) continue;
     const split = splitMainAndBacking(joined);
+    let mainWords = words;
+    let backingWords = [];
+    if (split.backing) {
+      const partitioned = partitionParentheticalBackingWords(words);
+      mainWords = partitioned.main;
+      backingWords = partitioned.backing;
+    }
     result.push({
       time: words[0].time,
       endTime: words[words.length - 1].time + words[words.length - 1].duration,
       mainText: split.main,
       backingText: split.backing,
       backingIsSuffix: split.backingIsSuffix,
-      words
+      words,
+      mainWords: mainWords.length ? mainWords : undefined,
+      backingWords: backingWords.length ? backingWords : undefined
     });
   }
   return result.sort((a, b) => a.time - b.time);
@@ -431,6 +593,14 @@ function parseEnhancedLRCWords(lineTime, rawText, nextEntryTime) {
   });
 }
 
+const CREDIT_LINE_RE = /^(作词|作曲|编曲|制作人|混音|母带|和声|吉他|贝斯|鼓|录音|词|曲|歌词|翻译|出品|监制)\s*[:：]/;
+
+function isCreditLine(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  return CREDIT_LINE_RE.test(t);
+}
+
 function parseLRC(lrc) {
   const timeRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
   const entries = [];
@@ -439,6 +609,7 @@ function parseLRC(lrc) {
     if (!matches.length) continue;
     const last = matches[matches.length - 1];
     const text = rawLine.slice(last.index + last[0].length).trim();
+    if (isCreditLine(text)) continue;
     const isBreak = text.length === 0;
     for (const m of matches) {
       const fracStr = m[3] || '';
@@ -466,13 +637,22 @@ function parseLRC(lrc) {
       const endTime = words.length
         ? words[words.length - 1].time + words[words.length - 1].duration
         : undefined;
+      let mainWords = words;
+      let backingWords = [];
+      if (split.backing) {
+        const partitioned = partitionParentheticalBackingWords(words);
+        mainWords = partitioned.main;
+        backingWords = partitioned.backing;
+      }
       parsed.push({
         time: entry.time,
         endTime,
         mainText: split.main,
         backingText: split.backing,
         backingIsSuffix: split.backingIsSuffix,
-        words
+        words,
+        mainWords: mainWords.length ? mainWords : undefined,
+        backingWords: backingWords.length ? backingWords : undefined
       });
     }
   }
@@ -548,13 +728,31 @@ function clearTrackCache({ title, artist = '', duration = 0, cacheDir }) {
   return diskCache.remove(cacheKey, fuzzyKey);
 }
 
+function decodeTextBuffer(buf, contentType = '') {
+  const ct = String(contentType || '').toLowerCase();
+  const hinted = ct.match(/charset=([^\s;]+)/i);
+  if (hinted) {
+    try { return new TextDecoder(hinted[1].trim().replace(/^["']|["']$/g, '')).decode(buf); } catch (_) {}
+  }
+  const utf8 = new TextDecoder('utf-8').decode(buf);
+  if (!utf8.includes('\uFFFD')) return utf8;
+  for (const enc of ['gb18030', 'shift_jis', 'euc-kr', 'big5']) {
+    try {
+      const decoded = new TextDecoder(enc).decode(buf);
+      if (!decoded.includes('\uFFFD')) return decoded;
+    } catch (_) {}
+  }
+  return utf8;
+}
+
 async function fetchText(url, timeoutMs = 2800, headers = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal, headers });
     if (!res.ok) return null;
-    return await res.text();
+    const buf = Buffer.from(await res.arrayBuffer());
+    return decodeTextBuffer(buf, res.headers.get('content-type') || '');
   } catch (_) {
     return null;
   } finally {
@@ -736,20 +934,49 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
       for (const song of songs.slice(0, 2)) {
         const sDur = (song.duration || 0) / 1000;
         const sArtist = song.artists?.[0]?.name || '';
-        const payload = await fetchJson(`https://music.163.com/api/song/lyric?os=pc&id=${song.id}&lv=-1&yv=-1`, 2600, { 'User-Agent': 'Mozilla/5.0' });
+        const payload = await fetchJson(`https://music.163.com/api/song/lyric?os=pc&id=${song.id}&lv=-1&yv=-1&tv=-1&rv=-1`, 2600, { 'User-Agent': 'Mozilla/5.0' });
         const yrcRaw = payload?.yrc?.lyric;
         const lrcRaw = payload?.lrc?.lyric;
+        const romaRaw = payload?.romalrc?.lyric || payload?.romanlrc?.lyric || payload?.roma?.lyric || '';
+        const romaLines = romaRaw ? parseLRC(romaRaw) : [];
+        const attachRoma = (lines) => {
+          if (!romaLines.length || !lines.length) return lines;
+          const byTime = new Map();
+          for (const rl of romaLines) {
+            const k = Math.round((Number(rl.time) || 0) * 10) / 10;
+            const txt = String(rl.mainText || '').trim();
+            if (txt) byTime.set(k, txt);
+          }
+          return lines.map((l) => {
+            const k = Math.round((Number(l.time) || 0) * 10) / 10;
+            let roma = byTime.get(k);
+            if (!roma) {
+              // nearest within 0.6s
+              let best = null; let bestD = 0.6;
+              for (const rl of romaLines) {
+                const d = Math.abs((Number(rl.time)||0) - (Number(l.time)||0));
+                if (d < bestD) { bestD = d; best = String(rl.mainText||'').trim(); }
+              }
+              roma = best || '';
+            }
+            return roma ? { ...l, romaText: roma } : l;
+          });
+        };
         if (yrcRaw) {
           const yrcLines = parseYRC(yrcRaw);
           if (yrcLines.length) {
-            const sc = scoreCandidate({ trackName: song.name || '', artistName: sArtist, rawInputTitle: title, expectedTitle: resolved.title, expectedArtist: resolved.artist, refDuration: sDur || duration, targetDuration: duration, hasSynced: true, hasWordTimings: true, parsedLines: yrcLines });
-            pool.push({ lines: yrcLines, sourceName: 'NetEase YRC', isEstimated: false, hasWordTimings: true, referenceDuration: sDur || duration, matchScore: sc });
+            const finalLines = attachRoma(yrcLines);
+            const romaCount = finalLines.filter((l) => l.romaText).length;
+            const sc = scoreCandidate({ trackName: song.name || '', artistName: sArtist, rawInputTitle: title, expectedTitle: resolved.title, expectedArtist: resolved.artist, refDuration: sDur || duration, targetDuration: duration, hasSynced: true, hasWordTimings: true, parsedLines: finalLines }) + (romaCount > 0 ? 8 : 0);
+            pool.push({ lines: finalLines, sourceName: romaCount > 0 ? 'NetEase YRC+Roma' : 'NetEase YRC', isEstimated: false, hasWordTimings: true, referenceDuration: sDur || duration, matchScore: sc });
           }
         } else if (lrcRaw) {
           const lrcLines = parseLRC(lrcRaw);
           if (lrcLines.length) {
-            const sc = scoreCandidate({ trackName: song.name || '', artistName: sArtist, rawInputTitle: title, expectedTitle: resolved.title, expectedArtist: resolved.artist, refDuration: sDur || duration, targetDuration: duration, hasSynced: true, hasWordTimings: false, parsedLines: lrcLines });
-            pool.push({ lines: lrcLines, sourceName: 'NetEase LRC', isEstimated: false, hasWordTimings: false, referenceDuration: sDur || duration, matchScore: sc });
+            const finalLines = attachRoma(lrcLines);
+            const romaCount = finalLines.filter((l) => l.romaText).length;
+            const sc = scoreCandidate({ trackName: song.name || '', artistName: sArtist, rawInputTitle: title, expectedTitle: resolved.title, expectedArtist: resolved.artist, refDuration: sDur || duration, targetDuration: duration, hasSynced: true, hasWordTimings: false, parsedLines: finalLines }) + (romaCount > 0 ? 8 : 0);
+            pool.push({ lines: finalLines, sourceName: romaCount > 0 ? 'NetEase LRC+Roma' : 'NetEase LRC', isEstimated: false, hasWordTimings: false, referenceDuration: sDur || duration, matchScore: sc });
           }
         }
       }
@@ -763,7 +990,11 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
         if (!item?.id || !item?.accesskey) continue;
         const dl = await fetchJson(`https://lyrics.kugou.com/download?ver=1&client=pc&id=${item.id}&accesskey=${item.accesskey}&fmt=lrc&charset=utf8`, 2600, { 'User-Agent': 'Mozilla/5.0' });
         if (!dl?.content) continue;
-        const rawLrc = Buffer.from(dl.content, 'base64').toString('utf8').replace(/^\uFEFF/, '');
+        const rawBuf = Buffer.from(dl.content, 'base64');
+        let rawLrc = rawBuf.toString('utf8').replace(/^\uFEFF/, '');
+        if (rawLrc.includes('\uFFFD')) {
+          try { rawLrc = new TextDecoder('gb18030').decode(rawBuf).replace(/^\uFEFF/, ''); } catch (_) {}
+        }
         const lines = parseLRC(rawLrc);
         if (!lines.length) continue;
         const refDur = (Number(item.duration) || 0) / 1000 || duration;
@@ -832,6 +1063,49 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
 
   validSynced.sort((a, b) => b.matchScore - a.matchScore);
   const picked = validSynced[0] || { lines: [], sourceName: 'None', isEstimated: false, hasWordTimings: false, referenceDuration: duration };
+  // Supplement: if picked lyrics contain JP/CJK but no romaji, attach NetEase romalrc when available.
+  if (picked.lines.length && qStr) {
+    const hasJP = picked.lines.some((l) => /[\u3040-\u30FF\u3400-\u9FFF]/.test(String(l.mainText || '')));
+    const hasRoma = picked.lines.some((l) => String(l.romaText || '').trim());
+    if (hasJP && !hasRoma) {
+      try {
+        const ne = await fetchJson(`https://music.163.com/api/search/get?s=${encodeURIComponent(qStr)}&type=1&limit=5&offset=0`, 2800, { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://music.163.com/' });
+        const songs = ne?.result?.songs || [];
+        outer: for (const song of songs.slice(0, 3)) {
+          const payload = await fetchJson(`https://music.163.com/api/song/lyric?os=pc&id=${song.id}&lv=-1&yv=-1&tv=-1&rv=-1`, 2600, { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://music.163.com/' });
+          const romaRaw = payload?.romalrc?.lyric || payload?.romanlrc?.lyric || payload?.roma?.lyric || '';
+          const romaLines = romaRaw ? parseLRC(romaRaw) : [];
+          if (!romaLines.length) continue;
+          const byTime = new Map();
+          for (const rl of romaLines) {
+            const k = Math.round((Number(rl.time) || 0) * 10) / 10;
+            const txt = String(rl.mainText || '').trim();
+            if (txt) byTime.set(k, txt);
+          }
+          let matched = 0;
+          const merged = picked.lines.map((l) => {
+            const k = Math.round((Number(l.time) || 0) * 10) / 10;
+            let roma = byTime.get(k) || '';
+            if (!roma) {
+              let best = null; let bestD = 0.8;
+              for (const rl of romaLines) {
+                const d = Math.abs((Number(rl.time) || 0) - (Number(l.time) || 0));
+                if (d < bestD) { bestD = d; best = String(rl.mainText || '').trim(); }
+              }
+              roma = best || '';
+            }
+            if (roma) matched++;
+            return roma ? { ...l, romaText: roma } : l;
+          });
+          if (matched > 0) {
+            picked = { ...picked, lines: merged, sourceName: picked.sourceName + '+Roma' };
+            break outer;
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
   if (picked.lines.length && diskCache) {
     diskCache.save(picked, cacheKey, fuzzyKey);
   }

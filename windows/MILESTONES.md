@@ -1,0 +1,70 @@
+# NotchLyrics Milestones
+
+> Status reflects locally verified work in this checkout. “Local production” means
+> a real `electron-builder` `v2.4.0` x64 artifact was built; it does not mean an
+> official GitHub Release was published.
+
+## Milestone 1 — Renderer clarity
+**Status:** implemented + tested; extremely long lines use shrink + inside-word last resort + internal karaoke scrolling.
+- per-letter + per-word karaoke, real space width, `.kword`, `.kch`, `.kch.space`, `.kch.sung`, `.kch.active`, `.kch.upcoming`, `.kch.preglow`
+- no permanent truncation for tested long lines; no `-webkit-line-clamp`
+- auto-fit collapsed/expanded; `MIN_FIT_PX`; `renderedLineProgress`
+- no known per-frame DOM rebuild; no known full-frame flicker
+
+**Remaining:** not every extremely long + backing + artwork combination screenshot; no dynamic notch height; `MIN_FIT_PX` + auto-scroll fallback rather than unlimited expansion.
+
+## Milestone 2 — Synchronization
+**Status:** implemented + tested; exact per kana→rendered-word mapping added for Kuroshiro-generated Japanese rendered words; broader source scaling remains.
+- `computeLineProgress`, `computeRenderedLineProgress`, `computeBackingLineProgress`, `renderedLineProgress`, `backingRenderedLineProgress`
+- raw Japanese per kana `words`, `mainWords`, `backingWords`, rendered words
+- `renderedWords` output builder uses incremental Kuroshiro prefix rendering + `formatRomajiSpacing`; recovers `motte ki ta`→`mottekita`, `matte i ta`→`matteita`, simple + verbal cases when rendered output comes from Kuroshiro
+- `wordSpeedScale`, `endTime`, breaks, `playingLead`, `manualOffset`, `backingOffsetSeconds`, seek, pause/resume, loop, track change, duration sticky
+- `tests/handle-media-state`, `tests/lyrics-timing`, `tests/lyrics-engine`
+
+**Remaining:** NetEase `romaText`, LRCLIB/Kugou/Kuwo source accuracy paths + source rendered output + cases not produced by Kuroshiro use `renderedParts` scaling fallback; no claim every platform/source. Real vocal sync not measured.
+
+## Milestone 3 — Japanese romaji + spacing
+**Status:** implemented + tested.
+- Kuroshiro + Kuromoji Hepburn `mode:"spaced"`, NetEase `romalrc`, `pickRomajiCandidate`, `formatRomajiSpacing`
+- `recombineRomajiVerbSpaces`, verbal recombination, punctuation + spacing hygiene, `sa i go`, `kii te`, `motte ki ta`, `matte i ta`, `kimi ga hitori`, `kiite`, `kiite`, `saigo`, `saigo ni`
+- Korean `romanizeKoreanHangul`, English; credit filtering; `CREDIT_LINE_RE`, `isCreditLine`
+- `renderedWordParts` output + rendered sync recomputed
+- `tests/romaji-formatter`
+
+**Remaining:** kanji reading accuracy cannot be guaranteed; Kuromoji vs NetEase differences; no macOS `CFStringTokenizer`; not every verb; rendered output chosen from source NetEase may skip Kuroshiro mapping.
+
+## Milestone 4 — Animation + customization
+**Status:** implemented + tested.
+- dual-layer outgoing cross-dissolve + incoming; per letter + per word + `preglow` + `syllable` lift + `renderedLineProgress`; `backing-enter`, `backingRenderedLineProgress`, `backingOffsetSeconds`
+- progress; `reduceMotion`; `prefers-reduced-motion`; `animationCurve`
+- customization: `customizationSnapshot`, `applyCustomizationPatch`, `resetCustomization`, persisted `settings.json`, `renderer/customize`, `preload-customize`, `CustomizationAPI`, `ipcMain`, `customization:*`
+- `BUILT_IN_THEMES`, custom + JSON import/export, accent + backing + text + `colorSync=album|custom`, `extractAlbumPalette`, contrast, `mixRgb`, `readableOnBlack`, `contrastOnBlack`, `relativeLuminance`
+- `style`, `alignment`, `fontFamily`, `fontScale`, `wordSpeedScale`, `language`, `romanize`, `lineTransitions`, `reduceMotion`, `animationCurve`
+- `renderer`, `renderKaraokeText`, `renderBackingKaraokeText`, CSS vars
+
+## Milestone 5 — Real-time audio + vocal reactive rendering
+**Status:** optional Windows WASAPI + DSP implemented + tested; actual vocal auto-sync accuracy remains limited.
+- `native/wasapi-loopback.cpp`, `native/wasapi-loopback.exe`, `native/build-wasapi-loopback.ps1`
+- WASAPI shared loopback, float32 stereo, PCM conversion, `sampleRate`, silent, `AUDCLNT_*`, `CoInitialize`, no recorded files, no secrets
+- `audio-analysis.js`, `RealtimeAudioAnalysis`, `midSide`, `detectPitch`, FFT `spectrumMagnitudes`, `positiveSpectralFlux`, `bandEnergy`, `vocalMinHz=300`, `vocalMaxHz=3400`, `vocalConfidence`, `pitchConfidence`, `vocalIntonation`, `vocalOnset`, `syllableAttack`, `bpm`, `estimateBPM`, `renderingReactivity`
+- renderer `syllableLiftPx`, `syllableScale`, `vocalGlow`, `pitchScale`, `.kch.active` CSS vars
+- `vocalAutoSyncMode`: `off`, `balanced`, `stableCrowded`, `aggressive`, `manual`; sensitivity + start/stop + persistence
+- `startAudioAnalysis`, `stopAudioAnalysis`, `audioProc`, `audioRemainder`, `audioAnalysisState`, `emitAudioSnapshot`, `mode`, `fallback` timestamp sync; packaged `extraResources` native `.exe`
+- `tests/audio-analysis`
+
+**Not implemented:** perfect vocal isolation; perfect pitch/syllable/vocal onset; real vocal verification; actual `manualOffset`, `wordSpeedScale`, `backingOffset` auto-calibration; macOS CoreAudio pitch-scaled lift; `bpm` scaling; stable crowded test; per-platform audio test; CPU full benchmark. `vocalAutoSyncMode` currently changes reactive rendering sensitivity, not proven lyric-to-vocal offset correction.
+
+## Milestone 6 — Release hygiene + production packaging + QA
+**Status:** local production `x64` NSIS + portable + `win-unpacked` `v2.4.0` built; packaged renderer smoke + runtime checks. Not published official release; clean installer test pending/unverified.
+- `electron-builder` `x64`; NSIS + portable; `dist/NotchLyrics Setup 2.4.0.exe`; `dist/NotchLyrics-2.4.0-x64-portable.exe`; `dist/win-unpacked`
+- `package.json build.files`, `extraResources`, `version`, `productName`, `appId`, `native`, `renderer`, `preload`, Kuroshiro; version `2.4.0`
+- `win_smtc.ps1`, `audio-analysis`, `romaji-formatter`, `renderer/customize`, `preload-customize`, `native/wasapi-loopback.exe`, `native/wasapi-loopback.cpp`, `native/build-wasapi-loopback.ps1`
+- full unit tests; syntax; PowerShell native; renderer; customization; no scratch `_*`; UTF-8 no `\uFFFD`; `README`; `CHANGELOG`; `MILESTONES`
+- `windows/Launch-NotchLyrics.vbs`, original `Launch-NotchLyrics`, source vs packaged launch checks
+
+**Remaining:** official `v2.4.0` GitHub Release / `v2.4.0` tag not published; published observed `v2.3.0`; no code signing; no ARM64; no clean Windows profile full test if not run; no all-platform test; no screenshot model; no secrets checks beyond repo scan. Known M1/M2/M3/M5 limitations above.
+
+---
+
+## Work protocol
+Send `milestone selanjutnya`, `milestone N`, or `milestone N + selesaikan blocked`. Agent will implement + test + report **done / not done / verified / remaining** without inventing results.

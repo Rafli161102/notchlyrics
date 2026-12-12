@@ -9,11 +9,14 @@
   "author": "TouchBarLyrics Contributors <noreply@notchlyrics.mrr.my.id>",
   "scripts": {
     "start": "electron .",
-    "test": "node tests/lyrics-engine.test.js && node tests/mpris-bridge.test.js",
+    "test": "node tests/lyrics-engine.test.js && node tests/lyrics-timing.test.js && node tests/romaji-formatter.test.js && node tests/handle-media-state.test.js && node tests/audio-analysis.test.js && node tests/mpris-bridge.test.js",
     "dist:win": "electron-builder --win --x64 --arm64 --publish never",
     "dist:linux": "electron-builder --linux AppImage deb --x64 --publish never"
   },
-  "dependencies": {},
+  "dependencies": {
+    "kuroshiro": "^1.2.1",
+    "kuroshiro-analyzer-kuromoji": "^1.1.0"
+  },
   "devDependencies": {
     "electron": "^35.0.0",
     "electron-builder": "^25.1.8"
@@ -32,7 +35,15 @@
       "i18n.js",
       "win_smtc.ps1",
       "assets/**/*",
-      "renderer/**/*"
+      "renderer/**/*",
+      "preload-customize.js",
+      "romaji-formatter.js",
+      "audio-analysis.js",
+      "native/wasapi-loopback.cpp",
+      "native/build-wasapi-loopback.ps1",
+      "README.md",
+      "CHANGELOG.md",
+      "MILESTONES.md"
     ],
     "linux": {
       "icon": "assets/icon.png",
@@ -49,11 +60,17 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ]
     },
@@ -64,6 +81,16 @@
     },
     "portable": {
       "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "native/wasapi-loopback.exe",
+        "to": "native/wasapi-loopback.exe"
+      },
+      {
+        "from": "win_smtc.ps1",
+        "to": "win_smtc.ps1"
+      }
+    ]
   }
 }

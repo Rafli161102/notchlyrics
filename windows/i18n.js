@@ -106,6 +106,14 @@ const TRANSLATIONS = {
     'zh-Hans': '提前 (+0.5s)',
     es: 'Adelantar (+0.5s)'
   },
+  offsetAhead05: {
+    en: 'Fine Advance (+0.05s)',
+    id: 'Majukan Halus (+0.05s)',
+    ja: '微調整 進める (+0.05s)',
+    ko: '정밀 앞당기기 (+0.05s)',
+    'zh-Hans': '微调提前 (+0.05s)',
+    es: 'Adelanto Fino (+0.05s)'
+  },
   offsetAhead10: {
     en: 'Fine Advance (+0.1s)',
     id: 'Majukan Halus (+0.1s)',
@@ -113,6 +121,14 @@ const TRANSLATIONS = {
     ko: '미세 빠르게 (+0.1s)',
     'zh-Hans': '微调提前 (+0.1s)',
     es: 'Adelanto Fino (+0.1s)'
+  },
+  offsetBack05: {
+    en: 'Fine Delay (-0.05s)',
+    id: 'Mundurkan Halus (-0.05s)',
+    ja: '微調整 遅らせる (-0.05s)',
+    ko: '정밀 지연 (-0.05s)',
+    'zh-Hans': '微调延迟 (-0.05s)',
+    es: 'Retraso Fino (-0.05s)'
   },
   offsetBack10: {
     en: 'Fine Delay (-0.1s)',
@@ -137,6 +153,14 @@ const TRANSLATIONS = {
     ko: '오프셋 초기화 (0.0s)',
     'zh-Hans': '重置偏移 (0.0s)',
     es: 'Restablecer Ajuste (0.0s)'
+  },
+  customizationMenu: {
+    en: 'Customization…',
+    id: 'Kostumisasi…',
+    ja: 'カスタマイズ…',
+    ko: '사용자 지정…',
+    'zh-Hans': '自定义…',
+    es: 'Personalización…'
   },
   languageMenu: {
     en: 'Settings Language',

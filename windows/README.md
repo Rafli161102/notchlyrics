@@ -44,3 +44,22 @@ For a lightweight zero-Node setup directly inside your browser:
 2. Toggle **Developer mode** ON.
 3. Click **Load unpacked** and choose `windows/browser-extension`.
 4. Play tracks on YouTube, YouTube Music, Spotify Web, SoundCloud, or Apple Music Web.
+
+### Customization (macOS-style Studio)
+Open **System Tray → NotchLyrics → Customization…**. Built-in + custom themes; accent + backing + text; album or custom color; JSON import/export; reset; notch style; alignment; fonts + scale; karaoke; `wordSpeedScale`; `backingOffsetSeconds`; `manualOffsetSeconds`; `±0.05s`; `±0.1s`; `±0.5s`; `lineTransitions`; `animationCurve`; `reduceMotion`; `vocalAutoSyncMode`; `romanize`; language. Settings persist in `settings.json`.
+
+### Realtime audio (optional, Windows)
+Enable `vocalAutoSyncMode` (`balanced`, `stableCrowded`, `aggressive`, `manual`, `off`). On Windows, `native/wasapi-loopback.exe` analyzes rendered output in memory. **Do not enable if system policy forbids loopback.** `WASAPI`, `DSP`, `pitch`, `onset`, `spectral flux`, `BPM`, `mid/side`, `vocalConfidence`, `vocalIntonation`, `vocalOnset`, `syllableAttack`, `renderingReactivity`. No audio is recorded. Falls back to timestamp sync. **Audio reactivity + mode are implemented; verified lyric-to-vocal accuracy, perfect vocal separation, and reliable automatic offset correction are not claimed.** See `MILESTONES.md`.
+
+### Release verification (v2.4.0 local unsigned `x64`)
+```powershell
+npm test
+npm run dist:win
+```
+Or build only x64 production targets used for verification:
+```powershell
+npx electron-builder --win portable nsis --x64 --publish never
+```
+Local outputs: `dist\NotchLyrics Setup 2.4.0.exe`, `dist\NotchLyrics-2.4.0-x64-portable.exe`, `dist\win-unpacked`. **Unsigned**; no official GitHub Release; published observed `v2.3.0`. Packaged `win_smtc.ps1`, `native/wasapi-loopback.exe`, renderer/customization, Kuroshiro assets, `audio-analysis`, `romaji-formatter`. 
+
+**Development patching:** keep edits UTF-8; don't use PowerShell `Get-Content`/`Set-Content` on Unicode; no scratch `_*`; no test logs/cache; verify no `\uFFFD`. Native helper can be rebuilt with `native\build-wasapi-loopback.ps1` (stop app first; MSVC or MinGW `g++`; Windows-only). See `CHANGELOG.md`, `MILESTONES.md`.

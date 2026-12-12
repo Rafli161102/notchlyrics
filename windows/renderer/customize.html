@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>NotchLyrics Customization</title>
+  <link rel="stylesheet" href="customize.css">
+</head>
+<body>
+  <main id="app" class="shell">
+    <header class="titlebar" id="dragRegion">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">♪</span>
+        <h1>Customization</h1>
+      </div>
+      <div class="titlebar-actions">
+        <button type="button" class="icon-btn" id="closeBtn" aria-label="Close">&#10005;</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <h2>Theme</h2>
+      <div class="row">
+        <label for="themeSelect">Preset</label>
+        <select id="themeSelect"></select>
+      </div>
+      <div class="row">
+        <label for="colorSync">Color sync</label>
+        <select id="colorSync">
+          <option value="album">Match album artwork</option>
+          <option value="custom">Custom accent color</option>
+        </select>
+      </div>
+      <div class="grid3">
+        <label class="color-field"><span>Accent</span><input type="color" id="accentColor"></label>
+        <label class="color-field"><span>Backing</span><input type="color" id="backingColor"></label>
+        <label class="color-field"><span>Text</span><input type="color" id="textColor"></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Layout</h2>
+      <div class="row">
+        <label for="style">Notch style</label>
+        <select id="style">
+          <option value="attachedBezel">Attached Bezel</option>
+          <option value="floatingIsland">Floating Dynamic Island</option>
+          <option value="edgeDockStrip">Edge Dock Strip</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="alignment">Alignment</label>
+        <select id="alignment">
+          <option value="center">Center</option>
+          <option value="left">Left</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="fontFamily">Font</label>
+        <select id="fontFamily">
+          <option value="system">System</option>
+          <option value="serif">Serif</option>
+          <option value="rounded">Rounded</option>
+          <option value="monospace">Monospace</option>
+        </select>
+      </div>
+      <div class="row slider-row">
+        <label for="fontScale">Font size</label>
+        <input type="range" id="fontScale" min="0.7" max="1.4" step="0.05">
+        <output id="fontScaleOut" for="fontScale"></output>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Karaoke &amp; Timing</h2>
+      <div class="row slider-row">
+        <label for="wordSpeedScale">Word speed</label>
+        <input type="range" id="wordSpeedScale" min="0.4" max="2.2" step="0.05">
+        <output id="wordSpeedScaleOut" for="wordSpeedScale"></output>
+      </div>
+      <div class="row slider-row">
+        <label for="backingOffsetSeconds">Backing vocal offset</label>
+        <input type="range" id="backingOffsetSeconds" min="-1.5" max="1.5" step="0.05">
+        <output id="backingOffsetSecondsOut" for="backingOffsetSeconds"></output>
+      </div>
+      <div class="row slider-row">
+        <label for="manualOffsetSeconds">Lyric timing offset</label>
+        <input type="range" id="manualOffsetSeconds" min="-5" max="5" step="0.05">
+        <output id="manualOffsetSecondsOut" for="manualOffsetSeconds"></output>
+      </div>
+      <div class="nudge-row">
+        <button type="button" class="btn" data-nudge="-0.5">-0.5s</button>
+        <button type="button" class="btn" data-nudge="-0.05">-0.05s</button>
+        <button type="button" class="btn" id="offsetReset" data-nudge-reset>Reset</button>
+        <button type="button" class="btn" data-nudge="0.05">+0.05s</button>
+        <button type="button" class="btn" data-nudge="0.5">+0.5s</button>
+      </div>
+      <div class="row check">
+        <label for="lineTransitions">Dual-layer cross-dissolve + lift</label>
+        <input type="checkbox" id="lineTransitions">
+      </div>
+      <div class="row">
+        <label for="animationCurve">Animation curve</label>
+        <select id="animationCurve">
+          <option value="smooth">Smooth</option>
+          <option value="spring">Spring</option>
+          <option value="snappy">Snappy</option>
+          <option value="gentle">Gentle</option>
+          <option value="linear">Linear</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="vocalAutoSyncMode">Vocal auto-sync mode</label>
+        <select id="vocalAutoSyncMode">
+          <option value="off">Off</option>
+          <option value="balanced">Balanced</option>
+          <option value="stableCrowded">Stable Crowded</option>
+          <option value="aggressive">Aggressive</option>
+          <option value="manual">Manual</option>
+        </select>
+      </div>
+      <div class="row check">
+        <label for="reduceMotion">Reduce motion</label>
+        <input type="checkbox" id="reduceMotion">
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Lyrics</h2>
+      <div class="row check">
+        <label for="romanize">Romanize non-Latin lyrics</label>
+        <input type="checkbox" id="romanize">
+      </div>
+      <div class="row">
+        <label for="language">Settings language</label>
+        <select id="language"></select>
+      </div>
+    </section>
+
+    <footer class="actions">
+      <button type="button" class="btn ghost" id="importBtn">Import JSON</button>
+      <button type="button" class="btn ghost" id="exportBtn">Export JSON</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn danger" id="resetBtn">Reset all</button>
+      <button type="button" class="btn primary" id="doneBtn">Done</button>
+    </footer>
+    <p class="hint" id="statusLine"></p>
+  </main>
+  <script src="customize.js"></script>
+</body>
+</html>

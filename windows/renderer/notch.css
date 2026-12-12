@@ -37,11 +37,11 @@ body {
   flex-direction: column;
   justify-content: center;
   transition:
-    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    height 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-radius 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    margin-top 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 280ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    height 280ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-radius 280ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    padding 240ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    margin-top 240ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .notch.style-floating {
@@ -123,7 +123,7 @@ body {
   white-space: normal;
   word-break: break-word;
   overflow-wrap: anywhere;
-  transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 180ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)), transform 180ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .notch.expanded .main-lyric,
@@ -136,21 +136,62 @@ body {
   font-weight: 600;
   line-height: 1.24;
   color: var(--notch-text);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  display: block;
   overflow: hidden;
+  /* Fitting is handled by applyAutoFitFont; no line clamp truncation. */
+  max-height: 34px;
 }
+.notch.expanded .main-lyric { max-height: 68px; }
 
 .backing-lyric {
   font-size: 10.5px;
   font-weight: 500;
   line-height: 1.18;
   color: var(--notch-backing);
+  max-height: 2.4em;
+  overflow: hidden;
 }
 
+/* Per-letter luxurious karaoke sweep (macOS-style choreography) */
+.main-lyric .kword {
+  display: inline-block;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  max-width: 100%;
+  vertical-align: baseline;
+}
+.main-lyric .kword.long-word {
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.main-lyric .kch {
+  display: inline-block;
+  color: color-mix(in srgb, var(--notch-text) 46%, transparent);
+  transition:
+    color 120ms ease,
+    text-shadow 140ms ease,
+    transform 140ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: transform, color, text-shadow;
+}
+.main-lyric .kch.space { transform: none; min-width: .32em; }
+.main-lyric .kch.upcoming { color: color-mix(in srgb, var(--notch-text) 46%, transparent); }
+.main-lyric .kch.sung {
+  color: var(--notch-accent);
+  text-shadow: 0 0 7px color-mix(in srgb, var(--notch-accent) 45%, transparent);
+}
+.main-lyric .kch.active {
+  color: color-mix(in srgb, var(--notch-accent) var(--letter-progress, 50%), color-mix(in srgb, var(--notch-text) 46%, transparent));
+  text-shadow: 0 0 calc(12px * var(--vocal-glow, 1)) color-mix(in srgb, var(--notch-accent) 60%, transparent);
+  transform: translateY(calc(-1 * var(--syllable-lift, 1.4px))) scale(var(--syllable-scale, 1.04));
+  z-index: 1;
+}
+.main-lyric .kch.preglow { text-shadow: 0 0 9px color-mix(in srgb, var(--notch-accent) 55%, transparent); }
+/* Back-compat */
 .main-lyric .sung { color: var(--notch-accent); }
-.main-lyric .upcoming { color: rgba(255, 255, 255, 0.52); }
+.main-lyric .upcoming { color: color-mix(in srgb, var(--notch-text) 52%, transparent); }
 
 .divider {
   height: 0.5px;
@@ -167,7 +208,7 @@ body {
   gap: 10px;
   height: 36px;
   opacity: 0;
-  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 220ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .notch.expanded .lower-stage {
@@ -269,3 +310,84 @@ button:focus-visible { outline: 2px solid var(--notch-accent); outline-offset: 2
 @media (prefers-reduced-motion: reduce) {
   .notch, .artwork, .main-lyric, .backing-lyric, .lower-stage { transition: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Customization (macOS-style studio options)                          */
+/* ------------------------------------------------------------------ */
+.notch.align-left .main-lyric, .notch.align-left .backing-lyric { text-align: left; }
+.notch.align-center .main-lyric, .notch.align-center .backing-lyric { text-align: center; }
+
+.notch.font-serif .main-lyric, .notch.font-serif .backing-lyric { font-family: Georgia, 'Times New Roman', serif; }
+.notch.font-rounded .main-lyric, .notch.font-rounded .backing-lyric { font-family: 'Segoe UI Rounded', 'Nunito', 'Quicksand', 'Segoe UI', sans-serif; }
+.notch.font-monospace .main-lyric, .notch.font-monospace .backing-lyric { font-family: 'Cascadia Code', Consolas, 'Courier New', monospace; }
+.notch.font-system .main-lyric, .notch.font-system .backing-lyric { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+
+/* Dual-layer cross-dissolve line transitions + syllable lift (macOS-style; opt-in) */
+.lyrics { position: relative; }
+.main-lyric { position: relative; z-index: 1; }
+
+.lyric-outgoing {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+  z-index: 0;
+  animation: lyricOut 240ms ease forwards;
+  will-change: opacity, transform, filter;
+  color: var(--notch-text);
+  font-weight: 600;
+  line-height: 1.24;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.lyric-outgoing .kword { display: inline-block; white-space: nowrap; word-break: normal; overflow-wrap: normal; }
+.lyric-outgoing .kword.long-word { white-space: normal; word-break: break-word; overflow-wrap: anywhere; }
+.lyric-outgoing .kch {
+  display: inline-block;
+  color: var(--notch-accent);
+  transform: none;
+  text-shadow: none;
+}
+.lyric-outgoing .space { transform: none; }
+.notch.align-left .lyric-outgoing { text-align: left; }
+.notch.align-center .lyric-outgoing { text-align: center; }
+.notch.font-serif .lyric-outgoing { font-family: Georgia, 'Times New Roman', serif; }
+.notch.font-rounded .lyric-outgoing { font-family: 'Segoe UI Rounded', 'Nunito', 'Quicksand', 'Segoe UI', sans-serif; }
+.notch.font-monospace .lyric-outgoing { font-family: 'Cascadia Code', Consolas, 'Courier New', monospace; }
+.notch.font-system .lyric-outgoing { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; }
+
+@keyframes lyricIn {
+  from { opacity: 0.35; transform: translateY(2px); filter: blur(0.4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes lyricOut {
+  from { opacity: 1; transform: translateY(0); filter: blur(0); }
+  to { opacity: 0; transform: translateY(-3px); filter: blur(0.4px); }
+}
+.notch.line-transition .main-lyric.line-enter { animation: lyricIn 240ms ease; }
+
+/* Glowing progress bead + filled sweep */
+.progress #progress-fill { box-shadow: 0 0 6px color-mix(in srgb, var(--notch-accent) 55%, transparent); }
+.progress #progress-bead {
+  box-shadow: 0 0 9px color-mix(in srgb, var(--notch-accent) 70%, transparent);
+  transition: left 120ms ease, opacity 160ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .main-lyric .kch { transition: none; }
+}
+
+/* Reduced motion */
+.notch.reduce-motion, .notch.reduce-motion * { transition: none !important; animation: none !important; }
+@keyframes backingIn { from { opacity: 0.3; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+.notch.line-transition .backing-lyric.backing-enter { animation: backingIn 240ms ease; }
+
+/* Independent backing vocal karaoke */
+.backing-lyric .kword { display:inline-block; white-space:nowrap; word-break:normal; overflow-wrap:normal; max-width:100%; }
+.backing-lyric .kword.long-word { white-space:normal; word-break:break-word; overflow-wrap:anywhere; }
+.backing-lyric .kch { display:inline-block; color:rgba(255,255,255,.35); transition:color 120ms ease,text-shadow 140ms ease,transform 120ms ease; }
+.backing-lyric .kch.space { min-width:.28em; transform:none; }
+.backing-lyric .kch.upcoming { color:rgba(255,255,255,.35); }
+.backing-lyric .kch.sung { color:var(--notch-backing); text-shadow:0 0 5px color-mix(in srgb,var(--notch-backing) 35%,transparent); }
+.backing-lyric .kch.active { color:color-mix(in srgb,var(--notch-backing) var(--letter-progress,50%),rgba(255,255,255,.35)); text-shadow:0 0 8px color-mix(in srgb,var(--notch-backing) 50%,transparent); transform:translateY(-1px); }

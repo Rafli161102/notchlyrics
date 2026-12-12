@@ -44,6 +44,14 @@ logs/
 .vscode/
 .idea/
 
-# Windows Electron build artifacts
+# Windows Electron install artifacts (release binaries are tracked via Git LFS)
 windows/node_modules/
-windows/dist/
+
+# Scratch / debug scripts
+_*
+windows/_*
+windows/tests/_*
+
+# OS junk
+Thumbs.db
+desktop.ini

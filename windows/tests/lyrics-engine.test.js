@@ -100,6 +100,7 @@ check(yrc.length === 1 && yrc[0].words.length === 2, 'parseYRC decodes word-leve
 
 const lrc = parseLRC('[00:10.00]Say it again (say it again)\n[00:15.00]Next');
 check(lrc.length === 2 && lrc[0].mainText === 'Say it again' && lrc[0].backingText === 'say it again', 'parseLRC splits main & backing vocal');
+check(lrc[0].mainText === 'Say it again', 'main text excludes backing');
 check(computeLineProgress(yrc[0], 1.75, 5.0) > 0.5, 'computeLineProgress interpolates word cursor accurately');
 check(computeLineProgress(yrc[0], 1.35, 5.0, 2.0) > computeLineProgress(yrc[0], 1.35, 5.0, 0.5), 'wordSpeedScale adjusts karaoke sweep pace smoothly');
 const {
