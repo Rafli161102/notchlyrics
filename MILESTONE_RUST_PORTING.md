@@ -16,7 +16,7 @@
 ---
 
 ## M2: Romanizer & Cache (partial — placeholders noted)
-**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache FFI save stores an empty-lines entry (existence/freshness marker) because the C ABI carries only artist/title.
+**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache FFI `save_lines` stores full lyric lines; the older artist/title-only save remains an empty-lines marker.
 - Romanizer functions: `romanize_japanese`, `romanize_korean`, `romanize_mandarin`
 - CacheManager with JSON persistence: `new()`, `get()`, `save()`, `exists_tl()`
 - FFI bridge functions: `cache_manager_new`, `cache_manager_free`, `cache_manager_save`, `cache_manager_get`, `cache_manager_free_lines`
@@ -52,7 +52,7 @@
 
 **Deliverables:**
 - ⏳ No v2.5.0 release: `VERSION` remains 2.4.0; the Rust core is opt-in until the port is complete and verified per platform
-- ⏳ macOS: `build.sh` can bundle the Rust `.dylib`; `RustBridge.swift` now has a real `dlopen` loader with stub-identical fallback, but is not yet wired into AppDelegate
+- ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
 - ✅ CHANGELOG entry documenting Rust porting (now under [Unreleased], not a release)
@@ -61,7 +61,7 @@
 **M4 Status Summary:**
 - **Rust Core (WIP)**: `core/` cdylib — LRCLIB/NetEase/Kugou/Kuwo fetch implemented with `cargo check`/`cargo test` green locally (Kuwo endpoint intermittently 301s from a given IP)
 - **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
-- **macOS**: `RustBridge.swift` has a real `dlopen`/`dlsym` loader with stub-identical fallback; not wired into AppDelegate
+- **macOS**: `RustBridge.swift` dlopen loader wired into the fetcher race with Swift fallback
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
 - **Not released**: no v2.5.0 — `VERSION` remains 2.4.0 and `main` is unchanged until this branch is reviewed and merged
 
@@ -88,7 +88,7 @@
 | Milestone | Code Complete | Build Pipeline | Rust Tested | Status |
 |-----------|--------------|----------------|-------------|--------|
 | **M1** | LRCLIB/NetEase/Kugou/Kuwo fetch + LRC/YRC parsing | — | ✅ `cargo check`/`cargo test` (local) | Kuwo endpoint intermittent |
-| **M2** | Partial (JP simplified; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Cache FFI marker semantics |
+| **M2** | Partial (JP simplified; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Save-lines round-trip tested |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
 | **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
 | **M5** | 📋 Documentation only | — | — | No Tauri code yet |

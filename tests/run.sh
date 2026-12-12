@@ -35,6 +35,7 @@ xcrun swiftc \
   "$ROOT/ThemeModels.swift" \
   "$ROOT/TextRomanizerAndArtwork.swift" \
   "$ROOT/LyricsParserAndFetcher.swift" \
+  "$ROOT/RustBridge.swift" \
   "$ROOT/VocalAutoSyncEngine.swift" \
   "$ROOT/TouchBarLyricsView.swift" \
   "$ROOT/NotchGeometry.swift" \
