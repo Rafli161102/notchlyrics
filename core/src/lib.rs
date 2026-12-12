@@ -766,6 +766,17 @@ pub extern "C" fn fetch_lyrics(
     }
 }
 
+/// ABI version of the Rust core library (`MAJOR.MINOR.PATCH`).
+///
+/// The returned pointer refers to static storage and must NOT be freed.
+/// Loaders should compare this against the version they were built
+/// against before trusting the rest of the ABI.
+#[no_mangle]
+pub extern "C" fn notchlyrics_core_version() -> *const c_char {
+    static VERSION: &[u8] = b"0.1.0\0";
+    VERSION.as_ptr() as *const c_char
+}
+
 /// Free a `TrackResult` previously allocated by `fetch_lyrics`.
 /// 
 /// This must be called to avoid memory leaks, since Rust owns the allocated CStrings.
@@ -1762,6 +1773,14 @@ mod tests {
         let hit2 = lookup_cache(&cm, "Canonical Artist", "Canonical Title").expect("canonical lookup should hit");
         assert_eq!(hit2.title, "Canonical Title");
         assert!(lookup_cache(&cm, "nobody", "nothing").is_none());
+    }
+
+    #[test]
+    fn test_core_version_export() {
+        let v = notchlyrics_core_version();
+        assert!(!v.is_null());
+        let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
+        assert_eq!(s, "0.1.0");
     }
 
     #[test]

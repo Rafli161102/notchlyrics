@@ -76,9 +76,14 @@ final class RustCoreLoader {
     typealias CacheSaveLinesFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, Int32, Double, Double) -> Int32
     typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32
     typealias CacheFreeLinesFn = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
+    typealias VersionFn = @convention(c) () -> UnsafePointer<CChar>?
 
     private var handle: UnsafeMutableRawPointer?
     private(set) var isLoaded = false
+    private let loadLock = NSLock()
+    private(set) var coreVersion: String?
+    private(set) var lastError: String?
+    private var versionFn: VersionFn?
 
     private var fetchFn: FetchFn?
     private var freeTrackFn: FreeTrackFn?
@@ -95,7 +100,19 @@ final class RustCoreLoader {
 
     @discardableResult
     func load() -> Bool {
+        loadLock.lock()
+        defer { loadLock.unlock() }
         if isLoaded { return true }
+        lastError = nil
+
+        // ABI layout contract with include/notchlyrics_core.h (64-bit):
+        // both C structs are 32 bytes. Refuse to load on mismatch rather
+        // than interpreting fields at wrong offsets.
+        guard MemoryLayout<RustTrackResult>.size == 32, MemoryLayout<RustLyricLine>.size == 32 else {
+            lastError = "ABI size mismatch for Rust core structs"
+            return false
+        }
+
         let candidates = [
             rustCoreLibraryPath(),
             "@executable_path/../Resources/libnotchlyrics_core.dylib",
@@ -107,7 +124,10 @@ final class RustCoreLoader {
                 break
             }
         }
-        guard let h = handle else { return false }
+        guard let h = handle else {
+            lastError = "libnotchlyrics_core.dylib not found (tried bundle Resources and library search path)"
+            return false
+        }
 
         if let sym = dlsym(h, "fetch_lyrics") { fetchFn = unsafeBitCast(sym, to: FetchFn.self) }
         if let sym = dlsym(h, "free_track_result") { freeTrackFn = unsafeBitCast(sym, to: FreeTrackFn.self) }
@@ -121,8 +141,42 @@ final class RustCoreLoader {
         if let sym = dlsym(h, "cache_manager_save_lines") { cacheSaveLinesFn = unsafeBitCast(sym, to: CacheSaveLinesFn.self) }
         if let sym = dlsym(h, "cache_manager_get") { cacheGetFn = unsafeBitCast(sym, to: CacheGetFn.self) }
         if let sym = dlsym(h, "cache_manager_free_lines") { cacheFreeLinesFn = unsafeBitCast(sym, to: CacheFreeLinesFn.self) }
+        if let sym = dlsym(h, "notchlyrics_core_version") {
+            versionFn = unsafeBitCast(sym, to: VersionFn.self)
+            coreVersion = versionFn?().map { String(cString: $0) }
+        }
         isLoaded = fetchFn != nil && freeTrackFn != nil
+        if !isLoaded {
+            lastError = "Rust core missing required symbols (fetch_lyrics/free_track_result)"
+        }
         return isLoaded
+    }
+
+    /// Unload the library and clear cached symbols.
+    /// Must not be called concurrently with in-flight fetch/cache calls.
+    @discardableResult
+    func unload() -> Bool {
+        loadLock.lock()
+        defer { loadLock.unlock() }
+        guard isLoaded, let h = handle else { return false }
+        fetchFn = nil
+        freeTrackFn = nil
+        romanizeJpFn = nil
+        romanizeKrFn = nil
+        romanizeZhFn = nil
+        freeStringFn = nil
+        cacheNewFn = nil
+        cacheFreeFn = nil
+        cacheSaveFn = nil
+        cacheSaveLinesFn = nil
+        cacheGetFn = nil
+        cacheFreeLinesFn = nil
+        versionFn = nil
+        coreVersion = nil
+        isLoaded = false
+        dlclose(h)
+        handle = nil
+        return true
     }
 
     // Fetch lyrics from the Rust core and convert the result into Swift
@@ -138,6 +192,7 @@ final class RustCoreLoader {
             }
         }
         guard status == 0 else {
+            lastError = status == 1 ? "Lyrics not found on any source" : "Rust fetch failed with status \(status)"
             raw.deallocate()
             return nil
         }
@@ -292,10 +347,10 @@ func loadRustCoreLibrary() -> Bool {
     RustCoreLoader.shared.load()
 }
 
-// The handle is intentionally kept for the process lifetime; dlclose on
-// termination is unnecessary for a11y of the exit path and risks
-// unloading code that in-flight calls still reference.
+// Unloads the library and clears cached symbols. Do not call while
+// fetch/cache operations are in flight.
 func unloadRustCoreLibrary() {
+    RustCoreLoader.shared.unload()
 }
 
 // MARK: - Platform-Specific Library Paths

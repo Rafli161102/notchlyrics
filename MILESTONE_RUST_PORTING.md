@@ -52,7 +52,7 @@
 
 **Deliverables:**
 - ⏳ No v2.5.0 release: `VERSION` remains 2.4.0; the Rust core is opt-in until the port is complete and verified per platform
-- ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback)
+- ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
 - ✅ CHANGELOG entry documenting Rust porting (now under [Unreleased], not a release)

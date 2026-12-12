@@ -46,6 +46,12 @@ int32_t fetch_lyrics(const char *artist, const char *title, TrackResult *out);
 void free_track_result(TrackResult *result);
 
 /**
+ * ABI version of the Rust core library (`MAJOR.MINOR.PATCH`).
+ * The returned pointer refers to static storage and must NOT be freed.
+ */
+const char *notchlyrics_core_version(void);
+
+/**
  * Free a string allocated by a romanizer FFI function
  * (romanize_japanese / romanize_korean / romanize_mandarin).
  * Null pointers are ignored.
