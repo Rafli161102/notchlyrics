@@ -683,6 +683,58 @@
     }, 2800);
   }
 
+  // Lyric field: words pop in and keep changing per language, so the
+  // background never sits still. Each slot cycles its own script pool.
+  if (!prefersReduced) {
+    const lyricPools = {
+      'lw-jp': ['\u591c\u306b\u99c6\u3051\u308b', '\u611b\u3057\u3066\u308b', '\u685c\u306e\u82b1', '\u661f\u7a7a', '\u541b\u306e\u58f0', '\u3042\u308a\u304c\u3068\u3046', '\u5fc3\u306e\u307e\u307e', '\u685c\u821e\u3046', '\u672a\u6765\u3078', '\u6708\u306e\u5149', '\u521d\u604b'],
+      'lw-kr': ['\uc0ac\ub791\ud574\uc694', '\ubcc4\ube5b \uc544\ub798', '\ub9c8\uc74c\uc18d\uc5d0', '\ud568\uaed8\ud574\uc694', '\uadf8\ub9ac\uc6c0', '\ub178\ub798\ud574', '\ubc18\uc9dd\uc774\ub294 \ubc24'],
+      'lw-zh': ['\u661f\u5149', '\u5fc3\u8df3', '\u6c38\u6052', '\u660e\u6708', '\u60f3\u5ff5', '\u5e78\u798f'],
+      'lw-ar': ['\u062d\u0628\u064a', '\u0642\u0644\u0628\u064a', '\u0646\u0648\u0631', '\u0644\u064a\u0627\u0644\u064a'],
+      'lw-deva': ['\u092e\u094b\u0939\u092c\u094d\u092c\u0924', '\u092a\u094d\u092f\u093e\u0930', '\u091a\u093e\u0901\u0926\u0928\u0940'],
+      'lw-serif': ['saudade', 'coraz\u00f3n', 'siempre t\u00fa', 'luna llena', 'pour toujours', 'amour', 'f\u00fcr immer', 'amore mio', 'coeur', 'forever', 'starlight'],
+      latin: ['melody', 'heartbeat', 'home', 'everglow', 'rindu', 'hatiku', 'selamanya', 'bersamamu', 'cahaya', 'cinta', 'mohabbat', 'northern lights']
+    };
+    const lyricLangClasses = ['lw-jp', 'lw-kr', 'lw-zh', 'lw-ar', 'lw-deva', 'lw-serif'];
+    document.querySelectorAll('.lyric-word-inner').forEach((inner, idx) => {
+      const langKey = lyricLangClasses.find((c) => inner.classList.contains(c)) || 'latin';
+      const pool = lyricPools[langKey];
+      const pop = document.createElement('span');
+      pop.className = 'lyric-word-pop';
+      pop.textContent = inner.textContent;
+      inner.replaceChildren(pop);
+
+      const swapWord = () => {
+        let next = pop.textContent;
+        for (let tries = 0; tries < 6 && next === pop.textContent; tries++) {
+          next = pool[Math.floor(Math.random() * pool.length)];
+        }
+        pop.textContent = next;
+      };
+      const cycleWord = () => {
+        pop.classList.remove('is-popping');
+        pop.classList.add('is-leaving');
+        window.setTimeout(() => {
+          swapWord();
+          pop.classList.remove('is-leaving');
+          void pop.offsetWidth;
+          pop.classList.add('is-popping');
+        }, 300);
+      };
+      const scheduleWord = () => {
+        window.setTimeout(() => {
+          cycleWord();
+          scheduleWord();
+        }, 3800 + Math.random() * 4600);
+      };
+      pop.addEventListener('animationend', (event) => {
+        if (event.animationName === 'word-pop') pop.classList.remove('is-popping');
+      });
+      window.setTimeout(() => pop.classList.add('is-popping'), 250 + idx * 90);
+      scheduleWord();
+    });
+  }
+
   // Live accent RGB used by the waveform canvas (kept in sync by the theme picker)
   let accentRgb = [244, 208, 111];
   let accentStrongRgb = [217, 155, 38];
