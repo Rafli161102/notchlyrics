@@ -591,8 +591,21 @@
   onScrollFrame();
 
   if (finePointer && !prefersReduced) {
+    // Lyric-field pointer parallax (depth-weighted in CSS via --field-x/y)
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        const x = (event.clientX / window.innerWidth - 0.5) * 26;
+        const y = (event.clientY / window.innerHeight - 0.5) * 16;
+        document.documentElement.style.setProperty('--field-x', `${x.toFixed(1)}px`);
+        document.documentElement.style.setProperty('--field-y', `${y.toFixed(1)}px`);
+      },
+      { passive: true }
+    );
+
     const stageEl = document.getElementById('preview');
     const chromeEl = document.getElementById('stage-chrome');
+    const stageLayers = stageEl ? Array.from(stageEl.querySelectorAll('[data-depth]')) : [];
     if (stageEl && chromeEl) {
       stageEl.addEventListener('pointermove', (event) => {
         const rect = chromeEl.getBoundingClientRect();
@@ -603,17 +616,34 @@
         chromeEl.style.transform = `rotateY(${rotateY}deg) rotateX(${rotateX}deg)`;
         chromeEl.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
         chromeEl.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+        stageLayers.forEach((layer) => {
+          const depth = parseFloat(layer.dataset.depth || '0');
+          const lx = ((px - 0.5) * depth * 2).toFixed(1);
+          const ly = ((py - 0.5) * depth * 2).toFixed(1);
+          layer.style.transform = `translate3d(${lx}px, ${ly}px, 0)`;
+        });
       });
       stageEl.addEventListener('pointerleave', () => {
         chromeEl.style.transform = '';
+        stageLayers.forEach((layer) => {
+          layer.style.transform = '';
+        });
       });
     }
 
-    document.querySelectorAll('.feature-card, .platform-card').forEach((card) => {
+    document.querySelectorAll('.feature-card, .platform-card, .closing-inner').forEach((card) => {
       card.addEventListener('pointermove', (event) => {
         const rect = card.getBoundingClientRect();
         card.style.setProperty('--mx', `${event.clientX - rect.left}px`);
         card.style.setProperty('--my', `${event.clientY - rect.top}px`);
+        const px = (event.clientX - rect.left) / rect.width;
+        const py = (event.clientY - rect.top) / rect.height;
+        const rotateY = ((px - 0.5) * 5).toFixed(2);
+        const rotateX = ((0.5 - py) * 5).toFixed(2);
+        card.style.transform = `rotateY(${rotateY}deg) rotateX(${rotateX}deg) translateY(-3px)`;
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.transform = '';
       });
     });
 

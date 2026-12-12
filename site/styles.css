@@ -3022,3 +3022,144 @@ html.js .line-mask:nth-child(2) .line-inner {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   v5 layer — tidy 3D system + lyric-word particle background
+   Script fonts for the lyric field: Noto families (SIL OFL 1.1) loaded
+   from Google Fonts with unicode-range subsetting (see CREDITS.md).
+   ========================================================================== */
+
+/* Lyric-word particle field (fixed ambient layer, behind content) */
+.lyric-field {
+  position: absolute;
+  inset: -6%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lyric-word {
+  position: absolute;
+  left: var(--x, 0%);
+  top: var(--y, 0%);
+  opacity: calc(var(--op, 0.5) * 0.8);
+  transform: translate3d(calc(var(--field-x, 0px) * var(--depth, 1)), calc(var(--field-y, 0px) * var(--depth, 1)), 0);
+  will-change: transform;
+  white-space: nowrap;
+}
+
+.lyric-word-inner {
+  display: inline-block;
+  color: #b4b4c0;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  animation: lyric-drift var(--dur, 12s) ease-in-out var(--delay, 0s) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes lyric-drift {
+  from { transform: translate3d(-6px, -4px, 0); }
+  to { transform: translate3d(8px, 6px, 0); }
+}
+
+.lyric-word.d-far .lyric-word-inner {
+  filter: blur(0.6px);
+}
+
+.lyric-word.d-mid .lyric-word-inner {
+  filter: blur(0.25px);
+}
+
+.lyric-word.is-gold .lyric-word-inner {
+  color: #d9b45c;
+}
+
+.lw-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+}
+
+.lw-jp {
+  font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+.lw-kr {
+  font-family: "Noto Serif KR", "Apple SD Gothic Neo", serif;
+}
+
+.lw-zh {
+  font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
+}
+
+.lw-ar {
+  font-family: "Noto Naskh Arabic", "Traditional Arabic", serif;
+}
+
+.lw-deva {
+  font-family: "Noto Serif Devanagari", "Kohinoor Devanagari", serif;
+}
+
+@media (max-width: 760px) {
+  .lyric-field {
+    opacity: 0.55;
+  }
+}
+
+/* Tidy 3D system: shared perspectives, entrance, turntable disc */
+.hero-grid {
+  perspective: 1500px;
+}
+
+.feature-grid,
+.platform-grid {
+  perspective: 1200px;
+}
+
+html.js .hero-stage {
+  transform-origin: 50% 65%;
+  animation: stage-in3d 1.1s var(--ease-sweep) 0.2s both;
+}
+
+@keyframes stage-in3d {
+  from { opacity: 0; transform: translateY(34px) rotateX(7deg); }
+  to { opacity: 1; transform: none; }
+}
+
+.hero-disc-wrap {
+  perspective: 900px;
+}
+
+.hero-disc {
+  animation: disc-spin-3d 70s linear infinite;
+}
+
+@keyframes disc-spin-3d {
+  from { transform: rotateX(54deg) rotateZ(0deg); }
+  to { transform: rotateX(54deg) rotateZ(360deg); }
+}
+
+.stage-chrome [data-depth] {
+  will-change: transform;
+}
+
+.feature-card,
+.platform-card {
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyric-word-inner {
+    animation: none;
+  }
+
+  .hero-disc {
+    animation: none;
+  }
+
+  html.js .hero-stage {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

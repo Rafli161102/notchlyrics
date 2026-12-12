@@ -18,9 +18,13 @@ Lucide icons are inlined as `<symbol>` sprites inside `index.html`. Path data is
 | Inter Tight (variable 400–800, incl. italic) | [google/fonts](https://github.com/google/fonts) `ofl/intertight` | SIL Open Font License 1.1 | UI sans, headlines |
 | Instrument Serif (regular + italic) | [google/fonts](https://github.com/google/fonts) `ofl/instrumentserif` | SIL Open Font License 1.1 | Italic serif accent words |
 | JetBrains Mono (variable 400–700) | [google/fonts](https://github.com/google/fonts) `ofl/jetbrainsmono` | SIL Open Font License 1.1 | Mono annotations, labels, timers |
+| Noto Serif JP / KR / SC, Noto Naskh Arabic, Noto Serif Devanagari | [google/fonts](https://github.com/google/fonts) `ofl/notoserifjp`, `ofl/notoserifkr`, `ofl/notoserifsc`, `ofl/notonaskharabic`, `ofl/notoserifdevanagari` | SIL Open Font License 1.1 | Lyric-field words in Japanese, Korean, Chinese, Arabic, Devanagari |
 
-Latin `woff2` subsets are self-hosted under `site/fonts/` and declared in
-`site/fonts.css` with `font-display: swap`. No font is loaded from a third-party CDN.
+Latin `woff2` subsets of the three primary families are self-hosted under
+`site/fonts/` and declared in `site/fonts.css` with `font-display: swap`.
+The Noto script families for the lyric-field background load from Google
+Fonts with `unicode-range` subsetting, so browsers only download the glyph
+subsets actually used on the page; they are under the same OFL license.
 
 ## Upstream licenses
 
