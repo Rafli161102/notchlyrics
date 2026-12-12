@@ -1156,6 +1156,75 @@ pub extern "C" fn cache_manager_save(ptr: *mut std::ffi::c_void,
     }
 }
 
+/// Save a full cache entry (with lyric lines) via FFI.
+///
+/// `lines` may be null only when `line_count` is 0. The strings inside
+/// the lines remain owned by the caller. Returns 0 on success, -1 on error.
+#[no_mangle]
+pub extern "C" fn cache_manager_save_lines(
+    ptr: *mut std::ffi::c_void,
+    artist: *const c_char,
+    title: *const c_char,
+    lines: *const LyricLine,
+    line_count: i32,
+    bpm: f64,
+    vocal_offset: f64,
+) -> i32 {
+    if ptr.is_null() || artist.is_null() || title.is_null() {
+        return -1;
+    }
+    if line_count < 0 || (line_count > 0 && lines.is_null()) {
+        return -1;
+    }
+    let artist_str = match c_str_to_str(artist) {
+        Some(s) => s,
+        None => return -1,
+    };
+    let title_str = match c_str_to_str(title) {
+        Some(s) => s,
+        None => return -1,
+    };
+
+    let mut json_lines: Vec<LyricLineJson> = Vec::new();
+    if line_count > 0 {
+        let slice = unsafe { std::slice::from_raw_parts(lines, line_count as usize) };
+        for line in slice {
+            let text = if line.text.is_null() {
+                String::new()
+            } else {
+                unsafe { CStr::from_ptr(line.text) }.to_string_lossy().into_owned()
+            };
+            let romaji = if line.romaji.is_null() {
+                String::new()
+            } else {
+                unsafe { CStr::from_ptr(line.romaji) }.to_string_lossy().into_owned()
+            };
+            json_lines.push(LyricLineJson {
+                start_ms: line.start_ms,
+                end_ms: line.end_ms,
+                text,
+                romaji,
+            });
+        }
+    }
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    let entry = CacheEntry {
+        title: title_str.to_string(),
+        artist: artist_str.to_string(),
+        lines: json_lines,
+        bpm,
+        vocal_offset,
+        last_fetch: now,
+    };
+    let cm = unsafe { &*(ptr as *mut CacheManager) };
+    cm.save(&entry);
+    0
+}
+
 /// Get cached lyrics data via FFI.
 /// 
 /// Output parameters:
@@ -1450,6 +1519,66 @@ mod tests {
         assert!(!result.is_empty(), "romanize_mandarin should return non-empty string");
         
         unsafe { CString::from_raw(romaji as *mut c_char); }
+    }
+
+    #[test]
+    fn test_cache_manager_save_lines_roundtrip() {
+        let cm_ptr = cache_manager_new(CString::new("test_m3_lines.json").unwrap().as_ptr());
+        assert!(!cm_ptr.is_null());
+
+        let text1 = CString::new("Hello").unwrap();
+        let roma1 = CString::new("konnichiha").unwrap();
+        let text2 = CString::new("World").unwrap();
+        let roma2 = CString::new("sekai").unwrap();
+        let lines = vec![
+            LyricLine { start_ms: 1000, end_ms: 2000, text: text1.as_ptr(), romaji: roma1.as_ptr() },
+            LyricLine { start_ms: 2000, end_ms: 3500, text: text2.as_ptr(), romaji: roma2.as_ptr() },
+        ];
+
+        let status = cache_manager_save_lines(
+            cm_ptr,
+            CString::new("Roundtrip Artist").unwrap().as_ptr(),
+            CString::new("Roundtrip Title").unwrap().as_ptr(),
+            lines.as_ptr(),
+            lines.len() as i32,
+            120.0,
+            0.5,
+        );
+        assert_eq!(status, 0);
+
+        let cm = unsafe { &*(cm_ptr as *mut CacheManager) };
+        let entry = cm.get("Roundtrip Artist", "Roundtrip Title").expect("saved entry should load");
+        assert_eq!(entry.lines.len(), 2);
+        assert_eq!(entry.lines[0].text, "Hello");
+        assert_eq!(entry.lines[0].romaji, "konnichiha");
+        assert_eq!(entry.lines[1].start_ms, 2000);
+        assert_eq!(entry.bpm, 120.0);
+        assert_eq!(entry.vocal_offset, 0.5);
+
+        cache_manager_free(cm_ptr);
+    }
+
+    #[test]
+    fn test_cache_manager_save_lines_invalid_args() {
+        let cm_ptr = cache_manager_new(CString::new("test_m3_invalid.json").unwrap().as_ptr());
+        assert!(!cm_ptr.is_null());
+        assert_eq!(
+            cache_manager_save_lines(cm_ptr, std::ptr::null(), std::ptr::null(), std::ptr::null(), 0, 0.0, 0.0),
+            -1
+        );
+        assert_eq!(
+            cache_manager_save_lines(
+                cm_ptr,
+                CString::new("A").unwrap().as_ptr(),
+                CString::new("T").unwrap().as_ptr(),
+                std::ptr::null(),
+                2,
+                0.0,
+                0.0
+            ),
+            -1
+        );
+        cache_manager_free(cm_ptr);
     }
 
     #[test]

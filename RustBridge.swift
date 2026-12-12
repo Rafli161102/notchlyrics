@@ -73,6 +73,7 @@ final class RustCoreLoader {
     typealias CacheNewFn = @convention(c) (UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
     typealias CacheFreeFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
     typealias CacheSaveFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Int32
+    typealias CacheSaveLinesFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, Int32, Double, Double) -> Int32
     typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32
     typealias CacheFreeLinesFn = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
 
@@ -88,6 +89,7 @@ final class RustCoreLoader {
     private var cacheNewFn: CacheNewFn?
     private var cacheFreeFn: CacheFreeFn?
     private var cacheSaveFn: CacheSaveFn?
+    private var cacheSaveLinesFn: CacheSaveLinesFn?
     private var cacheGetFn: CacheGetFn?
     private var cacheFreeLinesFn: CacheFreeLinesFn?
 
@@ -116,6 +118,7 @@ final class RustCoreLoader {
         if let sym = dlsym(h, "cache_manager_new") { cacheNewFn = unsafeBitCast(sym, to: CacheNewFn.self) }
         if let sym = dlsym(h, "cache_manager_free") { cacheFreeFn = unsafeBitCast(sym, to: CacheFreeFn.self) }
         if let sym = dlsym(h, "cache_manager_save") { cacheSaveFn = unsafeBitCast(sym, to: CacheSaveFn.self) }
+        if let sym = dlsym(h, "cache_manager_save_lines") { cacheSaveLinesFn = unsafeBitCast(sym, to: CacheSaveLinesFn.self) }
         if let sym = dlsym(h, "cache_manager_get") { cacheGetFn = unsafeBitCast(sym, to: CacheGetFn.self) }
         if let sym = dlsym(h, "cache_manager_free_lines") { cacheFreeLinesFn = unsafeBitCast(sym, to: CacheFreeLinesFn.self) }
         isLoaded = fetchFn != nil && freeTrackFn != nil
@@ -208,6 +211,35 @@ final class RustCoreLoader {
         return artist.withCString { aPtr in
             title.withCString { tPtr in
                 cacheSaveFn(raw, aPtr, tPtr)
+            }
+        }
+    }
+
+    @discardableResult
+    func cacheSaveLines(_ ptr: OpaquePointer?, artist: String, title: String, lines: [LoadedLyricLine], bpm: Double, vocalOffset: Double) -> Int32 {
+        guard load(), let cacheSaveLinesFn = cacheSaveLinesFn else { return -1 }
+        let rawPtr = ptr.map { UnsafeMutableRawPointer($0) }
+        var cLines: [RustLyricLine] = []
+        cLines.reserveCapacity(lines.count)
+        for line in lines {
+            cLines.append(RustLyricLine(
+                start_ms: line.startMs,
+                end_ms: line.endMs,
+                text: strdup(line.text),
+                romaji: strdup(line.romaji)
+            ))
+        }
+        defer {
+            for line in cLines {
+                if let t = line.text { free(UnsafeMutableRawPointer(mutating: t)) }
+                if let r = line.romaji { free(UnsafeMutableRawPointer(mutating: r)) }
+            }
+        }
+        return artist.withCString { aPtr in
+            title.withCString { tPtr in
+                cLines.withUnsafeBufferPointer { buf in
+                    cacheSaveLinesFn(rawPtr, aPtr, tPtr, buf.baseAddress.map { UnsafeMutableRawPointer(mutating: $0) }, Int32(cLines.count), bpm, vocalOffset)
+                }
             }
         }
     }

@@ -698,6 +698,18 @@ final class LyricsParserAndFetcher {
             completion: { coordGroup.leave() }
         )
 
+        coordGroup.enter()
+        fetchRustCoreCandidate(
+            token: token,
+            track: titleHint,
+            artist: artistHint,
+            expectedTitle: titleHint,
+            expectedArtist: artistHint,
+            targetDuration: duration,
+            onBatch: { batch in ingest(batch) },
+            completion: { coordGroup.leave() }
+        )
+
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             // Smart responsive wait: emit in <= 0.45s after first confident synced hit instead of blocking 3.8s
             let hardDeadline = Date().addingTimeInterval(2.5)
@@ -760,6 +772,49 @@ final class LyricsParserAndFetcher {
                     completion(empty)
                 }
             }
+        }
+    }
+
+    /// Optional Rust-core source: when the bundled dylib loads, race it
+    /// alongside the Swift fetchers. Line-level only (no word timings),
+    /// so its score stays below word-timed YRC hits; the existing
+    /// finalize path synthesizes word timings and romanization as usual.
+    /// When the library is absent this returns immediately with no batch.
+    func fetchRustCoreCandidate(
+        token: UUID,
+        track: String,
+        artist: String,
+        expectedTitle: String,
+        expectedArtist: String,
+        targetDuration: TimeInterval,
+        onBatch: @escaping ([RankedCandidate]) -> Void,
+        completion: @escaping () -> Void
+    ) {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            defer { completion() }
+            guard let self = self, self.isTokenCurrent(token), !track.isEmpty else { return }
+            guard let loaded = RustCoreLoader.shared.fetchTrack(artist: artist, title: track), !loaded.lines.isEmpty else { return }
+            let lines: [LyricLine] = loaded.lines.map { line in
+                LyricLine(
+                    time: Double(line.startMs) / 1000.0,
+                    endTime: Double(line.endMs) / 1000.0,
+                    mainText: line.text,
+                    backingText: nil
+                )
+            }
+            var score = 40.0
+            if loaded.title.caseInsensitiveCompare(expectedTitle) == .orderedSame { score += 20.0 }
+            if loaded.artist.caseInsensitiveCompare(expectedArtist) == .orderedSame { score += 15.0 }
+            let cand = RankedCandidate(
+                lines: lines,
+                sourceName: "RustCore",
+                isEstimated: false,
+                hasWordTimings: false,
+                referenceDuration: targetDuration,
+                matchScore: score
+            )
+            guard self.isTokenCurrent(token) else { return }
+            onBatch([cand])
         }
     }
 

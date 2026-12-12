@@ -52,4 +52,14 @@ void free_track_result(TrackResult *result);
  */
 void notchlyrics_free_string(char *ptr);
 
+/**
+ * Save a full cache entry (with lyric lines) via FFI.
+ * `lines` may be NULL only when `line_count` is 0. Strings inside the
+ * lines remain owned by the caller.
+ * @return 0 on success, -1 on error.
+ */
+int32_t cache_manager_save_lines(void *ptr, const char *artist, const char *title,
+                                 const LyricLine *lines, int32_t line_count,
+                                 double bpm, double vocal_offset);
+
 #endif /* NOTCHLYRICS_CORE_H */
