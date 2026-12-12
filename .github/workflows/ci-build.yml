@@ -43,6 +43,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Clean tracked build output before packaging
+        shell: pwsh
+        run: Remove-Item -Recurse -Force windows/dist -ErrorAction SilentlyContinue
       - name: Install Windows desktop dependencies & package x64/ARM64 targets
         run: |
           cd windows
@@ -110,6 +113,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - name: Clean tracked build output before packaging
+        run: rm -rf windows/dist
       - name: Install Linux desktop dependencies & package AppImage/deb targets
         run: |
           cd windows

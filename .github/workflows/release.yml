@@ -19,6 +19,8 @@ jobs:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: windows/package-lock.json
+      - name: Clean tracked build output before packaging
+        run: Remove-Item -Recurse -Force windows/dist -ErrorAction SilentlyContinue
       - name: Install dependencies, test & package Windows .exe targets
         run: |
           cd windows
@@ -53,6 +55,8 @@ jobs:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: windows/package-lock.json
+      - name: Clean tracked build output before packaging
+        run: rm -rf windows/dist
       - name: Install dependencies, test & package Linux AppImage/deb targets
         run: |
           cd windows
