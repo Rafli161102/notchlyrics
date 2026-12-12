@@ -812,24 +812,7 @@ main,
   text-overflow: ellipsis;
 }
 
-/* Karaoke sweep: sung ink is gold, the active edge glows, upcoming is dim */
-.demo-main-lyric .sung {
-  background: var(--gold-sheen);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 7px rgba(244, 208, 111, 0.32));
-}
-
-.demo-main-lyric .upcoming {
-  color: #6c6c78;
-  transition: color 0.4s ease, text-shadow 0.4s ease;
-}
-
-.demo-notch.expanded .demo-main-lyric .upcoming {
-  color: #83838f;
-}
+/* Karaoke parity styles (per-letter .kch) live in the v4 layer at the end of this file. */
 
 .demo-backing-lyric {
   margin: 2px 0 0;
@@ -2640,5 +2623,402 @@ html.js .line-mask:nth-child(2) .line-inner {
 
   .stage-chrome {
     transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   v4 layer — app-parity simulator, card motion, real-audio capture
+   Simulator values mirror windows/renderer/notch.css + notch.js:
+   collapsed 336x48, expanded 544x110, 280ms sweep ease, artwork grows
+   0 -> 52px only when expanded, per-letter sung/active/preglow states,
+   dual-layer 240ms line cross-dissolve, independent backing karaoke.
+   ========================================================================== */
+
+:root {
+  --audio-level: 0;
+}
+
+/* Notch geometry + morph timing (app parity) */
+.demo-notch {
+  --vocal-glow: 1;
+  width: min(360px, 84%);
+  transition:
+    width 0.3s var(--ease-sweep),
+    border-radius 0.3s var(--ease-sweep),
+    transform 0.35s var(--ease-notch),
+    padding 0.28s var(--ease-sweep),
+    box-shadow 0.3s ease;
+}
+
+.demo-notch.expanded {
+  width: min(550px, 94%);
+}
+
+.demo-notch.style-strip {
+  width: min(480px, 94%);
+}
+
+.demo-notch.style-strip.expanded {
+  width: min(540px, 96%);
+}
+
+@media (max-width: 760px) {
+  .demo-notch,
+  .demo-notch.expanded,
+  .demo-notch.style-strip,
+  .demo-notch.style-strip.expanded {
+    width: 100%;
+  }
+}
+
+/* Artwork: hidden until expanded, then grows to 52px (app parity) */
+.demo-art {
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border-radius: 10px;
+  transition: width 0.22s ease, height 0.22s ease, opacity 0.22s ease;
+  box-shadow:
+    0 8px 20px -10px rgba(244, 208, 111, calc(0.5 + var(--audio-level, 0) * 0.5)),
+    0 0 calc(10px + var(--audio-level, 0) * 44px) rgba(244, 208, 111, calc(0.12 + var(--audio-level, 0) * 0.28));
+}
+
+.demo-notch.expanded .demo-art {
+  width: 52px;
+  height: 52px;
+  opacity: 1;
+}
+
+.demo-notch.style-strip .demo-art {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+
+.demo-notch.style-strip.expanded .demo-art {
+  width: 52px;
+  height: 52px;
+  opacity: 1;
+}
+
+.stage-glow {
+  opacity: calc(0.55 + var(--audio-level, 0) * 0.45);
+}
+
+/* Alignment: centered collapsed, left when expanded (app parity) */
+.demo-lyrics {
+  position: relative;
+}
+
+.demo-main-lyric,
+.demo-backing-lyric {
+  text-align: center;
+}
+
+.demo-notch.expanded .demo-main-lyric,
+.demo-notch.expanded .demo-backing-lyric {
+  text-align: left;
+}
+
+.demo-main-lyric {
+  position: relative;
+  z-index: 1;
+}
+
+.demo-backing-lyric {
+  font-style: normal;
+  font-weight: 500;
+}
+
+/* Per-letter karaoke (app parity) */
+.demo-main-lyric .kword {
+  display: inline-block;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.demo-main-lyric .kch {
+  display: inline-block;
+  color: rgba(246, 246, 248, 0.46);
+  transition: color 120ms ease, text-shadow 140ms ease, transform 140ms var(--ease-sweep);
+  will-change: transform, color, text-shadow;
+}
+
+.demo-main-lyric .kch.space {
+  min-width: 0.32em;
+  transform: none;
+}
+
+.demo-main-lyric .kch.upcoming {
+  color: rgba(246, 246, 248, 0.46);
+}
+
+.demo-main-lyric .kch.sung {
+  color: var(--accent-gold);
+  text-shadow: 0 0 7px rgba(244, 208, 111, 0.45);
+}
+
+.demo-main-lyric .kch.active {
+  color: color-mix(in srgb, var(--accent-gold) var(--letter-progress, 50%), rgba(246, 246, 248, 0.46));
+  text-shadow: 0 0 calc(12px * var(--vocal-glow, 1)) rgba(244, 208, 111, 0.6);
+  transform: translateY(-1.4px) scale(1.04);
+}
+
+.demo-main-lyric .kch.preglow {
+  text-shadow: 0 0 9px rgba(244, 208, 111, 0.55);
+}
+
+.demo-backing-lyric .kword {
+  display: inline-block;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.demo-backing-lyric .kch {
+  display: inline-block;
+  color: rgba(255, 255, 255, 0.35);
+  transition: color 120ms ease, text-shadow 140ms ease, transform 120ms ease;
+}
+
+.demo-backing-lyric .kch.space {
+  min-width: 0.28em;
+  transform: none;
+}
+
+.demo-backing-lyric .kch.upcoming {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.demo-backing-lyric .kch.sung {
+  color: #fbbf24;
+  text-shadow: 0 0 5px rgba(251, 191, 36, 0.35);
+}
+
+.demo-backing-lyric .kch.active {
+  color: color-mix(in srgb, #fbbf24 var(--letter-progress, 50%), rgba(255, 255, 255, 0.35));
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+  transform: translateY(-1px);
+}
+
+/* Dual-layer cross-dissolve line transitions (app parity, 240ms) */
+.lyric-outgoing {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+  z-index: 0;
+  color: #f6f6f8;
+  font-size: clamp(0.95rem, 1.7vw, 1.05rem);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  text-align: center;
+  animation: lyric-out-demo 240ms ease forwards;
+  will-change: opacity, transform, filter;
+}
+
+.demo-notch.expanded .lyric-outgoing {
+  text-align: left;
+}
+
+@keyframes lyric-out-demo {
+  from { opacity: 1; transform: translateY(0); filter: blur(0); }
+  to { opacity: 0; transform: translateY(-3px); filter: blur(0.4px); }
+}
+
+@keyframes lyric-in-demo {
+  from { opacity: 0.35; transform: translateY(2px); filter: blur(0.4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes backing-in-demo {
+  from { opacity: 0.3; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.demo-main-lyric.line-enter {
+  animation: lyric-in-demo 240ms ease;
+}
+
+.demo-backing-lyric.backing-enter {
+  animation: backing-in-demo 240ms ease;
+}
+
+/* Card icon placement: icon at the start, tag at the end */
+.feature-head {
+  justify-content: space-between;
+}
+
+.feature-head .feature-icon {
+  margin-left: 0;
+}
+
+.feature-icon,
+.platform-icon {
+  transition: transform 0.35s var(--ease-sweep), background 0.3s ease, color 0.3s ease;
+}
+
+.feature-card:hover .feature-icon,
+.platform-card:hover .platform-icon {
+  transform: translateY(-2px) rotate(-4deg);
+  color: #ffe9b0;
+}
+
+/* Feature demo: syllable that travels across the word (app-style states) */
+.demo-line span {
+  display: inline-block;
+  color: #5f5f6b;
+  animation: demo-syllable-cycle 7s linear infinite;
+}
+
+.demo-line span:nth-child(2) { animation-delay: 0.9s; }
+.demo-line span:nth-child(3) { animation-delay: 1.8s; }
+.demo-line span:nth-child(4) { animation-delay: 2.7s; }
+.demo-line span:nth-child(5) { animation-delay: 3.6s; }
+
+@keyframes demo-syllable-cycle {
+  0%, 14% { color: #f4d06f; text-shadow: 0 0 8px rgba(244, 208, 111, 0.35); transform: none; }
+  16%, 30% { color: #fff6dc; text-shadow: 0 0 16px rgba(244, 208, 111, 0.8); transform: translateY(-3px); }
+  32%, 100% { color: #5f5f6b; text-shadow: none; transform: none; }
+}
+
+/* Feature demo: shimmer sweeping the ratio bars */
+.ratio-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.ratio-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 246, 220, 0.5) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: bar-shimmer 3.6s var(--ease-sweep) infinite;
+}
+
+.ratio-bar:nth-child(2)::after {
+  animation-delay: 0.18s;
+}
+
+@keyframes bar-shimmer {
+  0%, 55% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+
+/* Feature demo: swatches breathe in sequence */
+.swatch {
+  animation: swatch-drift 5.5s ease-in-out infinite, swatch-glow 5.5s ease-in-out infinite;
+}
+
+@keyframes swatch-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+/* Feature demo: slider tracks fill up to their knobs */
+.slider-track::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #d99b26, #f6da84);
+  transform-origin: left center;
+  transform: scaleX(0.16);
+  animation: slider-fill 4.6s var(--ease-notch) infinite alternate;
+}
+
+.slider-demo .slider-track:last-child::before {
+  animation-duration: 5.4s;
+  animation-delay: 0.6s;
+}
+
+@keyframes slider-fill {
+  from { transform: scaleX(0.16); }
+  to { transform: scaleX(0.84); }
+}
+
+/* Feature demo: romaji pair swap (driven by app.js) */
+.romaji-demo {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.romaji-demo.is-swapping {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* Feature demo: EQ bars can be driven by real captured audio */
+.eq-demo.is-live span {
+  animation: none;
+  transition: height 0.08s linear;
+}
+
+/* Real-audio capture button inside the spectrum strip */
+.audio-capture-btn {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(244, 208, 111, 0.35);
+  background: rgba(10, 10, 12, 0.72);
+  color: #f6da84;
+  font-size: 0.78rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  transform: translateY(-50%);
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.audio-capture-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.audio-capture-btn:hover {
+  background: rgba(244, 208, 111, 0.14);
+  border-color: rgba(244, 208, 111, 0.6);
+}
+
+.audio-capture-btn.is-live {
+  background: var(--accent-gold);
+  color: var(--ink-on-gold);
+  border-color: transparent;
+  box-shadow: 0 0 22px rgba(244, 208, 111, 0.45);
+}
+
+@media (max-width: 560px) {
+  .audio-capture-btn {
+    right: 10px;
+    padding: 6px 10px;
+    font-size: 0.68rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-main-lyric .kch,
+  .demo-backing-lyric .kch {
+    transition: none;
+  }
+
+  .demo-main-lyric.line-enter,
+  .demo-backing-lyric.backing-enter,
+  .lyric-outgoing {
+    animation: none;
+  }
+
+  .demo-line span,
+  .ratio-bar::after,
+  .slider-track::before {
+    animation: none;
   }
 }

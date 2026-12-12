@@ -283,6 +283,108 @@
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
+  // Per-letter karaoke spans, mirroring the app renderer (stable DOM,
+  // classes updated per frame — never rebuilt while a line is playing).
+  let demoMainText = '';
+  let demoMainSpans = null;
+  let demoBackingText = '';
+  let demoBackingSpans = null;
+  let lastDemoLineKey = '';
+  let lastDemoLineText = '';
+
+  function buildDemoKaraoke(container, text) {
+    const letters = [];
+    const spaces = [];
+    const frag = document.createDocumentFragment();
+    let word = null;
+    let letterCount = 0;
+    for (const ch of Array.from(text)) {
+      const span = document.createElement('span');
+      if (/\s/.test(ch)) {
+        word = null;
+        span.className = 'kch upcoming space';
+        span.textContent = '\u00A0';
+        frag.appendChild(span);
+        spaces.push({ span, before: letterCount });
+      } else {
+        if (!word) {
+          word = document.createElement('span');
+          word.className = 'kword';
+          frag.appendChild(word);
+        }
+        span.className = 'kch upcoming';
+        span.textContent = ch;
+        word.appendChild(span);
+        letters.push(span);
+        letterCount += 1;
+      }
+    }
+    container.replaceChildren(frag);
+    return { letters, spaces };
+  }
+
+  function updateDemoKaraoke(spans, progress) {
+    if (!spans) return;
+    const { letters, spaces } = spans;
+    const len = letters.length;
+    if (!len) return;
+    const clamped = Math.min(1, Math.max(0, Number(progress) || 0));
+    const progressFloat = clamped * len;
+    const floor = Math.floor(progressFloat);
+    const frac = progressFloat - floor;
+    for (let i = 0; i < len; i++) {
+      const span = letters[i];
+      const sung = i < floor;
+      const active = i === floor && floor < len;
+      let cls = 'kch';
+      if (sung) cls += ' sung';
+      else if (active) cls += ' active';
+      else cls += ' upcoming';
+      if (i === floor + 1 && frac > 0.45) cls += ' preglow';
+      if (span.className !== cls) span.className = cls;
+      span.style.setProperty(
+        '--letter-progress',
+        active ? `${Math.round(frac * 100)}%` : sung ? '100%' : '0%'
+      );
+    }
+    for (const entry of spaces) {
+      const cls = `kch space ${entry.before <= floor && entry.before < len ? 'sung' : 'upcoming'}`;
+      if (entry.span.className !== cls) entry.span.className = cls;
+    }
+  }
+
+  function restartDemoEnter(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+    window.setTimeout(() => el.classList.remove(cls), 300);
+  }
+
+  function spawnDemoOutgoing(text) {
+    if (!text || !demoMainLyric || !demoMainLyric.parentElement) return;
+    const out = document.createElement('p');
+    out.className = 'lyric-outgoing';
+    out.setAttribute('aria-hidden', 'true');
+    out.textContent = text;
+    demoMainLyric.parentElement.appendChild(out);
+    window.setTimeout(() => out.remove(), 280);
+  }
+
+  // Shrink-to-fit like the app's auto-fit: long lines scale down instead
+  // of being clipped, so the active syllable always stays visible.
+  function fitDemoLyric() {
+    if (!demoMainLyric) return;
+    demoMainLyric.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(demoMainLyric).fontSize);
+    let guard = 0;
+    while (demoMainLyric.scrollWidth > demoMainLyric.clientWidth + 1 && size > 11 && guard < 14) {
+      size -= 1;
+      demoMainLyric.style.fontSize = `${size}px`;
+      guard += 1;
+    }
+  }
+
   function renderDemoFrame() {
     const track = DEMO_TRACKS[trackIdx];
     const loopDur = 13.0;
@@ -300,18 +402,28 @@
     const lineSpan = Math.max(0.5, nextTime - line.time);
     const lineProgress = Math.min(1, Math.max(0, (tLoop - line.time) / lineSpan));
 
-    const chars = Array.from(line.text);
-    const splitIdx = Math.round(chars.length * lineProgress);
-    const sungSpan = document.createElement('span');
-    sungSpan.className = 'sung';
-    sungSpan.textContent = chars.slice(0, splitIdx).join('');
-    const upcomingSpan = document.createElement('span');
-    upcomingSpan.className = 'upcoming';
-    upcomingSpan.textContent = chars.slice(splitIdx).join('');
-    demoMainLyric.replaceChildren(sungSpan, upcomingSpan);
+    const lineKey = `${trackIdx}:${activeIdx}`;
+    if (line.text !== demoMainText) {
+      demoMainText = line.text;
+      demoMainSpans = buildDemoKaraoke(demoMainLyric, line.text);
+      fitDemoLyric();
+    }
+    updateDemoKaraoke(demoMainSpans, lineProgress);
 
-    demoBackingLyric.textContent = line.backing;
-    demoBackingLyric.hidden = !line.backing;
+    if (line.backing !== demoBackingText) {
+      demoBackingText = line.backing;
+      demoBackingLyric.hidden = !line.backing;
+      demoBackingSpans = line.backing ? buildDemoKaraoke(demoBackingLyric, line.backing) : null;
+      if (line.backing) restartDemoEnter(demoBackingLyric, 'backing-enter');
+    }
+    updateDemoKaraoke(demoBackingSpans, lineProgress);
+
+    if (lastDemoLineKey && lastDemoLineKey !== lineKey) {
+      spawnDemoOutgoing(lastDemoLineText);
+      restartDemoEnter(demoMainLyric, 'line-enter');
+    }
+    lastDemoLineKey = lineKey;
+    lastDemoLineText = line.text;
 
     if (demoArt.dataset.badge !== track.badge) {
       demoArt.dataset.badge = track.badge;
@@ -374,6 +486,7 @@
       expandBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
       expandBtn.textContent = next ? 'Collapse Card' : 'Expand Card';
     }
+    window.setTimeout(fitDemoLyric, 330);
   }
 
   styleButtons.forEach((btn) => {
@@ -542,6 +655,29 @@
     counters.forEach((el) => counterObserver.observe(el));
   }
 
+  // Romaji card: cycle real examples from the formatter's repertoire
+  const romajiDemo = document.querySelector('.romaji-demo');
+  const romajiSrc = document.querySelector('.romaji-src');
+  const romajiOut = document.querySelector('.romaji-out');
+  if (romajiDemo && romajiSrc && romajiOut && !prefersReduced) {
+    const romajiPairs = [
+      ['\u6301\u3063\u3066\u304d\u305f', 'mottekita'],
+      ['\u591c\u306b\u99c6\u3051\u308b', 'yoru ni kakeru'],
+      ['\u8d70\u3063\u3066\u304d\u305f', 'hashitte kita'],
+      ['\u4f1a\u3044\u305f\u3044', 'aitai']
+    ];
+    let romajiIdx = 0;
+    window.setInterval(() => {
+      romajiIdx = (romajiIdx + 1) % romajiPairs.length;
+      romajiDemo.classList.add('is-swapping');
+      window.setTimeout(() => {
+        romajiSrc.textContent = romajiPairs[romajiIdx][0];
+        romajiOut.textContent = romajiPairs[romajiIdx][1];
+        romajiDemo.classList.remove('is-swapping');
+      }, 260);
+    }, 2800);
+  }
+
   // Live spectrum strip (canvas bars, paused off-screen)
   const waveCanvas = document.getElementById('wave-canvas');
   if (waveCanvas) {
@@ -551,6 +687,7 @@
     let waveH = 0;
     let waveVisible = false;
     let waveRaf = null;
+    let liveFreq = null;
 
     function drawWave(t) {
       if (!waveW || !waveH) return;
@@ -558,17 +695,30 @@
       const step = 5;
       const count = Math.floor(waveW / step);
       const base = waveH * 0.66;
+      let ampTotal = 0;
       for (let i = 0; i < count; i++) {
         const x = i * step;
-        const n1 = 0.5 + 0.5 * Math.sin(i * 0.32 + t * 0.0016) * Math.sin(i * 0.071 - t * 0.0007);
-        const n2 = 0.5 + 0.5 * Math.sin(i * 0.9 - t * 0.0023);
-        const amp = (0.16 + 0.66 * Math.abs(n1 * 0.72 + n2 * 0.28)) * waveH * 0.44;
+        let amp;
+        if (liveFreq) {
+          const p = count > 1 ? i / (count - 1) : 0;
+          const bin = Math.min(liveFreq.length - 1, Math.floor(Math.pow(p, 1.6) * liveFreq.length * 0.72));
+          amp = (0.05 + 0.95 * (liveFreq[bin] / 255)) * waveH * 0.52;
+        } else {
+          const n1 = 0.5 + 0.5 * Math.sin(i * 0.32 + t * 0.0016) * Math.sin(i * 0.071 - t * 0.0007);
+          const n2 = 0.5 + 0.5 * Math.sin(i * 0.9 - t * 0.0023);
+          amp = (0.16 + 0.66 * Math.abs(n1 * 0.72 + n2 * 0.28)) * waveH * 0.44;
+        }
+        ampTotal += amp;
         const y = base - amp;
         const grad = ctx.createLinearGradient(0, y, 0, base);
         grad.addColorStop(0, 'rgba(246, 218, 132, 0.85)');
         grad.addColorStop(1, 'rgba(217, 155, 38, 0.07)');
         ctx.fillStyle = grad;
         ctx.fillRect(x, y, 2, amp);
+      }
+      if (!liveFreq && count > 0) {
+        const level = Math.min(1, ampTotal / count / (waveH * 0.44));
+        document.documentElement.style.setProperty('--audio-level', level.toFixed(3));
       }
     }
 
@@ -613,6 +763,125 @@
 
     if (prefersReduced) drawWave(1200);
     else startWave();
+
+    // --- Real-audio capture: the spectrum follows the audio the visitor
+    // is actually hearing (browser tab or desktop app, shared by them).
+    // Analysis is fully local via Web Audio API; nothing is uploaded.
+    const captureBtn = document.getElementById('audio-capture-btn');
+    const captureLabel = document.getElementById('audio-capture-label');
+    const captureStatus = document.getElementById('audio-capture-status');
+    const eqDemo = document.querySelector('.eq-demo');
+    let captureStream = null;
+    let audioCtx = null;
+    let analyser = null;
+    let captureRaf = null;
+    let timeData = null;
+
+    function setCaptureUi(active, message) {
+      if (captureBtn) {
+        captureBtn.classList.toggle('is-live', active);
+        captureBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      if (captureLabel) captureLabel.textContent = active ? 'Stop capture' : 'Capture my audio';
+      if (captureStatus) captureStatus.textContent = message || '';
+    }
+
+    function stopCapture() {
+      if (captureRaf !== null) {
+        cancelAnimationFrame(captureRaf);
+        captureRaf = null;
+      }
+      if (captureStream) {
+        captureStream.getTracks().forEach((track) => track.stop());
+        captureStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      analyser = null;
+      liveFreq = null;
+      if (eqDemo) {
+        eqDemo.classList.remove('is-live');
+        eqDemo.querySelectorAll('span').forEach((bar) => {
+          bar.style.height = '';
+        });
+      }
+      if (demoNotch) demoNotch.style.setProperty('--vocal-glow', '1');
+      document.documentElement.style.setProperty('--audio-level', '0');
+      setCaptureUi(false, 'Audio capture stopped.');
+      startWave();
+    }
+
+    function captureLoop() {
+      if (!analyser || !liveFreq) return;
+      analyser.getByteFrequencyData(liveFreq);
+      drawWave(performance.now());
+
+      if (timeData) {
+        analyser.getByteTimeDomainData(timeData);
+        let sum = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const v = (timeData[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.min(1, Math.sqrt(sum / timeData.length) * 2.4);
+        document.documentElement.style.setProperty('--audio-level', rms.toFixed(3));
+        if (demoNotch) demoNotch.style.setProperty('--vocal-glow', (1 + rms * 1.3).toFixed(3));
+        if (eqDemo) {
+          const bars = eqDemo.querySelectorAll('span');
+          bars.forEach((bar, i) => {
+            const p = (i + 1) / bars.length;
+            const bin = Math.min(liveFreq.length - 1, Math.floor(Math.pow(p, 1.4) * liveFreq.length * 0.6));
+            bar.style.height = `${8 + Math.round((liveFreq[bin] / 255) * 92)}%`;
+          });
+        }
+      }
+      captureRaf = requestAnimationFrame(captureLoop);
+    }
+
+    async function startCapture() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        setCaptureUi(false, 'Audio capture is not supported in this browser. Try a recent Chromium browser.');
+        return;
+      }
+      setCaptureUi(false, 'Choose a tab or screen playing music, with audio sharing enabled.');
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      } catch (_) {
+        setCaptureUi(false, 'Audio capture was cancelled.');
+        return;
+      }
+      if (!stream.getAudioTracks().length) {
+        stream.getTracks().forEach((track) => track.stop());
+        setCaptureUi(false, 'No audio track was shared. Pick a tab or screen playing music.');
+        return;
+      }
+      captureStream = stream;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioCtor();
+      const source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.82;
+      source.connect(analyser);
+      liveFreq = new Uint8Array(analyser.frequencyBinCount);
+      timeData = new Uint8Array(analyser.fftSize);
+      if (eqDemo) eqDemo.classList.add('is-live');
+      setCaptureUi(true, 'Capturing your audio locally for the spectrum. Nothing is uploaded or recorded.');
+      stream.getAudioTracks().forEach((track) => {
+        track.addEventListener('ended', () => stopCapture(), { once: true });
+      });
+      captureLoop();
+    }
+
+    if (captureBtn) {
+      captureBtn.addEventListener('click', () => {
+        if (analyser) stopCapture();
+        else startCapture();
+      });
+    }
   }
 
   // Initialize state cleanly
