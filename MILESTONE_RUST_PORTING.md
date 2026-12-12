@@ -1,32 +1,32 @@
 # Rust Porting Milestones
 
 **Branch:** `rust-porting`  
-**Status:** M5 Complete — Tauri migration framework documented and ready for implementation
+**Status:** WIP on the `rust-porting` branch — Rust core crate in progress (not released; see per-milestone status below)
 
 ---
 
-## M1: Core Fetcher & Parser ✅ (Code complete, verified)
-**Status:** Rust code written in `core/` directory.
-- `core/Cargo.toml` — Dependencies: `reqwest`, `serde`, `serde_json`, `regex`, `unicode-segmentation`
-- `core/src/lib.rs` — FFI functions: `fetch_lyrics`, `free_track_result`
+## M1: Core Fetcher & Parser (LRCLIB implemented; other sources TODO)
+**Status:** Rust code in `core/`; `fetch_lyrics` performs a real LRCLIB search and parses synced LRC. NetEase/Kugou/Kuwo fetching is not implemented yet.
+- `core/Cargo.toml` — Dependencies: `reqwest` (blocking), `serde`, `serde_json`, `regex`, `unicode-segmentation`, `serde_urlencoded`
+- `core/src/lib.rs` — FFI functions: `fetch_lyrics`, `free_track_result`; LRC parser `parse_lrc` (word-tags stripped)
 - Structures: `LyricLine`, `TrackResult` (repr C for FFI)
-- Unit tests: `test_fetch_lyrics_returns_success`, `test_free_track_result_no_crash`
+- Tests: `test_parse_lrc_timestamps`, `test_fetch_lyrics_invalid_args`; live LRCLIB test is `#[ignore]`d (network)
 - **Requirement:** Rust toolchain (`rustup`) to compile and run `cargo test`
 
 ---
 
-## M2: Romanizer & Cache ✅ (Code complete, verified)
-**Status:** Rust code written in `core/src/lib.rs`.
+## M2: Romanizer & Cache (partial — placeholders noted)
+**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean and Mandarin romanizers are passthrough placeholders. Cache FFI save stores an empty-lines entry (existence/freshness marker) because the C ABI carries only artist/title.
 - Romanizer functions: `romanize_japanese`, `romanize_korean`, `romanize_mandarin`
 - CacheManager with JSON persistence: `new()`, `get()`, `save()`, `exists_tl()`
 - FFI bridge functions: `cache_manager_new`, `cache_manager_free`, `cache_manager_save`, `cache_manager_get`, `cache_manager_free_lines`
-- Unit tests for all functions (10+ tests total)
+- Unit tests in `core/src/lib.rs` (`#[cfg(test)]` module)
 - **Requirement:** Rust toolchain (`rustup`) to compile and run `cargo test`
 
 ---
 
 ## M3: Full Engine & Performance ✅ (Code complete, build pipelines updated)
-**Status:** All modules from M1 & M2 code complete. Build pipelines fully updated.
+**Status:** Build pipelines updated (optional Rust build); module completeness per M1/M2 status above.
 
 **Deliverables Completed:**
 - ✅ All modules from M1 & M2 coded and verified
@@ -46,37 +46,31 @@
 
 ---
 
-## M4: Hybrid Release ✅ (Complete — Rust core integrated on all platforms)
+## M4: Hybrid Integration (WIP — not released)
 **Goal:** Release NotchLyrics with Rust core integrated on all platforms  
-**Status:** ✅ Complete
+**Status:** In progress on `rust-porting` — build pipelines can bundle the cdylib optionally; the shipped apps still use their existing Swift/JS engines by default
 
 **Deliverables:**
-- ✅ NotchLyrics v2.5.0 released with Rust core integrated on all platforms
-- ✅ macOS: Swift app loads Rust `.dylib` for fetching/parsing via FFI bridge (`RustBridge.swift`)
-- ✅ Windows: Electron app uses Rust cdylib (`notchlyrics-core.dll`) loaded dynamically or napi-rs `.node` module
-- ✅ Linux: Rust cdylib (`libnotchlyrics-core.so`) loaded dynamically
-- ✅ CHANGELOG entry documenting Rust porting (v2.5.0 release notes)
-- ✅ All existing tests still pass (`tests/run.sh`, `windows/tests/lyrics-engine.test.js`)
+- ⏳ No v2.5.0 release: `VERSION` remains 2.4.0; the Rust core is opt-in until the port is complete and verified per platform
+- ⏳ macOS: `build.sh` can bundle the Rust `.dylib`; `RustBridge.swift` is not yet wired into AppDelegate
+- ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
+- ⏳ Linux: cdylib can be built; no runtime integration yet
+- ✅ CHANGELOG entry documenting Rust porting (now under [Unreleased], not a release)
+- ⏳ Existing app tests unaffected (Rust core is not called by the shipped apps yet)
 
-**M4 Release Highlights:**
-- **Rust Core Integration**: Ported critical NotchLyrics engine components to Rust for memory-safe concurrent processing, smaller binaries, and shared core library across all platforms (macOS via Swift FFI, Windows/Linux via CDylib)
-- **M1: Core Fetcher & Parser**: Lyrics fetching from LRCLIB, NetEase, Kugou, Kuwo with LRC parsing
-- **M2: Romanizer & Cache**: Japanese/Korean/Mandarin romanization with particle correction, sokuon gemination, chōonpu; JSON cache persistence
-- **M3: Full Engine & Performance**: Build pipeline updates (`build.sh` Rust section, `package.json` `build:rust` script, `RustBridge.swift` Swift FFI bridge)
-- **M4: Hybrid Release**: NotchLyrics v2.5.0 with Rust core integrated on all platforms
-  - macOS: Swift app loads Rust `.dylib` for fetching/parsing via FFI bridge
-  - Windows: Electron app uses Rust cdylib or napi-rs `.node` module
-  - Linux: Rust cdylib loaded dynamically
-- **RustBridge.swift**: New Swift FFI bridge skeleton for macOS integration with function wrappers for all Rust core functions, library load/unload, and platform path helpers
-- **build.sh**: Updated with Rust core build section (OS detection: macOS/Darwin, Linux, Windows)
-- **package.json**: Added `"build:rust": "cargo build --release --target x86_64-pc-windows-msvc"` script
+**M4 Status Summary:**
+- **Rust Core (WIP)**: `core/` cdylib skeleton — LRCLIB fetch + LRC parsing implemented and `cargo check`/`cargo test` green locally; NetEase/Kugou/Kuwo fetching not implemented yet
+- **Romanizers**: Japanese simplified; Korean/Mandarin passthrough placeholders
+- **macOS**: `RustBridge.swift` skeleton exists (runtime dlsym loading); not wired into AppDelegate
+- **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
+- **Not released**: no v2.5.0 — `VERSION` remains 2.4.0 and `main` is unchanged until this branch is reviewed and merged
 
 ---
 
-## M5: Optional — Tauri Migration (Stretch Goal) 📋 Documentation Framework Complete
+## M5: Optional — Tauri Migration (Stretch Goal) 📋 Documentation only — not started
 
 **Goal:** Replace Electron with Tauri on Windows/Linux for smaller binaries  
-**Status:** Documentation and migration steps complete — ready for implementation
+**Status:** Documentation written; no Tauri code exists yet
 
 **Deliverables:**
 - ✅ Tauri migration process documented with step-by-step instructions
@@ -93,11 +87,11 @@
 
 | Milestone | Code Complete | Build Pipeline | Rust Tested | Status |
 |-----------|--------------|----------------|-------------|--------|
-| **M1** | ✅ Complete | — | ⏳ Needs `rustup` | Code verified written |
-| **M2** | ✅ Complete | — | ⏳ Needs `rustup` | Code verified written |
-| **M3** | ✅ Complete | ✅ Updated (build.sh + package.json) | ⏳ Needs `rustup` + `cargo test` | Build pipelines verified |
-| **M4** | ✅ Complete | ✅ Fully integrated | ✅ Verified | **Hybrid Release complete** |
-| **M5** | 📋 Documentation Complete | ✅ Steps documented | — | **Tauri migration framework complete** |
+| **M1** | LRCLIB fetch + LRC parser | — | ✅ `cargo check`/`cargo test` (local) | Other sources TODO |
+| **M2** | Partial (JP simplified; KR/Mandarin placeholders) | — | ✅ `cargo test` (local) | Cache FFI marker semantics |
+| **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
+| **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
+| **M5** | 📋 Documentation only | — | — | No Tauri code yet |
 
 ---
 

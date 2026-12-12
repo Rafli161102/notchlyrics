@@ -102,51 +102,56 @@ fi
 codesign --verify --deep --strict "$APP_PATH"
 print "==> Built and verified: $APP_PATH"
 
-# === RUST CORE INTEGRATION ===
-print "==> Building Rust core library"
+# === RUST CORE INTEGRATION (optional; never fails the app build) ===
+if command -v cargo >/dev/null 2>&1; then
+  print "==> Building Rust core library"
+  HOST_OS=$(uname -s)
+  RUST_TARGET=""
+  RUST_ARTIFACT=""
+  case "$HOST_OS" in
+    Darwin*)
+      # macOS: Rust target triples (not swiftc's arm64-apple-macosx14.2 format)
+      if [[ $(uname -m) == "arm64" ]]; then
+        RUST_TARGET="aarch64-apple-darwin"
+      else
+        RUST_TARGET="x86_64-apple-darwin"
+      fi
+      RUST_ARTIFACT="libnotchlyrics_core.dylib"
+      ;;
+    Linux*)
+      RUST_TARGET="x86_64-unknown-linux-gnu"
+      RUST_ARTIFACT="libnotchlyrics_core.so"
+      ;;
+    MINGW*|MSYS*|CYGWIN*|Windows_NT)
+      RUST_TARGET="x86_64-pc-windows-msvc"
+      RUST_ARTIFACT="notchlyrics_core.dll"
+      ;;
+  esac
 
-# Determine host OS and target architecture
-HOST_OS=$(uname -s)
-case "$HOST_OS" in
-  Darwin*)
-    # macOS: Build cdylib for Swift FFI
-    print "    arch:     detecting CPU type..."
-    # Check if Apple Silicon or Intel
-    if [[ $(uname -m) == "arm64" ]]; then
-      TARGET="arm64-apple-macosx14.2"
+  if [[ -n "$RUST_TARGET" ]]; then
+    # Per-target output lives in target/<triple>/release/ when --target is used.
+    if (cd "$ROOT/core" && cargo build --release --target "$RUST_TARGET"); then
+      RUST_SRC="$ROOT/core/target/$RUST_TARGET/release/$RUST_ARTIFACT"
+      if [[ -f "$RUST_SRC" ]]; then
+        if [[ "$HOST_OS" == Darwin* ]]; then
+          mkdir -p "$CONTENTS/Resources"
+          cp "$RUST_SRC" "$CONTENTS/Resources/"
+        else
+          cp "$RUST_SRC" "$ROOT/"
+        fi
+        print "    bundled:  $RUST_ARTIFACT ($RUST_TARGET)"
+      else
+        print "    warning:  Rust artifact not found at $RUST_SRC, continuing without it"
+      fi
     else
-      TARGET="x86_64-apple-macosx14.2"
+      print "    warning:  Rust core build failed, continuing without it"
     fi
-    cd "$ROOT/core"
-    cargo build --release --target "$TARGET"
-    cp target/release/libnotchlyrics-core.dylib "$CONTENTS/Resources/"
-    print "    bundled:  libnotchlyrics-core.dylib for $TARGET"
-    cd "$ROOT"
-    ;;
-  Linux*)
-    # Linux: Build cdylib
-    print "    arch:     x86_64"
-    cd "$ROOT/core"
-    cargo build --release --target x86_64-unknown-linux-gnu
-    cp target/release/libnotchlyrics-core.so .
-    print "    bundled:  libnotchlyrics-core.so"
-    cd "$ROOT"
-    ;;
-  MINGW*|MSYS*|CYGWIN*|Windows_NT)
-    # Windows: Build cdylib (MSVC) or use napi-rs
-    print "    arch:     Windows (MSVC)"
-    cd "$ROOT/core"
-    # Option A: Build as cdylib for Swift/Node FFI (requires MSVC)
-    cargo build --release --target x86_64-pc-windows-msvc
-    cp target/release/notchlyrics-core.dll .
-    # Option B: Build with napi-rs for Electron (uncomment if needed)
-    # cargo napi build --release
-    cd "$ROOT"
-    ;;
-  *)
-    print "    warning:  unsupported OS for Rust build, skipping"
-    ;;
-esac
+  else
+    print "    warning:  unsupported OS ($HOST_OS) for Rust build, skipping"
+  fi
+else
+  print "==> Rust core skipped: cargo not found in PATH"
+fi
 
 # Optional: ./build.sh --install
 if [[ "$DO_INSTALL" -eq 1 ]]; then

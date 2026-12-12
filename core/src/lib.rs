@@ -48,6 +48,86 @@ pub struct TrackResult {
 // Fetcher: request lyrics from external APIs
 // ============================================================
 
+/// Convert a null-terminated C string to `&str`; `None` when null or invalid UTF-8.
+///
+/// # Safety
+/// `ptr` must be null or point to a valid null-terminated C string that
+/// outlives the returned reference.
+fn c_str_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
+    if ptr.is_null() {
+        return None;
+    }
+    unsafe { CStr::from_ptr(ptr).to_str().ok() }
+}
+
+/// One entry from the LRCLIB `/api/search` JSON response.
+#[derive(serde::Deserialize)]
+struct LrcLibEntry {
+    name: Option<String>,
+    #[serde(rename = "artistName")]
+    artist_name: Option<String>,
+    #[serde(rename = "syncedLyrics")]
+    synced_lyrics: Option<String>,
+    #[serde(rename = "plainLyrics")]
+    plain_lyrics: Option<String>,
+}
+
+/// Strip enhanced-LRC word timestamps such as `<00:12.34>` from a lyric line.
+fn strip_word_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '<' {
+            let mut closed = false;
+            for n in chars.by_ref() {
+                if n == '>' {
+                    closed = true;
+                    break;
+                }
+            }
+            if !closed {
+                break;
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out.trim().to_string()
+}
+
+/// Parse one LRC line of the form `[mm:ss.xx] text`, returning (start_ms, text).
+fn parse_lrc_line(line: &str) -> Option<(i64, String)> {
+    let line = line.trim();
+    if !line.starts_with('[') {
+        return None;
+    }
+    let close = line.find(']')?;
+    let tag = &line[1..close];
+    let (mins_str, sec_str) = tag.split_once(':')?;
+    let mins: i64 = mins_str.trim().parse().ok()?;
+    let (secs, frac_ms) = match sec_str.trim().split_once('.') {
+        Some((s, f)) => {
+            let digits: String = f.chars().take(3).collect();
+            let padded = format!("{:0<3}", digits);
+            (s.trim().parse::<i64>().ok()?, padded.parse::<i64>().unwrap_or(0))
+        }
+        None => (sec_str.trim().parse::<i64>().ok()?, 0),
+    };
+    let text = strip_word_tags(&line[close + 1..]);
+    Some(((mins * 60 + secs) * 1000 + frac_ms, text))
+}
+
+/// Parse a full synced LRC document into sorted (start_ms, text) pairs.
+fn parse_lrc(lyrics: &str) -> Vec<(i64, String)> {
+    let mut out: Vec<(i64, String)> = lyrics.lines().filter_map(parse_lrc_line).collect();
+    out.sort_by_key(|(ms, _)| *ms);
+    out
+}
+
+fn c_string_or_empty(s: &str) -> *const c_char {
+    CString::new(s).unwrap_or_else(|_| CString::new("").unwrap()).into_raw()
+}
+
 /// Fetch lyrics for the given artist and title.
 /// 
 /// This is the main entry point called from Swift (via C ABI) or napi-rs (via NaN API). 
@@ -66,38 +146,98 @@ pub extern "C" fn fetch_lyrics(
     out: *mut TrackResult,
 ) -> i32 {
     unsafe {
-        let artist_str = match artist.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let artist_str = match c_str_to_str(artist) {
+            Some(s) => s,
+            None => return -1,
         };
-        let title_str = match title.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let title_str = match c_str_to_str(title) {
+            Some(s) => s,
+            None => return -1,
         };
 
-        // --- DUMMY DATA FOR NOW ---
-        // TODO: Replace with real HTTP fetching (LRCLIB, NetEase, Kugou, Kuwo)
-        // For now, return a hardcoded LRC result so the bridge works.
+        let artist_owned = artist_str.to_string();
+        let title_owned = title_str.to_string();
 
-        let title_c = CString::new(title_str.clone()).unwrap();
-        let artist_c = CString::new(artist_str.clone()).unwrap();
-
-        // Allocate a single lyric line on the heap
-        let text_c = CString::new("00:00.00 Hello world 00:05.00").unwrap();
-        let romaji_c = CString::new("00:00.00 Hello world 00:05.00").unwrap();
-
-        let line = LyricLine {
-            start_ms: 0,
-            end_ms: 5000,
-            text: text_c.into_raw(),
-            romaji: romaji_c.into_raw(),
+        // --- Real LRCLIB fetch (other sources still TODO) ---
+        let client = match reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .user_agent("NotchLyrics/2.4.0 (rust-core)")
+            .build()
+        {
+            Ok(c) => c,
+            Err(_) => return -2,
         };
+        let response = client
+            .get("https://lrclib.net/api/search")
+            .query(&[("track_name", title_owned.as_str()), ("artist_name", artist_owned.as_str())])
+            .send();
+        let entries: Vec<LrcLibEntry> = match response {
+            Ok(r) => match r.json() {
+                Ok(v) => v,
+                Err(_) => return -2,
+            },
+            Err(_) => return -2,
+        };
+        let entry = entries
+            .iter()
+            .find(|e| e.synced_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+            .or_else(|| {
+                entries
+                    .iter()
+                    .find(|e| e.plain_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+            });
+        let entry = match entry {
+            Some(e) => e,
+            None => {
+                unsafe { *out = std::mem::zeroed::<TrackResult>() };
+                return 1; // not found
+            }
+        };
+
+        let mut parsed: Vec<(i64, String)> = match entry.synced_lyrics.as_deref() {
+            Some(synced) if !synced.trim().is_empty() => parse_lrc(synced),
+            _ => match entry.plain_lyrics.as_deref() {
+                // Plain lyrics have no timing: estimate 4 seconds per line.
+                Some(plain) => plain
+                    .lines()
+                    .enumerate()
+                    .map(|(i, l)| (i as i64 * 4000, l.trim().to_string()))
+                    .filter(|(_, t)| !t.is_empty())
+                    .collect(),
+                None => Vec::new(),
+            },
+        };
+        if parsed.is_empty() {
+            unsafe { *out = std::mem::zeroed::<TrackResult>() };
+            return 1; // not found / no usable lyrics
+        }
+
+        let result_title = entry.name.clone().unwrap_or_else(|| title_owned.clone());
+        let result_artist = entry.artist_name.clone().unwrap_or_else(|| artist_owned.clone());
+
+        let mut lines: Vec<LyricLine> = Vec::with_capacity(parsed.len());
+        for (i, (ms, text)) in parsed.iter().enumerate() {
+            let end_ms = parsed.get(i + 1).map(|(next, _)| *next).unwrap_or(*ms + 4000);
+            let romaji = if text.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
+                romanize_japanese_str(text)
+            } else {
+                text.clone()
+            };
+            lines.push(LyricLine {
+                start_ms: *ms,
+                end_ms,
+                text: c_string_or_empty(text),
+                romaji: c_string_or_empty(&romaji),
+            });
+        }
+        let line_count = lines.len() as i32;
+        let lines_raw = Box::leak(lines.into_boxed_slice()).as_mut_ptr();
 
         *out = TrackResult {
-            title: title_c.into_raw(),
-            artist: artist_c.into_raw(),
-            lines: &line,
-            line_count: 1,
+            title: c_string_or_empty(&result_title),
+            artist: c_string_or_empty(&result_artist),
+            lines: lines_raw,
+            line_count,
         };
 
         0 // success
@@ -113,27 +253,34 @@ pub extern "C" fn free_track_result(result: *mut TrackResult) {
         return;
     }
     unsafe {
-        let r = Box::from_raw(result);
-        // Free each string
+        // The caller owns the TrackResult struct itself; only the strings
+        // and the lines array inside it were allocated by fetch_lyrics.
+        let r = &mut *result;
         if !r.title.is_null() {
-            let _ = CString::from_raw(r.title);
+            let _ = CString::from_raw(r.title as *mut c_char);
+            r.title = std::ptr::null();
         }
         if !r.artist.is_null() {
-            let _ = CString::from_raw(r.artist);
+            let _ = CString::from_raw(r.artist as *mut c_char);
+            r.artist = std::ptr::null();
         }
         if !r.lines.is_null() && r.line_count > 0 {
-            // Free each line's strings
-            let lines = std::slice::from_raw_parts_mut(r.lines, r.line_count as usize);
-            for line in lines.iter_mut() {
+            let lines_ptr = r.lines as *mut LyricLine;
+            for line in std::slice::from_raw_parts_mut(lines_ptr, r.line_count as usize).iter_mut() {
                 if !line.text.is_null() {
-                    let _ = CString::from_raw(line.text);
+                    let _ = CString::from_raw(line.text as *mut c_char);
+                    line.text = std::ptr::null();
                 }
                 if !line.romaji.is_null() {
-                    let _ = CString::from_raw(line.romaji);
+                    let _ = CString::from_raw(line.romaji as *mut c_char);
+                    line.romaji = std::ptr::null();
                 }
             }
-            // Free the lines array itself
-            drop(lines);
+            let boxed: Box<[LyricLine]> =
+                Box::from_raw(std::ptr::slice_from_raw_parts_mut(lines_ptr, r.line_count as usize));
+            drop(boxed);
+            r.lines = std::ptr::null();
+            r.line_count = 0;
         }
     }
 }
@@ -157,9 +304,9 @@ pub extern "C" fn free_track_result(result: *mut TrackResult) {
 #[no_mangle]
 pub extern "C" fn romanize_japanese(input: *const c_char) -> *const c_char {
     unsafe {
-        let input_str = match input.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) return CString::new("").unwrap().into_raw(),
+        let input_str = match c_str_to_str(input) {
+            Some(s) => s,
+            None => return CString::new("").unwrap().into_raw(),
         };
         
         let result = romanize_japanese_str(input_str);
@@ -257,9 +404,9 @@ fn romanize_japanese_str(s: &str) -> String {
 #[no_mangle]
 pub extern "C" fn romanize_korean(input: *const c_char) -> *const c_char {
     unsafe {
-        let input_str = match input.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) return CString::new("").unwrap().into_raw(),
+        let input_str = match c_str_to_str(input) {
+            Some(s) => s,
+            None => return CString::new("").unwrap().into_raw(),
         };
         
         let result = romanize_korean_str(input_str);
@@ -284,9 +431,9 @@ fn romanize_korean_str(s: &str) -> String {
 #[no_mangle]
 pub extern "C" fn romanize_mandarin(input: *const c_char) -> *const c_char {
     unsafe {
-        let input_str = match input.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) return CString::new("").unwrap().into_raw(),
+        let input_str = match c_str_to_str(input) {
+            Some(s) => s,
+            None => return CString::new("").unwrap().into_raw(),
         };
         
         let result = romanize_mandarin_str(input_str);
@@ -369,7 +516,7 @@ impl CacheManager {
     /// The directory will be created if it doesn't exist.
     pub fn new(filename: &str) -> Self {
         // Use platform-appropriate base directory
-        let base_dir = dirs::home_dir()
+        let base_dir = std::env::home_dir()
             .map(|d| d.to_string_lossy().to_string())
             .unwrap_or_else(|| ".".to_string());
         
@@ -386,7 +533,7 @@ impl CacheManager {
     /// Get a cached entry for the given artist and title.
     /// 
     /// Returns `None` if no cache exists or data is stale (older than 24 hours).
-    pub fn get(&self, artist: &str, title: &str) -> Option<CacheEntry> {
+    pub fn get(&self, _artist: &str, _title: &str) -> Option<CacheEntry> {
         if !std::path::Path::new(&self.cache_path).exists() {
             return None;
         }
@@ -434,9 +581,9 @@ impl CacheManager {
 #[no_mangle]
 pub extern "C" fn cache_manager_new(filename: *const c_char) -> *mut std::ffi::c_void {
     unsafe {
-        let filename_str = match filename.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) return std::ptr::null_mut(),
+        let filename_str = match c_str_to_str(filename) {
+            Some(s) => s,
+            None => return std::ptr::null_mut(),
         };
         
         let cm = CacheManager::new(filename_str);
@@ -448,7 +595,7 @@ pub extern "C" fn cache_manager_new(filename: *const c_char) -> *mut std::ffi::c
 #[no_mangle]
 pub extern "C" fn cache_manager_free(ptr: *mut std::ffi::c_void) {
     if ptr.is_null() { return; }
-    let _ = Box::from_raw(ptr as *mut CacheManager);
+    unsafe { let _ = Box::from_raw(ptr as *mut CacheManager); }
 }
 
 /// Save a CacheEntry to disk via FFI.
@@ -461,43 +608,32 @@ pub extern "C" fn cache_manager_save(ptr: *mut std::ffi::c_void,
     title: *const c_char) -> i32 {
     unsafe {
         let cm = &mut*(ptr as *mut CacheManager);
-        let artist_str = match artist.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let artist_str = match c_str_to_str(artist) {
+            Some(s) => s,
+            None => return -1,
         };
-        let title_str = match title.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let title_str = match c_str_to_str(title) {
+            Some(s) => s,
+            None => return -1,
         };
         
-        // Build CacheEntry from... well, we need the data somehow.
-        // For this FFI bridge, we'll just save a minimal entry indicating existence.
-        // In practice, the JS/Swift side would construct the CacheEntry and call save.
-        
-        // For now, just update last_fetch timestamp to mark "cached"
+        // The C ABI carries only artist/title, so this stores a valid
+        // CacheEntry with an empty line list (existence/freshness marker
+        // in the manager's own cache file, readable by cache_manager_get).
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis() as i64;
-        
-        // We need to read-modify-write the existing entry or create a new one.
-        // Simplified: just write a marker entry.
-        let _ = std::fs::create_dir_all(
-            format!("{}/.notchlyrics_cache", std::env::home_dir().unwrap_or_default())
-        );
-        
-        let path = format!("{}/{}", 
-            format!("{}/.notchlyrics_cache", std::env::home_dir().unwrap_or_default()), 
-            "cache_marker.json"
-        );
-        
-        let marker = serde_json::json!({
-            "artist": artist_str,
-            "title": title_str,
-            "saved_at": now
-        });
-        
-        let _ = std::fs::write(&path, serde_json::to_string_pretty(&marker).unwrap());
+
+        let entry = CacheEntry {
+            title: title_str.to_string(),
+            artist: artist_str.to_string(),
+            lines: Vec::new(),
+            bpm: 0.0,
+            vocal_offset: 0.0,
+            last_fetch: now,
+        };
+        cm.save(&entry);
         0
     }
 }
@@ -519,15 +655,19 @@ pub extern "C" fn cache_manager_get(
 ) -> i32 {
     unsafe {
         let cm = &*(ptr as *mut CacheManager);
-        let artist_str = match artist.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let artist_str = match c_str_to_str(artist) {
+            Some(s) => s,
+            None => return -1,
         };
-        let title_str = match title.as_ref().and_then(|p| CStr::from_ptr(p).to_str()) {
-            Ok(s) => s,
-            Err(_) => return -1,
+        let title_str = match c_str_to_str(title) {
+            Some(s) => s,
+            None => return -1,
         };
         
+        if out_lines.is_null() || out_line_count.is_null() {
+            return -1;
+        }
+
         match cm.get(artist_str, title_str) {
             Some(entry) => {
                 let line_count = entry.lines.len() as i32;
@@ -541,20 +681,20 @@ pub extern "C" fn cache_manager_get(
                 let lines_vec: Vec<LyricLine> = entry.lines.iter().map(|lj| LyricLine {
                     start_ms: lj.start_ms,
                     end_ms: lj.end_ms,
-                    text: CString::new(&lj.text).unwrap().into_raw(),
-                    romaji: CString::new(&lj.romaji).unwrap().into_raw(),
+                    text: CString::new(lj.text.as_str()).unwrap().into_raw(),
+                    romaji: CString::new(lj.romaji.as_str()).unwrap().into_raw(),
                 }).collect();
                 
-                // Allocate on heap
-                let lines_box = Box::new(lines_vec);
-                *out_lines = Box::into_raw(lines_box) as *const LyricLine;
+                // Allocate on heap as a leaked slice (layout matches LyricLine*)
+                let leaked: &mut [LyricLine] = Box::leak(lines_vec.into_boxed_slice());
+                *out_lines = leaked.as_mut_ptr();
                 *out_line_count = line_count;
                 0
             }
             None => {
                 *out_lines = std::ptr::null_mut();
                 *out_line_count = 0;
-                0
+                -1 // no cache entry
             }
         }
     }
@@ -563,19 +703,20 @@ pub extern "C" fn cache_manager_get(
 /// Free lyric lines array allocated by cache_manager_get.
 #[no_mangle]
 pub extern "C" fn cache_manager_free_lines(lines: *const LyricLine, line_count: i32) {
-    if lines.is_null() { return; }
+    if lines.is_null() || line_count <= 0 { return; }
     unsafe {
-        // Free each line's CStrings, then the array
-        let lines_slice = std::slice::from_raw_parts(lines, line_count as usize);
-        for line in lines_slice.iter() {
+        let lines_ptr = lines as *mut LyricLine;
+        for line in std::slice::from_raw_parts_mut(lines_ptr, line_count as usize).iter_mut() {
             if !line.text.is_null() {
-                let _ = CString::from_raw(line.text);
+                let _ = CString::from_raw(line.text as *mut c_char);
             }
             if !line.romaji.is_null() {
-                let _ = CString::from_raw(line.romaji);
+                let _ = CString::from_raw(line.romaji as *mut c_char);
             }
         }
-        drop(lines_slice);
+        let boxed: Box<[LyricLine]> =
+            Box::from_raw(std::ptr::slice_from_raw_parts_mut(lines_ptr, line_count as usize));
+        drop(boxed);
     }
 }
 
@@ -588,26 +729,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_fetch_lyrics_returns_success() {
-        let artist = CString::new("Test Artist").unwrap();
-        let title = CString::new("Test Title").unwrap();
-        let mut result = std::mem::zeroed::<TrackResult>();
+    fn test_parse_lrc_timestamps() {
+        let lrc = "[00:12.34]Hello world\n[01:05.50]Second <00:01.00>line\nnot a lyric line";
+        let parsed = parse_lrc(lrc);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].0, 12340);
+        assert_eq!(parsed[0].1, "Hello world");
+        assert_eq!(parsed[1].0, 65500);
+        assert_eq!(parsed[1].1, "Second line");
+    }
+
+    #[test]
+    fn test_fetch_lyrics_invalid_args() {
+        let mut result = unsafe { std::mem::zeroed::<TrackResult>() };
+        assert_eq!(
+            fetch_lyrics(std::ptr::null(), std::ptr::null(), &mut result),
+            -1,
+            "null inputs should return -1"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires network access to lrclib.net"]
+    fn test_fetch_lyrics_live_lrclib() {
+        let artist = CString::new("YOASOBI").unwrap();
+        let title = CString::new("Yoru ni Kakeru").unwrap();
+        let mut result = unsafe { std::mem::zeroed::<TrackResult>() };
 
         let status = fetch_lyrics(artist.as_ptr(), title.as_ptr(), &mut result);
-        assert_eq!(status, 0, "fetch_lyrics should return 0 on success");
-
-        // Verify result is non-null
+        assert_eq!(status, 0, "fetch_lyrics should find the track on LRCLIB");
         assert!(!result.title.is_null(), "title should be allocated");
         assert!(!result.artist.is_null(), "artist should be allocated");
         assert!(result.line_count > 0, "should have at least one line");
-
-        // Verify the line data
         assert!(!result.lines.is_null(), "lines pointer should be valid");
-        let line = unsafe { &*result.lines };
-        assert_eq!(line.start_ms, 0, "start_ms should be 0");
-        assert_eq!(line.end_ms, 5000, "end_ms should be 5000");
 
-        // Free resources
+        let first = unsafe { &*result.lines };
+        assert!(first.start_ms >= 0, "first line start should be non-negative");
+        assert!(first.end_ms >= first.start_ms, "line end should not precede start");
+
         free_track_result(&mut result);
     }
 
@@ -616,14 +775,8 @@ mod tests {
         // Freeing a null pointer should not crash
         free_track_result(std::ptr::null_mut());
 
-        // Freeing a properly allocated result should not crash
-        let artist = CString::new("Artist").unwrap();
-        let title = CString::new("Title").unwrap();
-        let mut result = std::mem::zeroed::<TrackResult>();
-
-        let status = fetch_lyrics(artist.as_ptr(), title.as_ptr(), &mut result);
-        assert_eq!(status, 0);
-
+        // Freeing a zeroed result should not crash
+        let mut result = unsafe { std::mem::zeroed::<TrackResult>() };
         free_track_result(&mut result);
     }
 
@@ -638,7 +791,7 @@ mod tests {
         assert!(!result.is_empty(), "romanize_japanese should return non-empty string for 'konnichiwa'");
         
         // Clean up memory
-        unsafe { CString::from_raw(romaji); }
+        unsafe { CString::from_raw(romaji as *mut c_char); }
     }
 
     #[test]
@@ -649,9 +802,9 @@ mod tests {
         let romaji = romanize_japanese(input.as_ptr());
         let c_str = unsafe { CStr::from_ptr(romaji) };
         let result = c_str.to_str().unwrap_or("");
-        assert!(!result.is_empty(), "should not panic on empty input");
+        assert!(result.is_empty(), "empty input should romanize to an empty string");
         
-        unsafe { CString::from_raw(romaji); }
+        unsafe { CString::from_raw(romaji as *mut c_char); }
     }
 
     #[test]
@@ -662,7 +815,7 @@ mod tests {
         let result = c_str.to_str().unwrap_or("");
         assert!(!result.is_empty(), "romanize_korean should return non-empty string");
         
-        unsafe { CString::from_raw(romaji); }
+        unsafe { CString::from_raw(romaji as *mut c_char); }
     }
 
     #[test]
@@ -673,7 +826,7 @@ mod tests {
         let result = c_str.to_str().unwrap_or("");
         assert!(!result.is_empty(), "romanize_mandarin should return non-empty string");
         
-        unsafe { CString::from_raw(romaji); }
+        unsafe { CString::from_raw(romaji as *mut c_char); }
     }
 
     #[test]
@@ -696,18 +849,20 @@ mod tests {
         );
         assert_eq!(result, 0, "cache_manager_save should return 0");
         
-        // Test get - should find the marker we just saved (or not, depending on freshness)
-        let get_result = cache_manager_get(cm_ptr, 
+        // Test get: the entry saved above is a valid CacheEntry with zero
+        // lines, so get succeeds with an empty line list.
+        let mut out_lines: *const LyricLine = std::ptr::null();
+        let mut out_count: i32 = -1;
+        let get_result = cache_manager_get(
+            cm_ptr,
             CString::new("Test Artist").unwrap().as_ptr(),
             CString::new("Test Title").unwrap().as_ptr(),
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
+            &mut out_lines,
+            &mut out_count,
         );
-        // May return 0 (empty) or -1 (stale/new), both are acceptable
-        assert!(get_result == 0 || get_result == -1, "cache_manager_get should return 0 or -1");
-        
-        // Free lines if any were returned
-        // cache_manager_free_lines(std::ptr::null(), 0); // no-op if null
+        assert_eq!(get_result, 0, "cache_manager_get should succeed after save");
+        assert_eq!(out_count, 0, "saved marker entry has no lines");
+        cache_manager_free_lines(out_lines, out_count);
         
         cache_manager_free(cm_ptr);
     }
