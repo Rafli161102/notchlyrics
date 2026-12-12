@@ -229,7 +229,7 @@ final class RustCoreLoader {
         guard status == 0 else { return ([], status) }
         let lines = convertLines(outLines, count: outCount)
         if let cacheFreeLinesFn = cacheFreeLinesFn {
-            cacheFreeLinesFn(outLines.map { UnsafeMutableRawPointer($0) }, outCount)
+            cacheFreeLinesFn(outLines.map { UnsafeMutableRawPointer(mutating: $0) }, outCount)
         }
         return (lines, status)
     }
