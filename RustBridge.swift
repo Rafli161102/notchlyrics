@@ -30,7 +30,7 @@ import Foundation
 // MARK: - C Struct Definitions (matching include/notchlyrics_core.h)
 
 // A single line of lyrics with timestamps.
-typealias LyricLine = (
+typealias RustLyricLine = (
     start_ms: Int64,
     end_ms: Int64,
     text: UnsafePointer<CChar>?,
@@ -38,10 +38,10 @@ typealias LyricLine = (
 )
 
 // Result of a lyrics search/fetch operation.
-typealias TrackResult = (
+typealias RustTrackResult = (
     title: UnsafePointer<CChar>?,
     artist: UnsafePointer<CChar>?,
-    lines: UnsafePointer<LyricLine>?,
+    lines: UnsafePointer<RustLyricLine>?,
     line_count: Int32
 )
 
@@ -57,15 +57,15 @@ typealias TrackResult = (
 // Fetch lyrics for the given artist and title from the Rust core library.
 // Returns 0 on success, non-zero on error.
 // The caller must free the result using free_track_result().
-func fetchLyrics(artist: String, title: String) -> TrackResult {
+func fetchLyrics(artist: String, title: String) -> RustTrackResult {
     // TODO: Load Rust library dynamically and call fetch_lyrics()
     // For now, return empty result
     return (title: nil, artist: nil, lines: nil, line_count: 0)
 }
 
-// Free a TrackResult previously allocated by fetchLyrics.
+// Free a RustTrackResult previously allocated by fetchLyrics.
 // Must be called to avoid memory leaks (Rust-allocated CStrings).
-func freeTrackResult(_ result: TrackResult) {
+func freeTrackResult(_ result: RustTrackResult) {
     // TODO: Call Rust free_track_result() via FFI
 }
 
@@ -118,14 +118,14 @@ func cacheManagerSave(_ ptr: OpaquePointer?, artist: String, title: String) -> I
 // out_line_count: number of lines returned.
 // Returns 0 on success, -1 on error (no cache).
 func cacheManagerGet(_ ptr: OpaquePointer?, artist: String, title: String,
-                     out_lines: UnsafeMutablePointer<UnsafePointer<LyricLine>?>?,
+                     out_lines: UnsafeMutablePointer<UnsafePointer<RustLyricLine>?>?,
                      out_line_count: UnsafeMutablePointer<Int32>?) -> Int32 {
     // TODO: Call Rust cache_manager_get() via FFI
     return -1
 }
 
 // Free lyric lines array allocated by cacheManagerGet().
-func cacheManagerFreeLines(_ lines: UnsafePointer<LyricLine>?, _ count: Int32) {
+func cacheManagerFreeLines(_ lines: UnsafePointer<RustLyricLine>?, _ count: Int32) {
     // TODO: Call Rust cache_manager_free_lines() via FFI
     // Free each line's text and romaji CStrings
 }
