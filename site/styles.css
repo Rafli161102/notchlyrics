@@ -3355,3 +3355,39 @@ html.js .hero-stage {
     align-items: center;
   }
 }
+
+/* ==========================================================================
+   v7 layer — lyric words pop in and change over time (driven by app.js)
+   ========================================================================== */
+
+.lyric-word-pop {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+.lyric-word-pop.is-popping {
+  animation: word-pop 0.65s var(--ease-sweep) both;
+}
+
+.lyric-word-pop.is-leaving {
+  animation: word-out 0.3s ease both;
+}
+
+@keyframes word-pop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.55); filter: blur(5px); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.12); filter: blur(0); }
+  75% { transform: translateY(1px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes word-out {
+  from { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.7); filter: blur(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lyric-word-pop.is-popping,
+  .lyric-word-pop.is-leaving {
+    animation: none !important;
+  }
+}
