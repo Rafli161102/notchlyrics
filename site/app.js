@@ -36,12 +36,21 @@
 
   const osChips = Array.from(document.querySelectorAll('.os-chip'));
   const primaryBtn = document.getElementById('primary-download-btn');
+  const primaryLabel = document.getElementById('primary-download-label');
   const downloadMeta = document.getElementById('download-meta');
   const releaseStatusText = document.getElementById('release-status-text');
 
   let selectedOS = detectClientOS();
   let resolvedAssets = [];
   let releaseTag = 'v2.4.0';
+
+  function setPrimaryLabel(text, iconId) {
+    if (primaryLabel) primaryLabel.textContent = text;
+    if (iconId && primaryBtn) {
+      const use = primaryBtn.querySelector('use');
+      if (use) use.setAttribute('href', `#i-${iconId}`);
+    }
+  }
 
   function updateDownloadPanel(osKey) {
     selectedOS = PLATFORM_INFO[osKey] ? osKey : 'macos';
@@ -56,13 +65,13 @@
       primaryBtn.href = matched.browser_download_url;
       primaryBtn.removeAttribute('aria-disabled');
       primaryBtn.removeAttribute('tabindex');
-      primaryBtn.textContent = info.cta;
+      setPrimaryLabel(info.cta, 'download');
       downloadMeta.textContent = `${info.summary.split('·')[0].trim()} · ${matched.name} (${releaseTag})`;
     } else {
       primaryBtn.removeAttribute('href');
       primaryBtn.setAttribute('aria-disabled', 'true');
       primaryBtn.setAttribute('tabindex', '-1');
-      primaryBtn.textContent = 'Not available yet';
+      setPrimaryLabel('Not available yet', 'download');
       downloadMeta.textContent = `No ${selectedOS} package is available in ${releaseTag} yet.`;
     }
     if (resolvedAssets.length > 0 && releaseStatusText) {
@@ -100,7 +109,7 @@
       primaryBtn.href = RELEASES_LATEST_URL;
       primaryBtn.removeAttribute('aria-disabled');
       primaryBtn.removeAttribute('tabindex');
-      primaryBtn.textContent = 'Browse GitHub Releases';
+      setPrimaryLabel('Browse GitHub Releases', 'github');
       downloadMeta.textContent = 'Could not verify platform-specific assets. Browse the latest release to check available downloads.';
       releaseStatusText.textContent = 'GitHub Releases could not be checked right now.';
     }
@@ -160,18 +169,53 @@
   document.querySelectorAll('.copy-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const text = btn.dataset.copy || '';
-      const original = btn.textContent;
+      const label = btn.querySelector('.copy-label') || btn;
+      const original = label.textContent;
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = 'Copied';
+        label.textContent = 'Copied';
       } catch (_) {
-        btn.textContent = 'Copy manually';
+        label.textContent = 'Copy manually';
       }
       setTimeout(() => {
-        btn.textContent = original;
+        label.textContent = original;
       }, 1800);
     });
   });
+
+  // Reveal-on-scroll, staggered per group
+  const revealItems = Array.from(document.querySelectorAll('.reveal'));
+  if (revealItems.length > 0) {
+    const groups = new Map();
+    revealItems.forEach((item) => {
+      const parent = item.parentElement;
+      const list = groups.get(parent) || [];
+      list.push(item);
+      groups.set(parent, list);
+    });
+    groups.forEach((items) => {
+      items.forEach((item, index) => {
+        item.style.setProperty('--reveal-delay', `${Math.min(index, 5) * 70}ms`);
+      });
+    });
+
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        },
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }
+      );
+      revealItems.forEach((item) => observer.observe(item));
+    } else {
+      revealItems.forEach((item) => item.classList.add('is-visible'));
+    }
+  }
 
   // Interactive Live Notch Simulator
   const DEMO_TRACKS = [
@@ -287,7 +331,8 @@
       togglePlayBtn.textContent = simPlaying ? 'Pause Sweep' : 'Play Sweep';
     }
     if (simPlayBtn) {
-      simPlayBtn.innerHTML = simPlaying ? '&#10074;&#10074;' : '&#9654;';
+      const use = simPlayBtn.querySelector('use');
+      if (use) use.setAttribute('href', simPlaying ? '#i-pause' : '#i-play');
       simPlayBtn.setAttribute('aria-label', simPlaying ? 'Pause demo lyrics' : 'Play demo lyrics');
     }
   }

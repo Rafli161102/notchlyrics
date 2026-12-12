@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
   <title>NotchLyrics: Synchronized Karaoke Lyrics for macOS, Windows &amp; Linux</title>
   <meta name="description" content="Real-time synchronized karaoke lyrics for the macOS Touch Bar, Top-Center Notch, Windows 10/11, Linux MPRIS2 desktop overlay, and Chromium browser extension.">
   <link rel="canonical" href="https://notchlyrics.mrr.my.id/">
@@ -22,27 +23,62 @@
   <meta name="twitter:image" content="https://notchlyrics.mrr.my.id/assets/notchlyrics-banner.svg">
 
   <link rel="stylesheet" href="/styles.css">
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+    </symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M12 19h8"/><path d="m4 17 6-6-6-6"/></symbol>
+    <symbol id="i-app-window" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M14 4v4"/><path d="M18 4v4"/><path d="M2 8h20"/></symbol>
+    <symbol id="i-audio-lines" viewBox="0 0 24 24"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-languages" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></symbol>
+    <symbol id="i-waves" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+    <symbol id="i-skip-back" viewBox="0 0 24 24"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></symbol>
+    <symbol id="i-skip-forward" viewBox="0 0 24 24"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+    <symbol id="i-panel-top" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></symbol>
+  </svg>
+
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient-orb ambient-orb-a"></span>
+    <span class="ambient-orb ambient-orb-b"></span>
+    <span class="ambient-grid"></span>
+  </div>
+
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="#top" aria-label="NotchLyrics home">
-        <img src="/assets/notchlyrics-icon.svg" alt="" width="32" height="32">
+        <img src="/assets/notchlyrics-icon.svg" alt="" width="34" height="34">
         <span class="brand-name">NotchLyrics</span>
         <span class="brand-version">v2.4.0</span>
       </a>
 
       <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav">
+        <span class="nav-toggle-bars" aria-hidden="true"><span></span><span></span></span>
         Menu
       </button>
 
       <nav class="site-nav" id="site-nav" aria-label="Primary navigation">
-        <a href="#preview">Interactive Preview</a>
-        <a href="#capabilities">Architecture</a>
-        <a href="#install">Install Guide</a>
-        <a href="https://github.com/Rafli161102/notchlyrics" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#preview">Live Preview</a>
+        <a href="#capabilities">Platforms</a>
+        <a href="#studio">Customization</a>
+        <a href="#install">Install</a>
+        <a class="nav-github" href="https://github.com/Rafli161102/notchlyrics" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+          GitHub
+        </a>
       </nav>
     </div>
   </header>
@@ -51,47 +87,87 @@
     <section class="hero" id="top">
       <div class="container hero-grid">
         <div class="hero-copy">
-          <h1>Live karaoke lyrics in your screen's notch.</h1>
+          <p class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            v2.4.0 release &middot; macOS, Windows, Linux
+          </p>
+
+          <h1>
+            Every syllable
+            <span class="grad">lands on the beat.</span>
+          </h1>
+
           <p class="hero-lead">
-            NotchLyrics renders word-by-word synchronized lyrics inside the macOS Touch Bar, the MacBook Top-Center Notch, and transparent always-on-top overlays for Windows 10/11 and Linux.
+            NotchLyrics paints word-by-word karaoke inside the macOS notch, the Touch&nbsp;Bar, and
+            always-on-top overlays for Windows and Linux, driven by the media session that is actually playing.
           </p>
 
           <div class="download-panel" aria-labelledby="download-heading">
             <h2 id="download-heading" class="sr-only">Download NotchLyrics v2.4.0</h2>
 
             <div class="os-switcher" role="group" aria-label="Select operating system for download">
-              <button type="button" class="os-chip" data-os="macos" aria-pressed="false">macOS</button>
-              <button type="button" class="os-chip" data-os="windows" aria-pressed="false">Windows</button>
-              <button type="button" class="os-chip" data-os="linux" aria-pressed="false">Linux</button>
+              <button type="button" class="os-chip" data-os="macos" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>
+                macOS
+              </button>
+              <button type="button" class="os-chip" data-os="windows" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>
+                Windows
+              </button>
+              <button type="button" class="os-chip" data-os="linux" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>
+                Linux
+              </button>
             </div>
 
             <div class="cta-row">
-              <a id="primary-download-btn" class="btn-primary" href="https://github.com/Rafli161102/notchlyrics/releases/latest">
-                Download v2.4.0 on GitHub Releases
+              <a id="primary-download-btn" class="btn btn-primary" href="https://github.com/Rafli161102/notchlyrics/releases/latest">
+                <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span id="primary-download-label">Download v2.4.0</span>
               </a>
-              <a class="btn-secondary" href="#install">
-                Read Setup Steps
+              <a class="btn btn-ghost" href="#install">
+                Setup steps
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
               </a>
             </div>
 
-            <p id="download-meta" class="download-meta">
-              Detecting your operating system...
-            </p>
+            <p id="download-meta" class="download-meta">Detecting your operating system...</p>
 
             <div id="release-status" class="release-status" aria-live="polite">
               <span id="release-status-text">Checking GitHub Releases for v2.4.0 assets...</span>
             </div>
           </div>
+
+          <dl class="hero-stats">
+            <div>
+              <dt>1 : 1.618</dt>
+              <dd>Golden ratio geometry</dd>
+            </div>
+            <div>
+              <dt>60 fps</dt>
+              <dd>rAF lyric sweep</dd>
+            </div>
+            <div>
+              <dt>5 sources</dt>
+              <dd>Raced per track</dd>
+            </div>
+          </dl>
         </div>
 
         <div class="hero-stage" id="preview" aria-labelledby="preview-heading">
+          <div class="stage-glow" aria-hidden="true"></div>
+
           <div class="stage-chrome">
             <div class="stage-header">
-              <h2 id="preview-heading" class="stage-title">Live Notch Simulator</h2>
+              <div>
+                <h2 id="preview-heading" class="stage-title">Notch simulator</h2>
+                <p class="stage-sub">Hover the notch, or use Play Sweep</p>
+              </div>
               <span class="stage-ratio">1 : 1.618 OLED</span>
             </div>
 
             <div class="bezel-canvas">
+              <div class="bezel-reflection" aria-hidden="true"></div>
               <div id="demo-notch" class="demo-notch style-attached" tabindex="0" aria-label="Interactive NotchLyrics preview">
                 <div class="demo-upper">
                   <div id="demo-art" class="demo-art" aria-hidden="true">YN</div>
@@ -108,9 +184,15 @@
                   </div>
                   <span id="demo-timer" class="demo-timer">00:42 / 04:20</span>
                   <div class="demo-controls">
-                    <button type="button" id="sim-prev" class="sim-btn" aria-label="Previous demo track">&#9664;&#9664;</button>
-                    <button type="button" id="sim-play" class="sim-btn" aria-label="Play demo lyrics">&#9654;</button>
-                    <button type="button" id="sim-next" class="sim-btn" aria-label="Next demo track">&#9654;&#9654;</button>
+                    <button type="button" id="sim-prev" class="sim-btn" aria-label="Previous demo track">
+                      <svg class="icon" aria-hidden="true"><use href="#i-skip-back"></use></svg>
+                    </button>
+                    <button type="button" id="sim-play" class="sim-btn" aria-label="Play demo lyrics">
+                      <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+                    </button>
+                    <button type="button" id="sim-next" class="sim-btn" aria-label="Next demo track">
+                      <svg class="icon" aria-hidden="true"><use href="#i-skip-forward"></use></svg>
+                    </button>
                   </div>
                 </div>
                 <div class="demo-progress" aria-hidden="true">
@@ -122,12 +204,12 @@
 
             <div class="stage-toolbar">
               <div class="style-group" role="group" aria-label="Notch display style">
-                <button type="button" class="tool-btn is-active" data-style="attachedBezel" aria-pressed="true">Attached Bezel</button>
-                <button type="button" class="tool-btn" data-style="floatingIsland" aria-pressed="false">Floating Island</button>
-                <button type="button" class="tool-btn" data-style="edgeDockStrip" aria-pressed="false">Edge Strip</button>
+                <button type="button" class="tool-btn is-active" data-style="attachedBezel" aria-pressed="true">Attached</button>
+                <button type="button" class="tool-btn" data-style="floatingIsland" aria-pressed="false">Floating</button>
+                <button type="button" class="tool-btn" data-style="edgeDockStrip" aria-pressed="false">Strip</button>
               </div>
               <div class="action-group">
-                <button type="button" class="tool-btn" id="sim-expand" aria-pressed="false">Expand Card</button>
+                <button type="button" class="tool-btn" id="sim-expand" aria-pressed="false">Expand</button>
                 <button type="button" class="tool-btn" id="sim-toggle-play" aria-pressed="false">Play Sweep</button>
               </div>
             </div>
@@ -136,97 +218,219 @@
       </div>
     </section>
 
-    <section class="capabilities" id="capabilities">
-      <div class="container capabilities-grid">
-        <aside class="capabilities-rail">
-          <h2>Built around hardware bezels and vocal timing.</h2>
-          <p>
-            Dark themes lock strictly to pure <code>#000000</code> OLED black so the overlay disappears into physical laptop bezels and Touch Bars, while lyric ink adapts to album artwork with enforced WCAG AA (4.5:1) contrast.
-          </p>
-          <figure class="brand-banner-wrap">
-            <img src="/assets/notchlyrics-banner.svg" alt="NotchLyrics OLED Notch and equalizer mark" width="760" height="200">
-            <figcaption>Golden Ratio geometry (phi = 1.618) across Attached, Floating, and Strip layouts.</figcaption>
-          </figure>
-        </aside>
+    <section class="source-strip" aria-label="Supported lyric sources and media bridges">
+      <div class="marquee">
+        <div class="marquee-track">
+          <span>LRCLIB</span><span>NetEase Cloud Music</span><span>Kugou</span><span>Kuwo</span><span>Lyrics.ovh</span><span>WinRT SMTC</span><span>MPRIS2</span><span>CoreAudio</span><span>Kuroshiro</span><span>Kuromoji</span>
+          <span aria-hidden="true">LRCLIB</span><span aria-hidden="true">NetEase Cloud Music</span><span aria-hidden="true">Kugou</span><span aria-hidden="true">Kuwo</span><span aria-hidden="true">Lyrics.ovh</span><span aria-hidden="true">WinRT SMTC</span><span aria-hidden="true">MPRIS2</span><span aria-hidden="true">CoreAudio</span><span aria-hidden="true">Kuroshiro</span><span aria-hidden="true">Kuromoji</span>
+        </div>
+      </div>
+    </section>
 
-        <div class="capabilities-list">
-          <article class="cap-band cap-flagship">
-            <div class="cap-tag">Audio &amp; Playback Bridges</div>
-            <h3>Native media hooks on all three desktops</h3>
-            <p>
-              Every desktop target reads playback state directly from the operating system without heavy audio wrappers.
-            </p>
-            <dl class="spec-grid">
-              <div>
-                <dt>macOS 14.2+</dt>
-                <dd>CoreAudio Process Tap lock-free <code>vDSP</code> engine (300-3400 Hz mid/side vocal sync) plus MediaRemoteAdapter and Apple Events fallback for Music, Spotify, and Safari.</dd>
-              </div>
-              <div>
-                <dt>Windows 10 / 11</dt>
-                <dd>Built-in PowerShell WinRT <code>GlobalSystemMediaTransportControls</code> bridge (<code>win_smtc.ps1</code>) with event-driven IPC and 60 FPS <code>rAF</code> sweep.</dd>
-              </div>
-              <div>
-                <dt>Linux (X11 / Wayland)</dt>
-                <dd>Zero-dependency Node.js MPRIS2 watcher (<code>mpris_bridge.js</code>) streaming <code>playerctl --follow</code> events with automatic <code>gdbus</code> and <code>dbus-send</code> polling fallback.</dd>
-              </div>
-              <div>
-                <dt>Chrome / Edge / Brave</dt>
-                <dd>Manifest V3 zero-build extension injecting the Golden Ratio OLED notch onto YouTube, YouTube Music, Spotify Web, SoundCloud, and Apple Music.</dd>
-              </div>
-            </dl>
+    <section class="features" id="studio">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Design system</p>
+          <h2>Animation tuned to the same rules as the overlay.</h2>
+          <p class="section-lead">
+            Warm gold ink on pure black, motion that follows the syllable, and a palette lifted from the album art.
+            Every effect here mirrors a setting you can change in the app.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-audio-lines"></use></svg></span>
+              <span class="feature-tag">Sweep</span>
+            </div>
+            <h3>Syllable-level karaoke</h3>
+            <p>Per-letter and per-word progress, pre-glow on the next syllable, a small lift on the current one, and a separate harmony line for backing vocals.</p>
+            <div class="demo-line" aria-hidden="true">
+              <span class="demo-sung">ev</span><span class="demo-sung">ery</span><span class="demo-sung">&nbsp;syl</span><span class="demo-current">la</span><span class="demo-upcoming">ble</span>
+            </div>
           </article>
 
-          <div class="cap-split">
-            <article class="cap-band">
-              <div class="cap-tag">Lyrics Pipeline</div>
-              <h3>Concurrent multi-source racing</h3>
-              <p>
-                Queries LRCLIB, NetEase Cloud Music (word-level YRC and LRC), Kugou, Kuwo, and Lyrics.ovh concurrently, while normalizing Romanized titles through iTunes and Deezer Search APIs.
-              </p>
-            </article>
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-panel-top"></use></svg></span>
+              <span class="feature-tag">Geometry</span>
+            </div>
+            <h3>OLED black golden ratio</h3>
+            <p>Strict <code>#000000</code> surfaces so the overlay disappears into the physical bezel. Attached, floating, and edge strip layouts share one 1.618 proportion.</p>
+            <div class="ratio-demo" aria-hidden="true">
+              <span class="ratio-bar"></span>
+              <span class="ratio-bar"></span>
+              <span class="ratio-label">a</span><span class="ratio-label">b</span>
+            </div>
+          </article>
 
-            <article class="cap-band">
-              <div class="cap-tag">Script &amp; Timing</div>
-              <h3>Multi-script Romaji and fine sync</h3>
-              <p>
-                Handles Japanese particles and sokuon gemination, Korean Hangul Revised Romanization, Mandarin, Cyrillic, and Arabic/Hebrew RTL, paired with per-track Refetch Cache and <code>±0.1s / ±0.5s</code> Manual Offset controls.
-              </p>
-            </article>
-          </div>
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-palette"></use></svg></span>
+              <span class="feature-tag">Palette</span>
+            </div>
+            <h3>Album-driven colour</h3>
+            <p>Accent, backing, and lyric ink are derived from artwork, then checked against black for readable contrast before they reach the screen.</p>
+            <div class="swatch-row" aria-hidden="true">
+              <span class="swatch swatch-1"></span>
+              <span class="swatch swatch-2"></span>
+              <span class="swatch swatch-3"></span>
+              <span class="swatch swatch-4"></span>
+            </div>
+          </article>
 
-          <article class="cap-band cap-compact">
-            <div class="cap-tag">Interface &amp; Languages</div>
-            <div class="cap-inline">
-              <div>
-                <h3>Six live UI languages</h3>
-                <p>Switch tray and Studio settings between English, Bahasa Indonesia, Japanese, Korean, Simplified Chinese, and Spanish without restarting.</p>
-              </div>
-              <div class="cap-pill-list" aria-label="Supported UI languages">
-                <span>English</span>
-                <span>Bahasa Indonesia</span>
-                <span>日本語</span>
-                <span>한국어</span>
-                <span>简体中文</span>
-                <span>Español</span>
-              </div>
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-languages"></use></svg></span>
+              <span class="feature-tag">Romaji</span>
+            </div>
+            <h3>Japanese that reads naturally</h3>
+            <p>Kuroshiro and Kuromoji readings are re-spaced into words, with mora-aware handling for small kana, long vowels, and verb endings.</p>
+            <div class="romaji-demo" aria-hidden="true">
+              <span class="romaji-src">持ってきた</span>
+              <svg class="icon romaji-arrow" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+              <span class="romaji-out">mottekita</span>
+            </div>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg></span>
+              <span class="feature-tag">Studio</span>
+            </div>
+            <h3>Every curve is a setting</h3>
+            <p>Themes, fonts, alignment, animation curve, syllable lift, glow, timing offset, and reduce motion, all saved to your profile.</p>
+            <div class="slider-demo" aria-hidden="true">
+              <span class="slider-track"><span class="slider-knob"></span></span>
+              <span class="slider-track"><span class="slider-knob slider-knob-b"></span></span>
+            </div>
+          </article>
+
+          <article class="feature-card reveal">
+            <div class="feature-head">
+              <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-waves"></use></svg></span>
+              <span class="feature-tag">Audio</span>
+            </div>
+            <h3>Opt-in vocal analysis</h3>
+            <p>WASAPI loopback on Windows and CoreAudio taps on macOS can feed pitch, onset, and attack into the animation. Off by default, nothing written to disk.</p>
+            <div class="eq-demo" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
           </article>
         </div>
       </div>
     </section>
 
+    <section class="capabilities" id="capabilities">
+      <div class="container">
+        <div class="section-head section-head-split">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Platform reality</p>
+            <h2>Native media hooks, no heavy wrapper.</h2>
+          </div>
+          <p class="section-lead">
+            Each desktop target reads playback straight from the operating system, then races lyric sources for the
+            track that is playing right now.
+          </p>
+        </div>
+
+        <div class="platform-grid">
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg></span>
+              <h3>macOS 14.2+</h3>
+              <span class="platform-chip">Universal</span>
+            </div>
+            <p>CoreAudio process tap with a lock-free <code>vDSP</code> engine for mid/side vocal sync, plus MediaRemoteAdapter and Apple Events fallback for Music, Spotify, and Safari.</p>
+            <ul class="platform-list">
+              <li>Touch Bar strip via <code>DFRFoundation</code></li>
+              <li>Top-center notch: attached, floating, strip</li>
+              <li>System audio recording permission is optional</li>
+            </ul>
+          </article>
+
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+              <h3>Windows 10 / 11</h3>
+              <span class="platform-chip">x64 &amp; ARM64</span>
+            </div>
+            <p>Built-in PowerShell WinRT <code>GlobalSystemMediaTransportControls</code> bridge with event-driven IPC and a 60 fps <code>rAF</code> sweep. No C++ build tools required.</p>
+            <ul class="platform-list">
+              <li>NSIS installer and per-architecture portable builds</li>
+              <li>Tray controls for style, romaji, offset, and refetch</li>
+              <li>Optional WASAPI loopback analysis</li>
+            </ul>
+          </article>
+
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg></span>
+              <h3>Linux X11 / Wayland</h3>
+              <span class="platform-chip">AppImage &amp; deb</span>
+            </div>
+            <p>A zero-dependency Node.js MPRIS2 watcher streams <code>playerctl --follow</code> events, then falls back to <code>gdbus</code> or <code>dbus-send</code> polling when playerctl is missing.</p>
+            <ul class="platform-list">
+              <li>Reads <code>org.mpris.MediaPlayer2.*</code></li>
+              <li>AppImage for any distro, deb for Debian / Ubuntu</li>
+              <li>Same overlay, same settings schema</li>
+            </ul>
+          </article>
+
+          <article class="platform-card reveal">
+            <div class="platform-head">
+              <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg></span>
+              <h3>Chromium extension</h3>
+              <span class="platform-chip">Zero build</span>
+            </div>
+            <p>A Manifest V3 extension injects the same golden-ratio notch over YouTube, YouTube Music, Spotify Web, SoundCloud, and Apple Music Web.</p>
+            <ul class="platform-list">
+              <li>Load unpacked, no Node runtime needed</li>
+              <li>Works in Chrome, Edge, and Brave</li>
+              <li>Shared rendering rules with the desktop app</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="pipeline-band reveal">
+          <div class="pipeline-copy">
+            <h3>Five lyric sources, raced in parallel</h3>
+            <p>
+              LRCLIB, NetEase Cloud Music (YRC word timing and LRC), Kugou, Kuwo, and Lyrics.ovh are queried
+              concurrently, then scored against title, artist, and duration before a line is drawn.
+            </p>
+          </div>
+          <dl class="pipeline-specs">
+            <div><dt>Timing</dt><dd>Per-line LRC, word-level YRC, manual offset in 0.1 s and 0.5 s steps</dd></div>
+            <div><dt>Scripts</dt><dd>Japanese romaji, Korean Revised Romanization, Mandarin, Cyrillic, Arabic and Hebrew RTL</dd></div>
+            <div><dt>Languages</dt><dd>English, Bahasa Indonesia, Japanese, Korean, Simplified Chinese, Spanish</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
     <section class="install-section" id="install">
       <div class="container">
-        <div class="install-head">
-          <h2>Installation &amp; Platform Notes</h2>
-          <p>Select your platform to view package targets, required permissions, and quick setup commands.</p>
+        <div class="section-head">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Install</p>
+          <h2>Pick your platform.</h2>
+          <p class="section-lead">Artifacts below are the ones attached to the latest GitHub release. Builds are unsigned, so expect a first-launch warning on macOS and Windows.</p>
         </div>
 
         <div class="tablist" role="tablist" aria-label="Platform installation guides">
-          <button type="button" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true" tabindex="0">macOS</button>
-          <button type="button" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
-          <button type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
-          <button type="button" role="tab" id="tab-extension" aria-controls="panel-extension" aria-selected="false" tabindex="-1">Browser Extension</button>
+          <button type="button" role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true" tabindex="0">
+            <svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg> macOS
+          </button>
+          <button type="button" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg> Windows
+          </button>
+          <button type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Linux
+          </button>
+          <button type="button" role="tab" id="tab-extension" aria-controls="panel-extension" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg> Extension
+          </button>
         </div>
 
         <div class="tab-panels">
@@ -235,39 +439,48 @@
               <div class="panel-main">
                 <h3>macOS 14.2+ (Apple Silicon &amp; Intel)</h3>
                 <p>
-                  Download <code>TouchBarLyrics-2.4.0-macOS.zip</code> from GitHub Releases, extract <code>TouchBarLyrics.app</code>, and drag it into <code>/Applications</code> or <code>~/Applications</code>.
+                  Download <code>TouchBarLyrics-2.4.0-macOS.zip</code> from GitHub Releases, extract
+                  <code>TouchBarLyrics.app</code>, and drag it into <code>/Applications</code>.
                 </p>
                 <ol class="steps-list">
                   <li>
-                    <strong>Gatekeeper note:</strong> Local/CI builds use ad-hoc signing by default. If macOS says the app cannot be verified on first launch, right-click <code>TouchBarLyrics.app</code> and choose <strong>Open</strong>, or clear the quarantine attribute in Terminal:
+                    <strong>Gatekeeper note:</strong> builds use ad-hoc signing. If macOS blocks the first launch,
+                    right-click the app and choose <strong>Open</strong>, or clear the quarantine flag:
                   </li>
                 </ol>
                 <div class="code-box">
                   <pre><code>xattr -cr /Applications/TouchBarLyrics.app</code></pre>
-                  <button type="button" class="copy-btn" data-copy="xattr -cr /Applications/TouchBarLyrics.app">Copy</button>
+                  <button type="button" class="copy-btn" data-copy="xattr -cr /Applications/TouchBarLyrics.app">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
                 </div>
                 <ol class="steps-list" start="2">
                   <li>
-                    <strong>System Audio Recording permission:</strong> When prompted, allow System Audio Recording so the lock-free CoreAudio <code>vDSP</code> engine can align vocal timing and pitch lift. Declining still works via timestamp playback.
+                    <strong>System audio recording:</strong> allow it when prompted so the CoreAudio engine can align
+                    vocal timing. Declining still works with timestamp playback.
                   </li>
                   <li>
-                    <strong>Build from source:</strong> Run tests and install locally without Xcode using Swift CLI:
+                    <strong>Build from source</strong> without Xcode, using the Swift CLI:
                   </li>
                 </ol>
                 <div class="code-box">
                   <pre><code>./tests/run.sh &amp;&amp; ./build.sh --install</code></pre>
-                  <button type="button" class="copy-btn" data-copy="./tests/run.sh &amp;&amp; ./build.sh --install">Copy</button>
+                  <button type="button" class="copy-btn" data-copy="./tests/run.sh &amp;&amp; ./build.sh --install">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
                 </div>
               </div>
               <aside class="panel-aside">
-                <h4>Included Artifacts</h4>
+                <h4>Included artifact</h4>
                 <ul>
-                  <li><code>TouchBarLyrics-2.4.0-macOS.zip</code> (Universal <code>arm64</code> + <code>x86_64</code>)</li>
+                  <li><code>TouchBarLyrics-2.4.0-macOS.zip</code> (universal <code>arm64</code> + <code>x86_64</code>)</li>
                 </ul>
-                <h4>Supported Modes</h4>
+                <h4>Supported modes</h4>
                 <ul>
-                  <li>Touch Bar (<code>DFRFoundation</code> strip)</li>
-                  <li>Top-Center Notch (Attached, Floating, Strip)</li>
+                  <li>Touch Bar strip</li>
+                  <li>Top-center notch (attached, floating, strip)</li>
                   <li>Apple Events fallback for Music, Spotify, Safari</li>
                 </ul>
               </aside>
@@ -279,32 +492,38 @@
               <div class="panel-main">
                 <h3>Windows 10 / 11 (x64 &amp; ARM64)</h3>
                 <p>
-                  Uses built-in PowerShell WinRT <code>GlobalSystemMediaTransportControls</code> (<code>win_smtc.ps1</code>) with zero C++ build tools or external media drivers.
+                  Uses the built-in PowerShell WinRT <code>win_smtc.ps1</code> bridge, with no external media driver
+                  and no C++ toolchain.
                 </p>
                 <ol class="steps-list">
                   <li>
-                    <strong>Install or run portable:</strong> Launch <code>NotchLyrics Setup 2.4.0.exe</code> (dual-arch installer) or run the architecture-specific portable executable directly.
+                    <strong>Install or run portable:</strong> launch <code>NotchLyrics Setup 2.4.0.exe</code> for both
+                    architectures, or run the matching portable executable.
                   </li>
                   <li>
-                    <strong>System Tray controls:</strong> Right-click the NotchLyrics tray icon to switch Notch styles, toggle Romanization, run <strong>Refetch Lyrics (Clear Cache)</strong>, nudge <strong>Manual Lyrics Offset</strong> (<code>±0.1s / ±0.5s</code>), or change UI language.
+                    <strong>Tray controls:</strong> switch notch style, toggle romanization, refetch lyrics, nudge the
+                    manual offset, or change UI language.
                   </li>
                   <li>
-                    <strong>Run or build from source:</strong>
+                    <strong>Run from source:</strong>
                   </li>
                 </ol>
                 <div class="code-box">
                   <pre><code>cd windows &amp;&amp; npm install &amp;&amp; npm test &amp;&amp; npm start</code></pre>
-                  <button type="button" class="copy-btn" data-copy="cd windows &amp;&amp; npm install &amp;&amp; npm test &amp;&amp; npm start">Copy</button>
+                  <button type="button" class="copy-btn" data-copy="cd windows &amp;&amp; npm install &amp;&amp; npm test &amp;&amp; npm start">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
                 </div>
               </div>
               <aside class="panel-aside">
-                <h4>Included Artifacts</h4>
+                <h4>Included artifacts</h4>
                 <ul>
                   <li><code>NotchLyrics Setup 2.4.0.exe</code> (<code>x64</code> + <code>ARM64</code>)</li>
                   <li><code>NotchLyrics-2.4.0-x64-portable.exe</code></li>
                   <li><code>NotchLyrics-2.4.0-arm64-portable.exe</code></li>
                 </ul>
-                <h4>Compatible Players</h4>
+                <h4>Compatible players</h4>
                 <ul>
                   <li>Spotify, Apple Music, Tidal, VLC</li>
                   <li>Chrome, Edge, Brave, Firefox, YouTube Music PWA</li>
@@ -316,14 +535,13 @@
           <section id="panel-linux" class="tab-panel" role="tabpanel" aria-labelledby="tab-linux" hidden>
             <div class="panel-layout">
               <div class="panel-main">
-                <h3>Linux Desktop (X11 &amp; Wayland, x64)</h3>
+                <h3>Linux desktop (X11 &amp; Wayland, x64)</h3>
                 <p>
-                  NotchLyrics listens to <code>org.mpris.MediaPlayer2.*</code> via <code>playerctl --follow</code> and falls back automatically to <code>gdbus</code> or <code>dbus-send</code> polling if <code>playerctl</code> is absent.
+                  NotchLyrics listens to <code>org.mpris.MediaPlayer2.*</code> through <code>playerctl --follow</code>
+                  and falls back to <code>gdbus</code> or <code>dbus-send</code> polling automatically.
                 </p>
                 <ol class="steps-list">
-                  <li>
-                    <strong>Install playerctl (recommended for lowest CPU):</strong>
-                  </li>
+                  <li><strong>Install playerctl</strong> for the lowest CPU cost:</li>
                 </ol>
                 <div class="code-box">
                   <pre><code># Debian / Ubuntu / Mint
@@ -334,30 +552,34 @@ sudo pacman -S playerctl
 
 # Fedora
 sudo dnf install playerctl</code></pre>
-                  <button type="button" class="copy-btn" data-copy="sudo apt update &amp;&amp; sudo apt install playerctl">Copy apt</button>
+                  <button type="button" class="copy-btn" data-copy="sudo apt update &amp;&amp; sudo apt install playerctl">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    <span class="copy-label">Copy apt</span>
+                  </button>
                 </div>
                 <ol class="steps-list" start="2">
-                  <li>
-                    <strong>Run AppImage or install .deb package:</strong>
-                  </li>
+                  <li><strong>Run the AppImage or install the deb package:</strong></li>
                 </ol>
                 <div class="code-box">
                   <pre><code>chmod +x NotchLyrics-2.4.0.AppImage &amp;&amp; ./NotchLyrics-2.4.0.AppImage
 # or on Debian / Ubuntu:
 sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb</code></pre>
-                  <button type="button" class="copy-btn" data-copy="chmod +x NotchLyrics-2.4.0.AppImage &amp;&amp; ./NotchLyrics-2.4.0.AppImage">Copy</button>
+                  <button type="button" class="copy-btn" data-copy="chmod +x NotchLyrics-2.4.0.AppImage &amp;&amp; ./NotchLyrics-2.4.0.AppImage">
+                    <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    <span class="copy-label">Copy</span>
+                  </button>
                 </div>
               </div>
               <aside class="panel-aside">
-                <h4>Included Artifacts</h4>
+                <h4>Included artifacts</h4>
                 <ul>
-                  <li><code>.AppImage</code> (<code>x64</code> portable bundle)</li>
-                  <li><code>.deb</code> (Debian / Ubuntu <code>amd64</code>)</li>
+                  <li><code>.AppImage</code> portable bundle</li>
+                  <li><code>.deb</code> for Debian / Ubuntu <code>amd64</code></li>
                 </ul>
-                <h4>Local Packaging</h4>
+                <h4>Local packaging</h4>
                 <ul>
                   <li><code>cd windows &amp;&amp; npm run dist:linux</code></li>
-                  <li>Settings &amp; cache stored in <code>~/.config/NotchLyrics</code></li>
+                  <li>Settings and cache live in <code>~/.config/NotchLyrics</code></li>
                 </ul>
               </aside>
             </div>
@@ -366,28 +588,47 @@ sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb</code></pre>
           <section id="panel-extension" class="tab-panel" role="tabpanel" aria-labelledby="tab-extension" hidden>
             <div class="panel-layout">
               <div class="panel-main">
-                <h3>Zero-Build Browser Extension (Chrome / Edge / Brave)</h3>
+                <h3>Zero-build browser extension</h3>
                 <p>
-                  Run the Golden Ratio OLED Notch directly inside Chromium-based browsers with no Node.js runtime or desktop installer required.
+                  Run the golden-ratio notch inside Chromium-based browsers with no Node runtime and no desktop
+                  installer.
                 </p>
                 <ol class="steps-list">
-                  <li>Clone or download the repository and locate <code>windows/browser-extension</code>.</li>
-                  <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code> / <code>brave://extensions</code>).</li>
-                  <li>Enable <strong>Developer mode</strong> in the top-right corner.</li>
-                  <li>Click <strong>Load unpacked</strong> and select the <code>windows/browser-extension</code> directory.</li>
+                  <li>Clone the repository and locate <code>windows/browser-extension</code>.</li>
+                  <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>, <code>brave://extensions</code>).</li>
+                  <li>Enable <strong>Developer mode</strong>.</li>
+                  <li>Choose <strong>Load unpacked</strong> and select the extension directory.</li>
                 </ol>
               </div>
               <aside class="panel-aside">
-                <h4>Supported Web Players</h4>
+                <h4>Supported web players</h4>
                 <ul>
-                  <li>YouTube (<code>youtube.com</code>)</li>
-                  <li>YouTube Music (<code>music.youtube.com</code>)</li>
-                  <li>Spotify Web (<code>open.spotify.com</code>)</li>
-                  <li>SoundCloud &amp; Apple Music Web</li>
+                  <li>YouTube and YouTube Music</li>
+                  <li>Spotify Web</li>
+                  <li>SoundCloud and Apple Music Web</li>
                 </ul>
               </aside>
             </div>
           </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="container closing-inner reveal">
+        <div>
+          <h2>Install the release build.</h2>
+          <p>Portable, installer, AppImage, deb, and the universal macOS archive are attached to v2.4.0.</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Rafli161102/notchlyrics/releases/latest">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            <span>Open GitHub Releases</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/Rafli161102/notchlyrics" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+            <span>Source code</span>
+          </a>
         </div>
       </div>
     </section>
@@ -396,7 +637,7 @@ sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb</code></pre>
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="/assets/notchlyrics-icon.svg" alt="" width="24" height="24">
+        <img src="/assets/notchlyrics-icon.svg" alt="" width="26" height="26">
         <span>NotchLyrics v2.4.0</span>
         <span class="footer-sep" aria-hidden="true">/</span>
         <span>MIT License</span>
@@ -404,7 +645,8 @@ sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb</code></pre>
       <div class="footer-links">
         <a href="https://github.com/Rafli161102/notchlyrics/releases/latest" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/Rafli161102/notchlyrics/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
-        <a href="https://github.com/Rafli161102/notchlyrics" target="_blank" rel="noopener noreferrer">Source Code</a>
+        <a href="https://github.com/Rafli161102/notchlyrics" target="_blank" rel="noopener noreferrer">Source</a>
+        <a href="https://github.com/Rafli161102/notchlyrics/blob/main/site/CREDITS.md" target="_blank" rel="noopener noreferrer">Asset credits</a>
       </div>
     </div>
   </footer>

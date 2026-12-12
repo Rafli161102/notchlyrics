@@ -1,0 +1,46 @@
+# Site asset credits
+
+All interface symbols on `notchlyrics.mrr.my.id` are open-source vector icons. No emoji are used anywhere in the markup, styles, or script.
+
+## Icons
+
+| Source | License | Used for |
+| --- | --- | --- |
+| [Lucide](https://github.com/lucide-icons/lucide) (`lucide-icons/lucide`) | ISC | Every UI icon: download, arrow-up-right, laptop, monitor, terminal, app-window, audio-lines, palette, languages, sliders, waves, play, pause, skip-back, skip-forward, copy, panel-top |
+| [Simple Icons](https://github.com/simple-icons/simple-icons) (`simple-icons/simple-icons`) | CC0 1.0 | GitHub brand mark in the header, closing band, and footer |
+
+Lucide icons are inlined as `<symbol>` sprites inside `index.html`. Path data is taken from the upstream repository (`main` branch, ISC licensed) and keeps Lucide's 24x24 viewBox with `stroke="currentColor"`, `stroke-width="1.75"`. The GitHub glyph is a single filled path from Simple Icons.
+
+## Upstream licenses
+
+**ISC License (Lucide)**
+
+```
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT).
+All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+```
+
+**CC0 1.0 Universal (Simple Icons)**
+
+Simple Icons releases the SVG path data in this repository to the public domain
+under CC0 1.0. Brand names and logos remain trademarks of their respective
+owners; the GitHub mark is used only to link to the project's own repository.
+
+## First-party artwork
+
+- `assets/notchlyrics-icon.svg` and `assets/notchlyrics-banner.svg` are original
+  NotchLyrics artwork (MIT, same as the application).
+- Background orbs, grid, notch bezel, karaoke sweep, equalizer, slider, and
+  marquee are pure CSS: no third-party imagery, no stock photos, no icon fonts.
