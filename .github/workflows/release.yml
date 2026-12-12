@@ -27,6 +27,22 @@ jobs:
           npm ci
           npm test
           npm run dist:win
+      - name: Verify external runtime resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $asars = Get-ChildItem -Path 'windows/dist' -Recurse -Filter 'app.asar'
+          if (-not $asars) { throw 'No app.asar produced' }
+          foreach ($appAsar in $asars) {
+            $resDir = Split-Path $appAsar.FullName
+            foreach ($need in @('win_smtc.ps1', 'native\wasapi-loopback.exe')) {
+              $file = Join-Path $resDir $need
+              if (-not (Test-Path $file)) { throw "Missing $need next to $($appAsar.FullName)" }
+            }
+            $helper = Join-Path $resDir 'native\wasapi-loopback.exe'
+            if ((Get-Item $helper).Length -lt 50000) { throw "wasapi-loopback.exe looks like an LFS stub: $helper" }
+          }
+          Write-Host "External runtime resources OK for $($asars.Count) app.asar targets"
       - uses: actions/upload-artifact@v6
         with:
           name: release-windows-exe

@@ -73,7 +73,7 @@ jobs:
             if (!hasX64 || !hasArm64) {
               throw new Error('Expected both x64 and ARM64 app.asar, found: ' + asars.join(', '));
             }
-            const req = ['main.js', 'preload.js', 'lyrics-engine.js', 'mpris_bridge.js', 'i18n.js', 'win_smtc.ps1', 'assets', 'renderer'];
+            const req = ['main.js', 'preload.js', 'lyrics-engine.js', 'mpris_bridge.js', 'i18n.js', 'assets', 'renderer'];
             for (const asarPath of asars) {
               const buf = fs.readFileSync(asarPath);
               const jsonLen = buf.readUInt32LE(12);
@@ -90,6 +90,18 @@ jobs:
             }
             console.log('Verified x64 & ARM64 app.asar (' + asars.join(', ') + ') entries: ' + req.join(', '));
           "
+          $asars = Get-ChildItem -Path 'windows/dist' -Recurse -Filter 'app.asar'
+          if (-not $asars) { throw 'No app.asar produced' }
+          foreach ($appAsar in $asars) {
+            $resDir = Split-Path $appAsar.FullName
+            $script = Join-Path $resDir 'win_smtc.ps1'
+            $helper = Join-Path $resDir 'native\wasapi-loopback.exe'
+            if (-not (Test-Path $script)) { throw "Missing resources/win_smtc.ps1 next to $($appAsar.FullName)" }
+            if ((Get-Item $script).Length -lt 1000) { throw "win_smtc.ps1 looks truncated: $script" }
+            if (-not (Test-Path $helper)) { throw "Missing resources/native/wasapi-loopback.exe next to $($appAsar.FullName)" }
+            if ((Get-Item $helper).Length -lt 50000) { throw "wasapi-loopback.exe looks like an LFS stub: $helper" }
+          }
+          Write-Host "Verified external runtime resources for $($asars.Count) app.asar targets"
           $exes = Get-ChildItem -Path 'windows/dist' -Filter '*.exe'
           $hasSetup = $exes | Where-Object { $_.Name -like '*Setup*.exe' }
           $hasX64Portable = $exes | Where-Object { $_.Name -like '*-x64-portable.exe' }
