@@ -16,7 +16,7 @@
 ---
 
 ## M2: Romanizer & Cache (partial — placeholders noted)
-**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer is simplified (particles, sokuon, choonpu); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache FFI `save_lines` stores full lyric lines; the older artist/title-only save remains an empty-lines marker.
+**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer now uses a full kana table (dakuten rows, yoon digraphs, sokuon, choonpu; kanji passes through unchanged); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache is multi-entry keyed by artist|title; the fetch path reads through it before the network and stores successful fetches (canonical + query-alias keys); the older artist/title-only FFI save remains an empty-lines marker.
 - Romanizer functions: `romanize_japanese`, `romanize_korean`, `romanize_mandarin`
 - CacheManager with JSON persistence: `new()`, `get()`, `save()`, `exists_tl()`
 - FFI bridge functions: `cache_manager_new`, `cache_manager_free`, `cache_manager_save`, `cache_manager_get`, `cache_manager_free_lines`
@@ -88,7 +88,7 @@
 | Milestone | Code Complete | Build Pipeline | Rust Tested | Status |
 |-----------|--------------|----------------|-------------|--------|
 | **M1** | LRCLIB/NetEase/Kugou/Kuwo fetch + LRC/YRC parsing | — | ✅ `cargo check`/`cargo test` (local) | Kuwo endpoint intermittent |
-| **M2** | Partial (JP simplified; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Save-lines round-trip tested |
+| **M2** | Partial (JP kana table; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Fetch-path cache + save-lines tested |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
 | **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
 | **M5** | 📋 Documentation only | — | — | No Tauri code yet |
