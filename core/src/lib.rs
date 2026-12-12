@@ -656,6 +656,47 @@ fn build_c_result(parsed: &ParsedTrack, out: *mut TrackResult) -> i32 {
     0
 }
 
+fn lookup_cache(cache: &CacheManager, artist: &str, title: &str) -> Option<ParsedTrack> {
+    let entry = cache.get(artist, title)?;
+    if entry.lines.is_empty() {
+        return None;
+    }
+    Some(ParsedTrack {
+        title: entry.title,
+        artist: entry.artist,
+        lines: entry.lines.into_iter().map(|l| (l.start_ms, l.text, l.romaji)).collect(),
+    })
+}
+
+fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, track: &ParsedTrack) {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let make_entry = |artist: &str, title: &str| CacheEntry {
+        title: title.to_string(),
+        artist: artist.to_string(),
+        lines: track
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(i, (ms, text, romaji))| LyricLineJson {
+                start_ms: *ms,
+                end_ms: track.lines.get(i + 1).map(|(next, _, _)| *next).unwrap_or(*ms + 4000),
+                text: text.clone(),
+                romaji: romaji.clone(),
+            })
+            .collect(),
+        bpm: 0.0,
+        vocal_offset: 0.0,
+        last_fetch: now,
+    };
+    cache.save(&make_entry(&track.artist, &track.title));
+    if CacheManager::cache_key(query_artist, query_title) != CacheManager::cache_key(&track.artist, &track.title) {
+        cache.save(&make_entry(query_artist, query_title));
+    }
+}
+
 /// Fetch lyrics for the given artist and title.
 /// 
 /// This is the main entry point called from Swift (via C ABI) or napi-rs (via NaN API). 
@@ -689,6 +730,14 @@ pub extern "C" fn fetch_lyrics(
         let artist_owned = artist_str.to_string();
         let title_owned = title_str.to_string();
 
+        // Cache first: a fresh entry saved by an earlier fetch (under
+        // either the query or the canonical title/artist) skips the
+        // network entirely.
+        let cache = CacheManager::new("notchlyrics-cache.json");
+        if let Some(cached) = lookup_cache(&cache, &artist_owned, &title_owned) {
+            return build_c_result(&cached, out);
+        }
+
         let client = match reqwest::blocking::Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .user_agent("NotchLyrics/2.4.0 (rust-core)")
@@ -705,7 +754,10 @@ pub extern "C" fn fetch_lyrics(
             .or_else(|| fetch_kuwo(&client, &artist_owned, &title_owned));
 
         match track {
-            Some(parsed) => build_c_result(&parsed, out),
+            Some(parsed) => {
+                store_cache(&cache, &artist_owned, &title_owned, &parsed);
+                build_c_result(&parsed, out)
+            }
             None => {
                 *out = std::mem::zeroed::<TrackResult>();
                 1 // not found on any source
@@ -796,81 +848,146 @@ pub extern "C" fn romanize_japanese(input: *const c_char) -> *const c_char {
     }
 }
 
+/// Normalize a katakana codepoint onto its hiragana counterpart.
+fn normalize_kana(c: char) -> char {
+    if ('\u{30a1}'..='\u{30ff}').contains(&c) {
+        char::from_u32(c as u32 - 0x60).unwrap_or(c)
+    } else {
+        c
+    }
+}
+
+/// Map a single kana (hiragana or katakana, after normalization) to its
+/// basic Hepburn romaji. Returns None for small yoon kana (handled by
+/// digraph logic), sokuon, choonpu, and non-kana characters.
+fn kana_romaji(c: char) -> Option<&'static str> {
+    let c = normalize_kana(c);
+    Some(match c {
+        'あ' => "a", 'い' => "i", 'う' => "u", 'え' => "e", 'お' => "o",
+        'か' => "ka", 'き' => "ki", 'く' => "ku", 'け' => "ke", 'こ' => "ko",
+        'が' => "ga", 'ぎ' => "gi", 'ぐ' => "gu", 'げ' => "ge", 'ご' => "go",
+        'さ' => "sa", 'し' => "shi", 'す' => "su", 'せ' => "se", 'そ' => "so",
+        'ざ' => "za", 'じ' => "ji", 'ず' => "zu", 'ぜ' => "ze", 'ぞ' => "zo",
+        'た' => "ta", 'ち' => "chi", 'つ' => "tsu", 'て' => "te", 'と' => "to",
+        'だ' => "da", 'ぢ' => "ji", 'づ' => "zu", 'で' => "de", 'ど' => "do",
+        'な' => "na", 'に' => "ni", 'ぬ' => "nu", 'ね' => "ne", 'の' => "no",
+        'は' => "ha", 'ひ' => "hi", 'ふ' => "fu", 'へ' => "he", 'ほ' => "ho",
+        'ば' => "ba", 'び' => "bi", 'ぶ' => "bu", 'べ' => "be", 'ぼ' => "bo",
+        'ぱ' => "pa", 'ぴ' => "pi", 'ぷ' => "pu", 'ぺ' => "pe", 'ぽ' => "po",
+        'ま' => "ma", 'み' => "mi", 'む' => "mu", 'め' => "me", 'も' => "mo",
+        'や' => "ya", 'ゆ' => "yu", 'よ' => "yo",
+        'ら' => "ra", 'り' => "ri", 'る' => "ru", 'れ' => "re", 'ろ' => "ro",
+        'わ' => "wa", 'ゐ' => "wi", 'ゑ' => "we", 'を' => "wo",
+        'ん' => "n",
+        'ぁ' => "a", 'ぃ' => "i", 'ぅ' => "u", 'ぇ' => "e", 'ぉ' => "o",
+        'ゎ' => "wa",
+        _ => return None,
+    })
+}
+
+fn yoon_romaji(first: char, small: char) -> Option<&'static str> {
+    let f = normalize_kana(first);
+    let s = normalize_kana(small);
+    Some(match (f, s) {
+        ('き', 'ゃ') => "kya", ('き', 'ゅ') => "kyu", ('き', 'ょ') => "kyo",
+        ('し', 'ゃ') => "sha", ('し', 'ゅ') => "shu", ('し', 'ょ') => "sho",
+        ('ち', 'ゃ') => "cha", ('ち', 'ゅ') => "chu", ('ち', 'ょ') => "cho",
+        ('に', 'ゃ') => "nya", ('に', 'ゅ') => "nyu", ('に', 'ょ') => "nyo",
+        ('ひ', 'ゃ') => "hya", ('ひ', 'ゅ') => "hyu", ('ひ', 'ょ') => "hyo",
+        ('み', 'ゃ') => "mya", ('み', 'ゅ') => "myu", ('み', 'ょ') => "myo",
+        ('り', 'ゃ') => "rya", ('り', 'ゅ') => "ryu", ('り', 'ょ') => "ryo",
+        ('ぎ', 'ゃ') => "gya", ('ぎ', 'ゅ') => "gyu", ('ぎ', 'ょ') => "gyo",
+        ('じ', 'ゃ') => "ja", ('じ', 'ゅ') => "ju", ('じ', 'ょ') => "jo",
+        ('び', 'ゃ') => "bya", ('び', 'ゅ') => "byu", ('び', 'ょ') => "byo",
+        ('ぴ', 'ゃ') => "pya", ('ぴ', 'ゅ') => "pyu", ('ぴ', 'ょ') => "pyo",
+        _ => return None,
+    })
+}
+
+/// Read one kana syllable starting at `i`: (romaji, chars consumed).
+fn kana_syllable(chars: &[char], i: usize) -> Option<(String, usize)> {
+    if i + 1 < chars.len() {
+        if let Some(y) = yoon_romaji(chars[i], chars[i + 1]) {
+            return Some((y.to_string(), 2));
+        }
+    }
+    kana_romaji(chars[i]).map(|r| (r.to_string(), 1))
+}
+
 /// Internal Japanese romanization logic.
-/// 
-/// Simplified implementation that handles the most common cases:
-/// - は (ha) -> wa (particle, when functioning as topic marker)
-/// - へ (he) -> e (particle, directional)
-/// - を (wo) -> o (particle, object marker)  
-/// - っ (sokuon) -> doubles the following consonant
-/// - ー (chōonpu) -> extends the preceding vowel
+///
+/// Kana are converted with a basic Hepburn table (including dakuten
+/// rows, yoon digraphs, sokuon gemination, and choonpu vowel
+/// repetition). Particles: ha (は) reads as "wa" only in word-final
+/// position (topic marker), "ha" elsewhere; e (へ) reads "e" and
+/// wo (を) reads "o" in particle position. Kanji (and any unmapped
+/// characters) pass through unchanged: correct kanji readings
+/// require a dictionary, which the JS side already handles via
+/// Kuroshiro — this Rust function is a kana-level best effort and
+/// never emits placeholders.
 fn romanize_japanese_str(s: &str) -> String {
-    let mut result = String::with_capacity(s.len());
     let chars: Vec<char> = s.chars().collect();
+    let mut result = String::with_capacity(s.len());
     let mut i = 0;
-    
     while i < chars.len() {
         let c = chars[i];
-        
-        // Handle ASCII pass-through (numbers, letters, punctuation)
-        if c.is_ascii() {
-            result.push(c);
+        let norm = normalize_kana(c);
+
+        // Topic particle wa only in word-final position; otherwise ha.
+        if norm == 'は' {
+            let word_final = i + 1 >= chars.len()
+                || chars[i + 1].is_whitespace()
+                || !chars[i + 1].is_alphanumeric();
+            result.push_str(if word_final { "wa" } else { "ha" });
             i += 1;
             continue;
         }
-        
-        // Japanese Hiragana/Katakana processing
-        match c {
-            // Particle: は (Hiragana 306F, Katakana 30CF) -> wa
-            '\u{306f}' | '\u{30cf}' => {
-                result.push('w');
-                i += 1;
-            }
-            // Particle: へ (Hiragana 3078, Katakana 30D8) -> e
-            '\u{3078}' | '\u{30d8}' => {
-                result.push('e');
-                i += 1;
-            }
-            // Particle: を (Hiragana 306D, Katakana 30DD) -> o
-            '\u{306d}' | '\u{30dd}' => {
-                result.push('o');
-                i += 1;
-            }
-            // Sokuon: っ (small katakana 30C3, hiragana 30C3) -> gemination
-            '\u{30c3}' => {
-                // Double the next consonant (simplified: just add the next char again)
-                if i + 1 < chars.len() {
-                    // Skip the sokuon itself and add the next char doubled
-                    i += 1; // skip っ
-                    if i < chars.len() {
-                        let next = chars[i];
-                        result.push(next);
-                        result.push(next); // gemination: repeat the consonant
-                    }
-                } else {
-                    // sokuon at end, just skip it
-                }
-                i += 1;
-            }
-            // Chōonpu: ー (Wave dash/long vowel marker 30FC)
-            '\u{30fc}' => {
-                // Extend the preceding vowel (simplified: just keep it, full impl would merge)
-                if !result.is_empty() {
-                    // Just add the marker; full impl would merge with previous char
-                    result.push(c);
-                }
-                i += 1;
-            }
-            // Default: pass through other Japanese characters
-            _ => {
-                // For other Japanese chars, add a placeholder representation
-                // In full implementation, would use CFStringTokenizer or similar
-                result.push('?');
-                i += 1;
-            }
+        if norm == 'へ' {
+            result.push('e');
+            i += 1;
+            continue;
         }
+        if norm == 'を' {
+            result.push('o');
+            i += 1;
+            continue;
+        }
+        // Sokuon: double the next syllable's initial consonant
+        // (Hepburn: t before ch, s before sh, nothing before vowels/n).
+        if norm == 'っ' {
+            if let Some((next, _)) = kana_syllable(&chars, i + 1) {
+                if let Some(first) = next.chars().next() {
+                    if first.is_ascii_alphabetic() && !"aiueon".contains(first) {
+                        if next.starts_with("ch") {
+                            result.push('t');
+                        } else if next.starts_with("sh") {
+                            result.push('s');
+                        } else {
+                            result.push(first);
+                        }
+                    }
+                }
+            }
+            i += 1;
+            continue;
+        }
+        // Choonpu: repeat the last emitted vowel.
+        if c == 'ー' {
+            if let Some(v) = result.chars().rev().find(|ch| "aiueo".contains(*ch)) {
+                result.push(v);
+            }
+            i += 1;
+            continue;
+        }
+        if let Some((romaji, consumed)) = kana_syllable(&chars, i) {
+            result.push_str(&romaji);
+            i += consumed;
+            continue;
+        }
+        // Kanji and anything unmapped (including ASCII) passes through.
+        result.push(c);
+        i += 1;
     }
-    
     result
 }
 
@@ -972,7 +1089,7 @@ fn romanize_mandarin_str(s: &str) -> String {
 /// Cache entry for a track's lyrics and metadata.
 /// 
 /// Persisted to disk JSON file for cross-run persistence.
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CacheEntry {
     /// Track title.
     pub title: String,
@@ -989,7 +1106,7 @@ pub struct CacheEntry {
 }
 
 /// JSON-compatible version of LyricLine for serialization/deserialization.
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct LyricLineJson {
     /// Start time in milliseconds.
     pub start_ms: i64,
@@ -1048,39 +1165,52 @@ impl CacheManager {
         CacheManager { cache_path: path }
     }
     
-    /// Get a cached entry for the given artist and title.
-    /// 
-    /// Returns `None` if no cache exists or data is stale (older than 24 hours).
-    pub fn get(&self, _artist: &str, _title: &str) -> Option<CacheEntry> {
-        if !std::path::Path::new(&self.cache_path).exists() {
-            return None;
+    fn cache_key(artist: &str, title: &str) -> String {
+        format!("{}|{}", artist.trim().to_lowercase(), title.trim().to_lowercase())
+    }
+
+    fn load_map(&self) -> std::collections::HashMap<String, CacheEntry> {
+        // Older single-entry files fail to parse as a map and are
+        // treated as an empty cache (entries regenerate on next fetch).
+        match std::fs::read_to_string(&self.cache_path) {
+            Ok(content) => serde_json::from_str(&content).unwrap_or_default(),
+            Err(_) => std::collections::HashMap::new(),
         }
-        
-        let content = std::fs::read_to_string(&self.cache_path).ok()?;
-        let cache: CacheEntry = serde_json::from_str(&content).ok()?;
-        
-        // Check freshness: cache is valid for 24 hours
+    }
+
+    fn write_map(&self, map: &std::collections::HashMap<String, CacheEntry>) {
+        if let Some(parent) = std::path::Path::new(&self.cache_path).parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(content) = serde_json::to_string_pretty(map) {
+            let _ = std::fs::write(&self.cache_path, content);
+        }
+    }
+
+    /// Get a cached entry for the given artist and title.
+    ///
+    /// Returns `None` if no entry exists or it is stale (older than 24 hours).
+    pub fn get(&self, artist: &str, title: &str) -> Option<CacheEntry> {
+        let map = self.load_map();
+        let entry = map.get(&Self::cache_key(artist, title))?.clone();
+
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_millis() as i64;
-        
-        if now - cache.last_fetch > 86400000 { // 24 hours in ms
-            // Stale cache - return None to trigger refetch
+
+        if now - entry.last_fetch > 86400000 { // 24 hours in ms
             None
         } else {
-            Some(cache)
+            Some(entry)
         }
     }
-    
-    /// Save a cache entry to disk.
+
+    /// Save a cache entry to disk, keyed by its artist/title.
     pub fn save(&self, entry: &CacheEntry) {
-        if let Some(parent) = std::path::Path::new(&self.cache_path).parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        
-        let content = serde_json::to_string_pretty(entry).unwrap();
-        let _ = std::fs::write(&self.cache_path, content);
+        let mut map = self.load_map();
+        map.insert(Self::cache_key(&entry.artist, &entry.title), entry.clone());
+        self.write_map(&map);
     }
     
     /// Check if a cache entry exists for the given artist/title (stale-tolerant).
@@ -1579,6 +1709,59 @@ mod tests {
             -1
         );
         cache_manager_free(cm_ptr);
+    }
+
+    #[test]
+    fn test_romanize_japanese_kana_table() {
+        assert_eq!(romanize_japanese_str("こんにちは"), "konnichiwa");
+        assert_eq!(romanize_japanese_str("はな"), "hana");
+        assert_eq!(romanize_japanese_str("がっこう"), "gakkou");
+        assert_eq!(romanize_japanese_str("ローマ"), "rooma");
+        assert_eq!(romanize_japanese_str("しゃしん"), "shashin");
+        assert_eq!(romanize_japanese_str("きょう"), "kyou");
+    }
+
+    #[test]
+    fn test_cache_multi_entry() {
+        let cm = CacheManager::new("test_m6_multi.json");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let mk = |artist: &str, title: &str, text: &str| CacheEntry {
+            title: title.to_string(),
+            artist: artist.to_string(),
+            lines: vec![LyricLineJson { start_ms: 0, end_ms: 1000, text: text.to_string(), romaji: text.to_string() }],
+            bpm: 0.0,
+            vocal_offset: 0.0,
+            last_fetch: now,
+        };
+        cm.save(&mk("Artist A", "Title A", "Alpha"));
+        cm.save(&mk("Artist B", "Title B", "Beta"));
+        assert_eq!(cm.get("Artist A", "Title A").unwrap().lines[0].text, "Alpha");
+        assert_eq!(cm.get("artist a", "title a").unwrap().lines[0].text, "Alpha");
+        assert_eq!(cm.get("Artist B", "Title B").unwrap().lines[0].text, "Beta");
+        assert!(cm.get("Nobody", "Nothing").is_none());
+    }
+
+    #[test]
+    fn test_fetch_cache_store_lookup() {
+        let cm = CacheManager::new("test_m6_fetchcache.json");
+        let track = ParsedTrack {
+            title: "Canonical Title".to_string(),
+            artist: "Canonical Artist".to_string(),
+            lines: vec![
+                (1000, "Hello".to_string(), "Hello".to_string()),
+                (2000, "World".to_string(), "World".to_string()),
+            ],
+        };
+        store_cache(&cm, "query artist", "query title", &track);
+        let hit = lookup_cache(&cm, "query artist", "query title").expect("alias lookup should hit");
+        assert_eq!(hit.lines.len(), 2);
+        assert_eq!(hit.lines[1].1, "World");
+        let hit2 = lookup_cache(&cm, "Canonical Artist", "Canonical Title").expect("canonical lookup should hit");
+        assert_eq!(hit2.title, "Canonical Title");
+        assert!(lookup_cache(&cm, "nobody", "nothing").is_none());
     }
 
     #[test]
