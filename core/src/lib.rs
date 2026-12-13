@@ -697,6 +697,74 @@ fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, trac
     }
 }
 
+/// Version string of the Rust core (`MAJOR.MINOR.PATCH`).
+pub fn core_version_string() -> &'static str {
+    "0.1.0"
+}
+
+/// One lyric line in the safe public API.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoreLine {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub romaji: String,
+}
+
+/// A fetched track in the safe public API.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CoreTrack {
+    pub title: String,
+    pub artist: String,
+    pub lines: Vec<CoreLine>,
+}
+
+fn track_from_parsed(parsed: ParsedTrack) -> CoreTrack {
+    let lines = parsed
+        .lines
+        .iter()
+        .enumerate()
+        .map(|(i, (ms, text, romaji))| CoreLine {
+            start_ms: *ms,
+            end_ms: parsed.lines.get(i + 1).map(|(next, _, _)| *next).unwrap_or(*ms + 4000),
+            text: text.clone(),
+            romaji: romaji.clone(),
+        })
+        .collect();
+    CoreTrack { title: parsed.title, artist: parsed.artist, lines }
+}
+
+fn parsed_from_track(track: &CoreTrack) -> ParsedTrack {
+    ParsedTrack {
+        title: track.title.clone(),
+        artist: track.artist.clone(),
+        lines: track.lines.iter().map(|l| (l.start_ms, l.text.clone(), l.romaji.clone())).collect(),
+    }
+}
+
+/// Fetch a track's lyrics through the multi-source fallback chain
+/// (LRCLIB -> NetEase -> Kugou -> Kuwo), reading through the on-disk
+/// cache first and storing successful fetches afterwards.
+/// Returns `None` when no source has usable lyrics (or the HTTP
+/// client could not be built).
+pub fn fetch_track(artist: &str, title: &str) -> Option<CoreTrack> {
+    let cache = CacheManager::new("notchlyrics-cache.json");
+    if let Some(cached) = lookup_cache(&cache, artist, title) {
+        return Some(track_from_parsed(cached));
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("NotchLyrics/2.4.0 (rust-core)")
+        .build()
+        .ok()?;
+    let parsed = fetch_lrclib(&client, artist, title)
+        .or_else(|| fetch_netease(&client, artist, title))
+        .or_else(|| fetch_kugou(&client, artist, title))
+        .or_else(|| fetch_kuwo(&client, artist, title))?;
+    store_cache(&cache, artist, title, &parsed);
+    Some(track_from_parsed(parsed))
+}
+
 /// Fetch lyrics for the given artist and title.
 /// 
 /// This is the main entry point called from Swift (via C ABI) or napi-rs (via NaN API). 
@@ -707,7 +775,8 @@ fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, trac
 /// - The returned `TrackResult` must be freed via `free_track_result` to avoid memory leaks.
 /// 
 /// # Returns
-/// `0` on success, non-zero error code on failure.
+/// `0` on success, `1` when no source returned lyrics (not found or
+/// all requests failed), `-1` on invalid arguments.
 #[no_mangle]
 pub extern "C" fn fetch_lyrics(
     artist: *const c_char,
@@ -730,34 +799,8 @@ pub extern "C" fn fetch_lyrics(
         let artist_owned = artist_str.to_string();
         let title_owned = title_str.to_string();
 
-        // Cache first: a fresh entry saved by an earlier fetch (under
-        // either the query or the canonical title/artist) skips the
-        // network entirely.
-        let cache = CacheManager::new("notchlyrics-cache.json");
-        if let Some(cached) = lookup_cache(&cache, &artist_owned, &title_owned) {
-            return build_c_result(&cached, out);
-        }
-
-        let client = match reqwest::blocking::Client::builder()
-            .timeout(std::time::Duration::from_secs(15))
-            .user_agent("NotchLyrics/2.4.0 (rust-core)")
-            .build()
-        {
-            Ok(c) => c,
-            Err(_) => return -2,
-        };
-
-        // Multi-source fallback: LRCLIB -> NetEase -> Kugou -> Kuwo.
-        let track = fetch_lrclib(&client, &artist_owned, &title_owned)
-            .or_else(|| fetch_netease(&client, &artist_owned, &title_owned))
-            .or_else(|| fetch_kugou(&client, &artist_owned, &title_owned))
-            .or_else(|| fetch_kuwo(&client, &artist_owned, &title_owned));
-
-        match track {
-            Some(parsed) => {
-                store_cache(&cache, &artist_owned, &title_owned, &parsed);
-                build_c_result(&parsed, out)
-            }
+        match fetch_track(&artist_owned, &title_owned) {
+            Some(track) => build_c_result(&parsed_from_track(&track), out),
             None => {
                 *out = std::mem::zeroed::<TrackResult>();
                 1 // not found on any source
@@ -1781,6 +1824,22 @@ mod tests {
         assert!(!v.is_null());
         let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
         assert_eq!(s, "0.1.0");
+        assert_eq!(core_version_string(), "0.1.0");
+    }
+
+    #[test]
+    fn test_fetch_track_uses_cache() {
+        let cache = CacheManager::new("notchlyrics-cache.json");
+        let parsed = ParsedTrack {
+            title: "Spike Canonical".to_string(),
+            artist: "Spike Artist".to_string(),
+            lines: vec![(1000, "Cached line".to_string(), "Cached line".to_string())],
+        };
+        store_cache(&cache, "Spike Artist", "Spike Title", &parsed);
+        let track = fetch_track("Spike Artist", "Spike Title").expect("cache hit should not need network");
+        assert_eq!(track.lines.len(), 1);
+        assert_eq!(track.lines[0].text, "Cached line");
+        assert_eq!(track.lines[0].end_ms, 5000);
     }
 
     #[test]

@@ -4,7 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased] — Rust porting (branch `rust-porting`, work in progress)
 ### Added
-- **Rust core crate (`core/`, v0.1.0)**: `notchlyrics-core` cdylib with a C ABI (`include/notchlyrics_core.h`) for Swift/macOS integration
+- **Rust core crate (`core/`, v0.1.0)**: `notchlyrics-core` cdylib + rlib with a C ABI (`include/notchlyrics_core.h`) for Swift/macOS integration
   - `fetch_lyrics`: multi-source fallback LRCLIB -> NetEase (YRC/LRC with roma attach) -> Kugou (base64 LRC, GB18030 fallback) -> Kuwo (lrclist, JS-style search parsing + candidate scoring); synced lyrics preferred, plain lyrics get estimated timing. Note: Kuwo's lyric endpoint intermittently answers 301 for a given IP, so Kuwo results can be flaky while the other sources are stable.
   - LRC parser (`parse_lrc`) with unit tests; the live-network fetch test is `#[ignore]`d
   - Romanizers: Japanese kana table (dakuten rows, yoon digraphs, sokuon gemination, choonpu; kanji passes through — readings need a dictionary); Korean basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin tone-less pinyin via the `pinyin` crate
@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 - **RustBridge.swift**: real `dlopen`/`dlsym` loader (`RustCoreLoader`) implementing fetch/romanize/cache entry points with stub-identical fallback when the library is absent; the Swift fetcher now races the Rust core as an additional source whenever the bundled dylib loads; hardened with a thread-safe locked load/unload, ABI struct-size guard, core-version handshake (`notchlyrics_core_version`) and `lastError` diagnostics
 - **build.sh**: optional Rust core build section — correct Rust target triples and `target/<triple>/release/` artifact paths, skips cleanly when `cargo` is absent and never fails the app build
 - **windows/package.json**: `build:rust` script (`cargo build --release --target x86_64-pc-windows-msvc`)
+- **Tauri spike (`windows/src-tauri`)**: Tauri 2 skeleton (transparent always-on-top window, placeholder icons, `bundle.active: false`) with `core_version`/`fetch_lyrics` commands backed directly by the Rust core crate (new safe public API `fetch_track`/`CoreTrack`), plus a minimal spike UI in `windows/tauri-ui`. Not Electron parity yet (no SMTC/tray/notch positioning); verified by the new `tauri-check` CI job (`cargo check` on windows-latest)
 
 ### Notes
 - This is **not a release**: `VERSION` remains 2.4.0 and the shipped macOS/Windows/Linux apps still use their existing Swift/JS engines. The Rust core is opt-in until the port is complete and verified on each platform.

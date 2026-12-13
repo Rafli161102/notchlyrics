@@ -67,10 +67,10 @@
 
 ---
 
-## M5: Optional — Tauri Migration (Stretch Goal) 📋 Documentation only — not started
+## M5: Optional — Tauri Migration (Stretch Goal) 📋 Spike implemented — not Electron parity
 
 **Goal:** Replace Electron with Tauri on Windows/Linux for smaller binaries  
-**Status:** Documentation written; no Tauri code exists yet
+**Status:** Spike implemented on `feat/tauri-spike`: Tauri 2 skeleton in `windows/src-tauri` (transparent always-on-top window, `core_version`/`fetch_lyrics` commands backed directly by the Rust core crate) with a minimal spike UI in `windows/tauri-ui`, verified by the `tauri-check` CI job (`cargo check` on windows-latest). Electron parity (SMTC/media session, tray, notch window positioning, themes, updater) is not done; Electron remains the shipped shell.
 
 **Deliverables:**
 - ✅ Tauri migration process documented with step-by-step instructions
@@ -91,7 +91,7 @@
 | **M2** | Partial (JP kana table; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Fetch-path cache + save-lines tested |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
 | **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
-| **M5** | 📋 Documentation only | — | — | No Tauri code yet |
+| **M5** | Spike skeleton + commands | — | ✅ `tauri-check` CI job | Spike only — not Electron parity |
 
 ---
 
@@ -133,7 +133,7 @@ The existing `notchlyrics-core` cdylib can be reused:
 ```rust
 // In src-tauri/Cargo.toml, add the existing core as a dependency:
 [dependencies]
-notchlyrics-core = { path = "../core", crate-type = ["cdylib"] }
+notchlyrics-core = { path = "../../core" }
 ```
 
 Or compile the core as a static library and link it.
