@@ -181,3 +181,12 @@ jobs:
             windows/dist/*.AppImage
             windows/dist/*.deb
           if-no-files-found: error
+
+  tauri-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cargo check Tauri spike
+        run: cargo check --manifest-path windows/src-tauri/Cargo.toml
