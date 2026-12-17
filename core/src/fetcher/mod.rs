@@ -125,17 +125,34 @@ mod tests {
 
     #[test]
     fn test_fetch_track_uses_cache() {
-        let cache = CacheManager::new("notchlyrics-cache.json");
+        // Keep this test isolated from the user's real cache and from other
+        // tests that may run concurrently against the legacy default path.
+        let path = std::env::temp_dir()
+            .join("NotchLyrics fetcher tests")
+            .join(format!(
+                "cache-{}-{}.json",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+        let cache = CacheManager::from_path(path.clone());
         let parsed = ParsedTrack {
             title: "Spike Canonical".to_string(),
             artist: "Spike Artist".to_string(),
             lines: vec![(1000, "Cached line".to_string(), "Cached line".to_string())],
         };
         store_cache(&cache, "Spike Artist", "Spike Title", &parsed);
-        let track = fetch_track("Spike Artist", "Spike Title").expect("cache hit should not need network");
+        let track = fetch_track_with_cache_path(
+            "Spike Artist",
+            "Spike Title",
+            &path.to_string_lossy(),
+        ).expect("cache hit should not need network");
         assert_eq!(track.lines.len(), 1);
         assert_eq!(track.lines[0].text, "Cached line");
         assert_eq!(track.lines[0].end_ms, 5000);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
