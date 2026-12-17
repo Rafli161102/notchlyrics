@@ -507,5 +507,3 @@ extension LyricsParserAndFetcher {
         }
     }
 }
-
-}
