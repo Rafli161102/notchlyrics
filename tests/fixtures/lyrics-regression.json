@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ja-kana",
+    "language": "ja",
+    "lrc": "[00:01.20]こんにちは\n[00:02.50]夜に駆ける",
+    "expected_lines": [
+      { "start_ms": 1200, "text": "こんにちは" },
+      { "start_ms": 2500, "text": "夜に駆ける" }
+    ],
+    "romanization_input": "こんにちは",
+    "expected_romanization": "konnichiwa"
+  },
+  {
+    "id": "ko-hangul",
+    "language": "ko",
+    "lrc": "[00:01.20]안녕하세요\n[00:02.50]사랑해요",
+    "expected_lines": [
+      { "start_ms": 1200, "text": "안녕하세요" },
+      { "start_ms": 2500, "text": "사랑해요" }
+    ],
+    "romanization_input": "안녕하세요",
+    "expected_romanization": "annyeonghaseyo"
+  },
+  {
+    "id": "zh-hans",
+    "language": "zh-Hans",
+    "lrc": "[00:01.20]我爱你\n[00:02.50]音乐",
+    "expected_lines": [
+      { "start_ms": 1200, "text": "我爱你" },
+      { "start_ms": 2500, "text": "音乐" }
+    ],
+    "romanization_input": "我爱你",
+    "expected_romanization": "wo ai ni"
+  },
+  {
+    "id": "id-latin",
+    "language": "id",
+    "lrc": "[00:01.20]Aku cinta kamu\n[00:02.50]Kita pulang",
+    "expected_lines": [
+      { "start_ms": 1200, "text": "Aku cinta kamu" },
+      { "start_ms": 2500, "text": "Kita pulang" }
+    ],
+    "romanization_input": "Aku cinta kamu",
+    "expected_romanization": "Aku cinta kamu"
+  }
+]
