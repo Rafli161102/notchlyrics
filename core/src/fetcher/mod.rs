@@ -73,7 +73,7 @@ pub fn fetch_track_with_cache_path(
     title: &str,
     cache_path: &str,
 ) -> Option<CoreTrack> {
-    let cache = CacheManager::new(cache_path);
+    let cache = CacheManager::from_path(cache_path);
     if let Some(cached) = lookup_cache(&cache, artist, title) {
         return Some(track_from_parsed(cached));
     }
