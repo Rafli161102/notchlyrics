@@ -118,6 +118,24 @@ for (const [k, row] of Object.entries(TRANSLATIONS)) {
 }
 check(winI18nGaps === 0 && t('en', 'languageMenu') === 'Settings Language' && t('id', 'languageMenu') === 'Bahasa Pengaturan', 'Windows multi-language UI covers all 6 supported languages');
 
+// Per-language files: one file per language under windows/i18n/, all with the same key set.
+const i18nDir = path.join(__dirname, '..', 'i18n');
+const i18nFiles = fs.readdirSync(i18nDir).filter((f) => f.endsWith('.js')).sort();
+const englishKeys = Object.keys(require(path.join(i18nDir, 'en.js')).translations).sort();
+let perLangProblems = 0;
+for (const lang of LANGUAGES) {
+  const modPath = path.join(i18nDir, `${lang.code}.js`);
+  if (!fs.existsSync(modPath)) { perLangProblems++; continue; }
+  const mod = require(modPath);
+  const modKeys = Object.keys(mod.translations || {}).sort();
+  if (mod.code !== lang.code || mod.name !== lang.name) perLangProblems++;
+  if (modKeys.length !== englishKeys.length || modKeys.some((k, i) => k !== englishKeys[i])) perLangProblems++;
+}
+check(
+  i18nFiles.length === LANGUAGES.length && perLangProblems === 0,
+  'each language has its own complete translation file in windows/i18n/'
+);
+
 check(romanizeKoreanHangul('사랑해요 괜찮아 빨리') === 'saranghaeyo gwaenchana ppalli', 'algorithmic Korean Hangul handles liaison and assimilation');
 check(isRTLScript('حبيبي يا نور العين') === true, 'detects Arabic RTL script');
 

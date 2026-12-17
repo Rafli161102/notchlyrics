@@ -14,6 +14,8 @@ use std::ffi::{CString, CStr};
 use std::os::raw::c_char;
 use std::str;
 
+pub mod kanji;
+
 // ============================================================
 // Data structures (repr(C) for FFI compatibility)
 // ============================================================
@@ -136,10 +138,21 @@ struct ParsedTrack {
 }
 
 fn romaji_for(text: &str) -> String {
-    if text.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
-        romanize_japanese_str(text)
-    } else {
-        text.to_string()
+    // Kana unambiguously marks Japanese; Hangul marks Korean. A line that is
+    // kanji/hanzi/hanja only is romanized only when the curated tables cover
+    // more characters in exactly one language, so ambiguous lines such as
+    // 世界 or 時間 are left untouched instead of being guessed wrong.
+    if text.chars().any(is_kana) {
+        return romanize_japanese_str(text);
+    }
+    if text.chars().any(is_hangul) {
+        return romanize_korean_str(text);
+    }
+    match kanji::detect_language(text) {
+        Some(kanji::KanjiLanguage::Japanese) => romanize_japanese_str(text),
+        Some(kanji::KanjiLanguage::Chinese) => romanize_mandarin_str(text),
+        Some(kanji::KanjiLanguage::Korean) => romanize_korean_str(text),
+        None => text.to_string(),
     }
 }
 
@@ -888,10 +901,12 @@ pub extern "C" fn notchlyrics_free_string(ptr: *mut c_char) {
     }
 }
 
-/// Romanize Japanese text: particle correction, sokuon, chōonpu.
-/// 
+/// Romanize Japanese text: curated kanji readings, particle correction,
+/// sokuon, chōonpu.
+///
 /// Handles:
-/// - Particle correction: は->wa, へ->e, を->o (simplified context-aware)
+/// - Important kanji words from `kanji::ja` (longest-match, e.g. 歌詞 -> kashi)
+/// - Particle correction: は->wa, へ->e, を->o (context-aware)
 /// - Sokuon gemination: 待っていた -> matte ita (double consonant)
 /// - Chōonpu long vowels: コーヒー -> koohii (long vowel marker ー)
 /// 
@@ -920,6 +935,21 @@ fn normalize_kana(c: char) -> char {
     } else {
         c
     }
+}
+
+/// Whether `c` belongs to a kana block (hiragana, katakana, halfwidth
+/// katakana or kana phonetic extensions). The prolonged sound mark `ー`
+/// is inside the katakana block and therefore counts as kana.
+fn is_kana(c: char) -> bool {
+    matches!(
+        c as u32,
+        0x3040..=0x309F | 0x30A0..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9D
+    )
+}
+
+/// Whether `c` is a precomposed Hangul syllable or jamo.
+fn is_hangul(c: char) -> bool {
+    matches!(c as u32, 0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7AF)
 }
 
 /// Map a single kana (hiragana or katakana, after normalization) to its
@@ -981,34 +1011,42 @@ fn kana_syllable(chars: &[char], i: usize) -> Option<(String, usize)> {
 
 /// Internal Japanese romanization logic.
 ///
-/// Kana are converted with a basic Hepburn table (including dakuten
-/// rows, yoon digraphs, sokuon gemination, and choonpu vowel
-/// repetition). Particles: ha (は) reads as "wa" only in word-final
-/// position (topic marker), "ha" elsewhere; e (へ) reads "e" and
-/// wo (を) reads "o" in particle position. Kanji (and any unmapped
-/// characters) pass through unchanged: correct kanji readings
-/// require a dictionary, which the JS side already handles via
-/// Kuroshiro — this Rust function is a kana-level best effort and
-/// never emits placeholders.
+/// Curated kanji/hanzi words from `kanji::ja` are converted first with a
+/// longest-match lookup, then kana are converted with a basic Hepburn
+/// table (dakuten rows, yoon digraphs, sokuon gemination, choonpu vowel
+/// repetition). Particles: ha (は) reads as "wa" when it ends a phrase
+/// (word-final or followed by a non-kana character), he (へ) reads "e" in
+/// particle position, and wo (を) reads "o". Kanji that are not in the
+/// curated table pass through unchanged; full morphological analysis is
+/// handled by Kuroshiro (Electron) and CFStringTokenizer (macOS).
 fn romanize_japanese_str(s: &str) -> String {
     let chars: Vec<char> = s.chars().collect();
     let mut result = String::with_capacity(s.len());
     let mut i = 0;
     while i < chars.len() {
+        // Curated kanji words win over per-kana fallback.
+        if let Some((reading, consumed)) =
+            kanji::longest_match(kanji::KanjiLanguage::Japanese, &chars, i)
+        {
+            result.push_str(reading);
+            i += consumed;
+            continue;
+        }
+
         let c = chars[i];
         let norm = normalize_kana(c);
+        let next_is_kana = chars.get(i + 1).map(|n| is_kana(*n)).unwrap_or(false);
+        let prev_is_kanji = i > 0 && kanji::is_cjk_ideograph(chars[i - 1]);
 
-        // Topic particle wa only in word-final position; otherwise ha.
+        // Topic particle wa after a kanji, at the end of a phrase, or before
+        // a non-kana character; otherwise the kana starts a word (はな -> hana).
         if norm == 'は' {
-            let word_final = i + 1 >= chars.len()
-                || chars[i + 1].is_whitespace()
-                || !chars[i + 1].is_alphanumeric();
-            result.push_str(if word_final { "wa" } else { "ha" });
+            result.push_str(if prev_is_kanji || !next_is_kana { "wa" } else { "ha" });
             i += 1;
             continue;
         }
         if norm == 'へ' {
-            result.push('e');
+            result.push_str(if prev_is_kanji || !next_is_kana { "e" } else { "he" });
             i += 1;
             continue;
         }
@@ -1056,8 +1094,9 @@ fn romanize_japanese_str(s: &str) -> String {
     result
 }
 
-/// Romanize Korean text: Hangul Revised Romanization (M2).
-/// 
+/// Romanize Korean text: Hangul Revised Romanization plus curated hanja
+/// readings from `kanji::ko` (M2).
+///
 /// Handles basic consonant-vowel mapping and consonant liaison.
 /// 
 /// # Arguments
@@ -1078,10 +1117,12 @@ pub extern "C" fn romanize_korean(input: *const c_char) -> *const c_char {
     }
 }
 
+/// Korean romanization: Hangul Revised Romanization plus curated hanja
+/// readings from `kanji::ko`. Hangul syllables are decomposed into
+/// initial/medial/final jamo and mapped with the basic RR table; cross-
+/// syllable phonological rules are not applied. Unmapped characters pass
+/// through unchanged.
 fn romanize_korean_str(s: &str) -> String {
-    // Basic Revised Romanization: decompose Hangul syllables into
-    // initial/medial/final jamo and map each part. Liaison and other
-    // phonological rules across syllable boundaries are not applied.
     const INITIALS: [&str; 19] = [
         "g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h",
     ];
@@ -1093,8 +1134,18 @@ fn romanize_korean_str(s: &str) -> String {
         "", "k", "kk", "ks", "n", "nj", "nh", "t", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "p",
         "bs", "t", "ss", "ng", "t", "t", "k", "t", "p", "t",
     ];
+    let chars: Vec<char> = s.chars().collect();
     let mut out = String::with_capacity(s.len() * 2);
-    for ch in s.chars() {
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some((reading, consumed)) =
+            kanji::longest_match(kanji::KanjiLanguage::Korean, &chars, i)
+        {
+            out.push_str(reading);
+            i += consumed;
+            continue;
+        }
+        let ch = chars[i];
         let code = ch as u32;
         if (0xac00..=0xd7a3).contains(&code) {
             let idx = code - 0xac00;
@@ -1107,15 +1158,17 @@ fn romanize_korean_str(s: &str) -> String {
         } else {
             out.push(ch);
         }
+        i += 1;
     }
     out
 }
 
-/// Romanize Mandarin Chinese text: pinyin (M2).
-/// 
+/// Romanize Mandarin Chinese text: pinyin with curated hanzi words from
+/// `kanji::zh` taking precedence for heteronyms (M2).
+///
 /// # Arguments
 /// - `input` - UTF-8 Chinese text string
-/// 
+///
 /// # Returns
 /// Romanized pinyin string.
 #[no_mangle]
@@ -1133,16 +1186,34 @@ pub extern "C" fn romanize_mandarin(input: *const c_char) -> *const c_char {
 
 fn romanize_mandarin_str(s: &str) -> String {
     use pinyin::ToPinyin;
-    let mut out = String::new();
-    for item in s.to_pinyin().flatten() {
-        let plain = item.plain();
-        if plain.is_empty() {
-            continue;
+
+    fn push_syllable(out: &mut String, reading: &str) {
+        if reading.is_empty() {
+            return;
         }
-        if !out.is_empty() && !out.ends_with(' ') && !plain.starts_with(' ') {
+        if !out.is_empty() && !out.ends_with(' ') && !reading.starts_with(' ') {
             out.push(' ');
         }
-        out.push_str(plain);
+        out.push_str(reading);
+    }
+
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if let Some((reading, consumed)) =
+            kanji::longest_match(kanji::KanjiLanguage::Chinese, &chars, i)
+        {
+            push_syllable(&mut out, reading);
+            i += consumed;
+            continue;
+        }
+        let mut buf = [0u8; 4];
+        let ch_str: &str = chars[i].encode_utf8(&mut buf);
+        if let Some(item) = ch_str.to_pinyin().flatten().next() {
+            push_syllable(&mut out, item.plain());
+        }
+        i += 1;
     }
     out.trim().to_string()
 }
@@ -1784,6 +1855,52 @@ mod tests {
         assert_eq!(romanize_japanese_str("ローマ"), "rooma");
         assert_eq!(romanize_japanese_str("しゃしん"), "shashin");
         assert_eq!(romanize_japanese_str("きょう"), "kyou");
+    }
+
+    #[test]
+    fn test_romanize_japanese_curated_kanji() {
+        assert_eq!(romanize_japanese_str("歌詞"), "kashi");
+        assert_eq!(romanize_japanese_str("今日"), "kyou");
+        assert_eq!(romanize_japanese_str("音楽"), "ongaku");
+        assert_eq!(romanize_japanese_str("待って"), "matte");
+        assert_eq!(romanize_japanese_str("私は歌う"), "watashiwautau");
+        assert_eq!(romanize_japanese_str("歌詞はいい"), "kashiwaii");
+        assert_eq!(romanize_japanese_str("今日は世界"), "kyouwasekai");
+        assert_eq!(romanize_japanese_str("学校へ"), "gakkoue");
+        assert_eq!(romanize_japanese_str("へや"), "heya");
+        assert_eq!(romanize_japanese_str("こんにちは"), "konnichiwa");
+    }
+
+    #[test]
+    fn test_romanize_korean_curated_hanja() {
+        assert_eq!(romanize_korean_str("音樂"), "eumak");
+        assert_eq!(romanize_korean_str("歌詞"), "gasa");
+        assert_eq!(romanize_korean_str("未來"), "mirae");
+        assert_eq!(romanize_korean_str("音樂은"), "eumakeun");
+        assert_eq!(romanize_korean_str("안녕하세요"), "annyeonghaseyo");
+    }
+
+    #[test]
+    fn test_romanize_mandarin_curated_hanzi() {
+        assert_eq!(romanize_mandarin_str("音乐"), "yin yue");
+        assert_eq!(romanize_mandarin_str("银行"), "yin hang");
+        assert_eq!(romanize_mandarin_str("快乐"), "kuai le");
+        assert_eq!(romanize_mandarin_str("乐器"), "yue qi");
+        assert_eq!(romanize_mandarin_str("长大"), "zhang da");
+        assert_eq!(romanize_mandarin_str("我爱你"), "wo ai ni");
+        assert_eq!(romanize_mandarin_str("音乐和歌词"), "yin yue he ge ci");
+    }
+
+    #[test]
+    fn test_romaji_for_detects_language_without_misreading_ambiguous_lines() {
+        assert_eq!(romaji_for("こんにちは"), "konnichiwa");
+        assert_eq!(romaji_for("안녕하세요"), "annyeonghaseyo");
+        assert_eq!(romaji_for("音楽"), "ongaku");
+        assert_eq!(romaji_for("音乐"), "yin yue");
+        assert_eq!(romaji_for("音樂"), "eumak");
+        assert_eq!(romaji_for("世界"), "世界");
+        assert_eq!(romaji_for("plain latin"), "plain latin");
+        assert_eq!(romaji_for(""), "");
     }
 
     #[test]
