@@ -67,10 +67,10 @@
 
 ---
 
-## M5: Optional — Tauri Migration (Stretch Goal) 📋 Spike implemented — not Electron parity
+## M5: Optional — Tauri Migration (Stretch Goal) 🚧 Parity layer in progress — not yet shipped
 
 **Goal:** Replace Electron with Tauri on Windows/Linux for smaller binaries  
-**Status:** Spike implemented on `feat/tauri-spike`: Tauri 2 skeleton in `windows/src-tauri` (transparent always-on-top window, `core_version`/`fetch_lyrics` commands backed directly by the Rust core crate) with a minimal spike UI in `windows/tauri-ui`, verified by the `tauri-check` CI job (`cargo check` on windows-latest). Electron parity (SMTC/media session, tray, notch window positioning, themes, updater) is not done; Electron remains the shipped shell.
+**Status:** Parity layer implemented on `feat/tauri-parity`: Tauri 2 shell in `windows/src-tauri` reuses the shared notch renderer (`windows/renderer/` + `tauri-shim.js`) and runs a pure-Rust Windows SMTC watcher (`media.rs`, no PowerShell), Electron-compatible settings loading (`settings.rs`), notch geometry on hover expand/collapse, system tray, and multi-source Rust-core lyric fetching via the new `fetch_track_with_cache_path`. Verified by the `tauri-check` CI job (`cargo check`, library unit tests, core tests on windows-latest). Still missing for Electron parity: WASAPI audio reactivity, customization window, updater, autostart, real app icons, bundled release builds, Linux MPRIS watcher; runtime on a real desktop is not yet smoke-tested. Electron remains the shipped shell.
 
 **Deliverables:**
 - ✅ Tauri migration process documented with step-by-step instructions
@@ -91,7 +91,7 @@
 | **M2** | Partial (JP kana table; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Fetch-path cache + save-lines tested |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
 | **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
-| **M5** | Spike skeleton + commands | — | ✅ `tauri-check` CI job | Spike only — not Electron parity |
+| **M5** | Parity layer: SMTC, tray, geometry, settings, renderer reuse, core fetch | — | ✅ `tauri-check` CI job (`cargo check` + unit tests + core tests) | Not yet shipped — no audio reactivity/customize/updater/bundling |
 
 ---
 
