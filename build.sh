@@ -94,52 +94,64 @@ plutil -lint "$CONTENTS/Info.plist"
 if command -v cargo >/dev/null 2>&1; then
   print "==> Building Rust core library"
   HOST_OS=$(uname -s)
-  RUST_TARGET=""
   RUST_ARTIFACT=""
+  RUST_TARGETS=()
   case "$HOST_OS" in
     Darwin*)
-      # macOS: Rust target triples (not swiftc's arm64-apple-macosx14.2 format)
-      if [[ $(uname -m) == "arm64" ]]; then
-        RUST_TARGET="aarch64-apple-darwin"
-      else
-        RUST_TARGET="x86_64-apple-darwin"
-      fi
       RUST_ARTIFACT="libnotchlyrics_core.dylib"
+      RUST_TARGETS=("aarch64-apple-darwin" "x86_64-apple-darwin")
+      for t in "${RUST_TARGETS[@]}"; do
+        rustup target add "$t" >/dev/null 2>&1 || true
+      done
       ;;
     Linux*)
-      RUST_TARGET="x86_64-unknown-linux-gnu"
       RUST_ARTIFACT="libnotchlyrics_core.so"
+      RUST_TARGETS=("x86_64-unknown-linux-gnu")
       ;;
     MINGW*|MSYS*|CYGWIN*|Windows_NT)
-      RUST_TARGET="x86_64-pc-windows-msvc"
       RUST_ARTIFACT="notchlyrics_core.dll"
+      RUST_TARGETS=("x86_64-pc-windows-msvc")
       ;;
   esac
 
-  if [[ -n "$RUST_TARGET" ]]; then
-    # Per-target output lives in target/<triple>/release/ when --target is used.
-    if (cd "$ROOT/core" && cargo build --release --target "$RUST_TARGET"); then
-      RUST_SRC="$ROOT/core/target/$RUST_TARGET/release/$RUST_ARTIFACT"
-      if [[ -f "$RUST_SRC" ]]; then
-        if [[ "$HOST_OS" == Darwin* ]]; then
-          mkdir -p "$CONTENTS/Resources"
-          cp "$RUST_SRC" "$CONTENTS/Resources/"
-        else
-          cp "$RUST_SRC" "$ROOT/"
-        fi
-        print "    bundled:  $RUST_ARTIFACT ($RUST_TARGET)"
+  if [[ ${#RUST_TARGETS[@]} -eq 0 ]]; then
+    print "    warning: unsupported OS ($HOST_OS) for Rust build, skipping"
+  else
+    ALL_OK=1
+    for t in "${RUST_TARGETS[@]}"; do
+      if (cd "$ROOT/core" && cargo build --release --target "$t"); then
+        :
       else
-        print "    warning:  Rust artifact not found at $RUST_SRC, continuing without it"
+        ALL_OK=0
+        print "    warning: Rust target $t build failed, continuing"
+      fi
+    done
+
+    if [[ "$ALL_OK" -eq 1 ]]; then
+      if [[ "$HOST_OS" == Darwin* ]]; then
+        RUST_OUT="$CONTENTS/Resources/$RUST_ARTIFACT"
+        mkdir -p "$CONTENTS/Resources"
+        lipo -create -output "$RUST_OUT" \
+          "$ROOT/core/target/aarch64-apple-darwin/release/$RUST_ARTIFACT" \
+          "$ROOT/core/target/x86_64-apple-darwin/release/$RUST_ARTIFACT"
+        print "    bundled:  $RUST_ARTIFACT (universal)"
+      else
+        RUST_SRC="$ROOT/core/target/${RUST_TARGETS[0]}/release/$RUST_ARTIFACT"
+        if [[ -f "$RUST_SRC" ]]; then
+          cp "$RUST_SRC" "$ROOT/"
+          print "    bundled:  $RUST_ARTIFACT"
+        else
+          print "    warning: Rust artifact not found at $RUST_SRC, continuing without it"
+        fi
       fi
     else
-      print "    warning:  Rust core build failed, continuing without it"
+      print "    warning: one or more Rust targets failed; skipping Rust core bundle"
     fi
-  else
-    print "    warning:  unsupported OS ($HOST_OS) for Rust build, skipping"
   fi
 else
   print "==> Rust core skipped: cargo not found in PATH"
 fi
+
 
 # Sign the bundled Rust core dylib (if present) so the app signature covers it.
 if [[ -f "$CONTENTS/Resources/libnotchlyrics_core.dylib" ]]; then

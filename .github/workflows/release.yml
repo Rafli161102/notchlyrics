@@ -54,6 +54,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
       - name: Build Universal macOS archive
         run: ./build.sh --universal --package
       - uses: actions/upload-artifact@v6

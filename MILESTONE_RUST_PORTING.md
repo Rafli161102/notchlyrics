@@ -53,7 +53,7 @@
 
 **Deliverables:**
 - Version 2.4.1: the macOS app bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Windows/Linux Electron still use the JS engine)
-- ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
+- ✅ macOS: `build.sh` bundles a universal Rust `.dylib` (arm64 + x86_64); the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
 - ✅ CHANGELOG entry documenting Rust porting (now under [2.4.1])
