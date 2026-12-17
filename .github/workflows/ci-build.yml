@@ -11,6 +11,11 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v6
+      - name: Install both macOS Rust compilation targets
+        run: |
+          if command -v rustup >/dev/null 2>&1; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          fi
       - name: Run Swift Notch & Core Engine tests
         run: ./tests/run.sh
       - name: Build Universal macOS app bundle & archive
