@@ -42,6 +42,16 @@ body {
     border-radius 280ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
     padding 240ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1)),
     margin-top 240ms var(--notch-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  will-change: width, height, border-radius, padding;
+  contain: layout paint;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notch,
+  .notch * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 .notch.style-floating {
