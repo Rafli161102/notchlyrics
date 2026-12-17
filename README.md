@@ -48,23 +48,35 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 
 ```text
 .
-├── AppDelegate.swift                # macOS menu bar app, menu actions & render loop
+├── AppDelegate.swift                # macOS app delegate: lifecycle, status bar, Touch Bar, notch
+├── AppDelegate+Media.swift          # MediaRemote stream, AppleScript fallback, payload & lyrics loading
+├── AppDelegate+Render.swift         # Render timer & display refresh loop
+├── AppDelegate+Menu.swift           # Status bar menu & menu actions
 ├── NowPlayingState.swift            # NowPlayingState model + DFRFoundation Touch Bar bridge
 ├── DisplayMode.swift                # Touch Bar / Notch / Both / Hidden routing
 ├── Localization.swift               # AppLanguage + L10n loader (merges Localization/*.swift)
 ├── Localization/                    # Per-language Swift UI strings (en, id, ja, ko, zh-Hans, es)
 ├── LyricsModelsAndCache.swift       # LyricLine/LyricWord models, progress math, DiskLyricsCache
-├── LyricsParserAndFetcher.swift     # LRCLIB + NetEase + Kugou + Kuwo + iTunes/Deezer fetch & scoring
+├── LyricsParserAndFetcher.swift     # Fetch orchestration, cache normalization, Rust-core source
+├── LyricsParserAndFetcher+Scoring.swift # Query candidate builder & candidate scoring
+├── LyricsParserAndFetcher+Sources.swift # LRCLIB + NetEase fetchers
+├── LyricsParserAndFetcher+AsianSources.swift # Kugou + Kuwo fetchers
+├── LyricsParserAndFetcher+Fallback.swift # iTunes/Deezer canonical resolver + Lyrics.ovh fallback
 ├── LyricsParserAndFetcher+Parsing.swift # Static YRC / enhanced-LRC / LRC parsers & word-timing synthesis
 ├── NotchGeometry.swift              # Golden Ratio (phi) bezel/floating/strip notch geometry
 ├── NotchLyricsWindowController.swift# Hover-expanding NSPanel notch overlay + timer UI
 ├── TextRomanizer.swift              # Multi-script romanizer (Japanese/Korean/Chinese/Cyrillic/Thai/Arabic)
 ├── ArtworkPaletteExtractor.swift    # SongColorPalette + album artwork color extractor + NSColor helpers
-├── ThemeEditorWindow.swift          # Live 3-tab Studio Theme Customizer window
+├── ThemeEditorWindow.swift          # Live 3-tab Studio Theme Customizer controller
+├── ThemeEditorWindow+UI.swift       # Studio Theme Customizer tab/section builders
 ├── ThemeEnums.swift                 # Theme enums (font, layout, animation, sync mode)
 ├── TouchBarTheme.swift              # Codable TouchBarTheme, built-in themes, ThemeStore & WCAG contrast helpers
-├── TouchBarLyricsView.swift         # Dual-layer transitions, multiline wrap & 60fps renderer
-├── VocalAutoSyncEngine.swift        # CoreAudio Process Tap, BPM & intonation DSP engine
+├── TouchBarLyricsView.swift         # Dual-layer renderer, layout & update loop
+├── TouchBarLyricsView+Transitions.swift # Ghost-layer transitions & backing entrance animations
+├── TouchBarLyricsView+Rendering.swift # Per-character attributed styling & fitted font sizing
+├── VocalAutoSyncEngine.swift        # CoreAudio tap lifecycle, metrics & sync state
+├── VocalAutoSyncEngine+Alignment.swift # Offset alignment scoring, BPM & tempo scaling
+├── VocalAutoSyncEngine+DSP.swift    # CoreAudio DSP internals (biquads, ring buffer, IOProc)
 ├── build.sh                         # macOS reproducible compiler (--install, --universal, --package)
 ├── notarize.sh                      # Apple Developer ID notarization & stapling helper
 ├── Info.plist                       # App metadata & privacy usage descriptions

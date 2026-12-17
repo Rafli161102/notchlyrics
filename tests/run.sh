@@ -42,9 +42,17 @@ xcrun swiftc \
   "$ROOT/LyricsModelsAndCache.swift" \
   "$ROOT/LyricsParserAndFetcher.swift" \
   "$ROOT/LyricsParserAndFetcher+Parsing.swift" \
+  "$ROOT/LyricsParserAndFetcher+Scoring.swift" \
+  "$ROOT/LyricsParserAndFetcher+Sources.swift" \
+  "$ROOT/LyricsParserAndFetcher+AsianSources.swift" \
+  "$ROOT/LyricsParserAndFetcher+Fallback.swift" \
   "$ROOT/RustBridge.swift" \
   "$ROOT/VocalAutoSyncEngine.swift" \
+  "$ROOT/VocalAutoSyncEngine+Alignment.swift" \
+  "$ROOT/VocalAutoSyncEngine+DSP.swift" \
   "$ROOT/TouchBarLyricsView.swift" \
+  "$ROOT/TouchBarLyricsView+Transitions.swift" \
+  "$ROOT/TouchBarLyricsView+Rendering.swift" \
   "$ROOT/NotchGeometry.swift" \
   "$ROOT/NotchLyricsWindowController.swift"
 

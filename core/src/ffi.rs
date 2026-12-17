@@ -172,15 +172,13 @@ pub extern "C" fn notchlyrics_free_string(ptr: *mut c_char) {
 /// `input` must be null or a valid UTF-8 C string.
 #[no_mangle]
 pub extern "C" fn romanize_japanese(input: *const c_char) -> *const c_char {
-    unsafe {
-        let input_str = match c_str_to_str(input) {
-            Some(s) => s,
-            None => return CString::new("").unwrap().into_raw(),
-        };
+    let input_str = match c_str_to_str(input) {
+        Some(s) => s,
+        None => return CString::new("").unwrap().into_raw(),
+    };
 
-        let result = romanize_japanese_str(input_str);
-        CString::new(result).unwrap().into_raw()
-    }
+    let result = romanize_japanese_str(input_str);
+    CString::new(result).unwrap().into_raw()
 }
 
 /// Romanize Korean text: Hangul Revised Romanization plus curated hanja
@@ -190,15 +188,13 @@ pub extern "C" fn romanize_japanese(input: *const c_char) -> *const c_char {
 /// `input` must be null or a valid UTF-8 C string.
 #[no_mangle]
 pub extern "C" fn romanize_korean(input: *const c_char) -> *const c_char {
-    unsafe {
-        let input_str = match c_str_to_str(input) {
-            Some(s) => s,
-            None => return CString::new("").unwrap().into_raw(),
-        };
+    let input_str = match c_str_to_str(input) {
+        Some(s) => s,
+        None => return CString::new("").unwrap().into_raw(),
+    };
 
-        let result = romanize_korean_str(input_str);
-        CString::new(result).unwrap().into_raw()
-    }
+    let result = romanize_korean_str(input_str);
+    CString::new(result).unwrap().into_raw()
 }
 
 /// Romanize Mandarin Chinese text: pinyin with curated hanzi words from
@@ -208,15 +204,13 @@ pub extern "C" fn romanize_korean(input: *const c_char) -> *const c_char {
 /// `input` must be null or a valid UTF-8 C string.
 #[no_mangle]
 pub extern "C" fn romanize_mandarin(input: *const c_char) -> *const c_char {
-    unsafe {
-        let input_str = match c_str_to_str(input) {
-            Some(s) => s,
-            None => return CString::new("").unwrap().into_raw(),
-        };
+    let input_str = match c_str_to_str(input) {
+        Some(s) => s,
+        None => return CString::new("").unwrap().into_raw(),
+    };
 
-        let result = romanize_mandarin_str(input_str);
-        CString::new(result).unwrap().into_raw()
-    }
+    let result = romanize_mandarin_str(input_str);
+    CString::new(result).unwrap().into_raw()
 }
 
 /// Open/create a cache file and return a pointer to a CacheManager struct.
@@ -224,15 +218,13 @@ pub extern "C" fn romanize_mandarin(input: *const c_char) -> *const c_char {
 /// Returns an opaque pointer that must be freed with `cache_manager_free`.
 #[no_mangle]
 pub extern "C" fn cache_manager_new(filename: *const c_char) -> *mut std::ffi::c_void {
-    unsafe {
-        let filename_str = match c_str_to_str(filename) {
-            Some(s) => s,
-            None => return std::ptr::null_mut(),
-        };
+    let filename_str = match c_str_to_str(filename) {
+        Some(s) => s,
+        None => return std::ptr::null_mut(),
+    };
 
-        let cm = CacheManager::new(filename_str);
-        Box::into_raw(Box::new(cm)) as *mut std::ffi::c_void
-    }
+    let cm = CacheManager::new(filename_str);
+    Box::into_raw(Box::new(cm)) as *mut std::ffi::c_void
 }
 
 /// Free a CacheManager instance previously allocated by `cache_manager_new`.
@@ -489,7 +481,7 @@ mod tests {
         assert!(!result.is_empty(), "romanize_japanese should return non-empty string for 'konnichiwa'");
 
         // Clean up memory
-        unsafe { CString::from_raw(romaji as *mut c_char); }
+        let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
 
     #[test]
@@ -502,7 +494,7 @@ mod tests {
         let result = c_str.to_str().unwrap_or("");
         assert!(result.is_empty(), "empty input should romanize to an empty string");
 
-        unsafe { CString::from_raw(romaji as *mut c_char); }
+        let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
 
     #[test]
@@ -513,7 +505,7 @@ mod tests {
         let result = c_str.to_str().unwrap_or("");
         assert!(!result.is_empty(), "romanize_korean should return non-empty string");
 
-        unsafe { CString::from_raw(romaji as *mut c_char); }
+        let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
 
     #[test]
@@ -524,7 +516,7 @@ mod tests {
         let result = c_str.to_str().unwrap_or("");
         assert!(!result.is_empty(), "romanize_mandarin should return non-empty string");
 
-        unsafe { CString::from_raw(romaji as *mut c_char); }
+        let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
 
     #[test]

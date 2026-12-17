@@ -97,7 +97,7 @@ jobs:
                 }
               }
               const appEntries = (files.app && files.app.files) || {};
-              for (const appFile of ['logger.js', 'romanizer.js', 'audio-monitor.js']) {
+              for (const appFile of ['logger.js', 'romanizer.js', 'audio-monitor.js', 'tray.js', 'customization-window.js']) {
                 if (!Object.prototype.hasOwnProperty.call(appEntries, appFile)) {
                   throw new Error('Missing app/' + appFile + ' in ' + asarPath);
                 }
@@ -192,7 +192,7 @@ jobs:
                 }
               }
               const appEntries = (files.app && files.app.files) || {};
-              for (const appFile of ['logger.js', 'romanizer.js', 'audio-monitor.js']) {
+              for (const appFile of ['logger.js', 'romanizer.js', 'audio-monitor.js', 'tray.js', 'customization-window.js']) {
                 if (!Object.prototype.hasOwnProperty.call(appEntries, appFile)) {
                   throw new Error('Missing app/' + appFile + ' in ' + asarPath);
                 }
