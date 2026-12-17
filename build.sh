@@ -90,33 +90,46 @@ fi
 
 plutil -lint "$CONTENTS/Info.plist"
 
-if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
-  codesign --force --deep --sign - "$APP_PATH"
-else
-  codesign --force --deep --sign "$CODESIGN_IDENTITY" \
-    --options runtime \
-    --timestamp \
-    "$APP_PATH"
-fi
-
-codesign --verify --deep --strict "$APP_PATH"
-print "==> Built and verified: $APP_PATH"
-
 # === RUST CORE INTEGRATION (optional; never fails the app build) ===
 if command -v cargo >/dev/null 2>&1; then
   print "==> Building Rust core library"
   HOST_OS=$(uname -s)
-  RUST_TARGET=""
   RUST_ARTIFACT=""
+  RUST_TARGET=""
+
   case "$HOST_OS" in
     Darwin*)
-      # macOS: Rust target triples (not swiftc's arm64-apple-macosx14.2 format)
-      if [[ $(uname -m) == "arm64" ]]; then
-        RUST_TARGET="aarch64-apple-darwin"
-      else
-        RUST_TARGET="x86_64-apple-darwin"
-      fi
       RUST_ARTIFACT="libnotchlyrics_core.dylib"
+      if [[ "$DO_UNIVERSAL" -eq 1 ]]; then
+        ARM64_TARGET="aarch64-apple-darwin"
+        X86_64_TARGET="x86_64-apple-darwin"
+        ARM64_SRC="$ROOT/core/target/$ARM64_TARGET/release/$RUST_ARTIFACT"
+        X86_64_SRC="$ROOT/core/target/$X86_64_TARGET/release/$RUST_ARTIFACT"
+        if (cd "$ROOT/core" && cargo build --release --target "$ARM64_TARGET") \
+          && (cd "$ROOT/core" && cargo build --release --target "$X86_64_TARGET") \
+          && [[ -f "$ARM64_SRC" && -f "$X86_64_SRC" ]]; then
+          lipo -create "$ARM64_SRC" "$X86_64_SRC" -output "$CONTENTS/Resources/$RUST_ARTIFACT"
+          lipo -verify_arch arm64 x86_64 "$CONTENTS/Resources/$RUST_ARTIFACT"
+          print "    bundled:  universal $RUST_ARTIFACT (arm64 + x86_64)"
+        else
+          rm -f "$CONTENTS/Resources/$RUST_ARTIFACT"
+          print "    warning:  universal Rust targets unavailable; continuing with Swift fallback"
+        fi
+      else
+        if [[ $(uname -m) == "arm64" ]]; then
+          RUST_TARGET="aarch64-apple-darwin"
+        else
+          RUST_TARGET="x86_64-apple-darwin"
+        fi
+        RUST_SRC="$ROOT/core/target/$RUST_TARGET/release/$RUST_ARTIFACT"
+        if (cd "$ROOT/core" && cargo build --release --target "$RUST_TARGET") && [[ -f "$RUST_SRC" ]]; then
+          cp "$RUST_SRC" "$CONTENTS/Resources/"
+          print "    bundled:  $RUST_ARTIFACT ($RUST_TARGET)"
+        else
+          print "    warning:  Rust core build failed; continuing with Swift fallback"
+        fi
+      fi
+      RUST_TARGET=""
       ;;
     Linux*)
       RUST_TARGET="x86_64-unknown-linux-gnu"
@@ -129,29 +142,31 @@ if command -v cargo >/dev/null 2>&1; then
   esac
 
   if [[ -n "$RUST_TARGET" ]]; then
-    # Per-target output lives in target/<triple>/release/ when --target is used.
-    if (cd "$ROOT/core" && cargo build --release --target "$RUST_TARGET"); then
-      RUST_SRC="$ROOT/core/target/$RUST_TARGET/release/$RUST_ARTIFACT"
-      if [[ -f "$RUST_SRC" ]]; then
-        if [[ "$HOST_OS" == Darwin* ]]; then
-          mkdir -p "$CONTENTS/Resources"
-          cp "$RUST_SRC" "$CONTENTS/Resources/"
-        else
-          cp "$RUST_SRC" "$ROOT/"
-        fi
-        print "    bundled:  $RUST_ARTIFACT ($RUST_TARGET)"
-      else
-        print "    warning:  Rust artifact not found at $RUST_SRC, continuing without it"
-      fi
+    RUST_SRC="$ROOT/core/target/$RUST_TARGET/release/$RUST_ARTIFACT"
+    if (cd "$ROOT/core" && cargo build --release --target "$RUST_TARGET") && [[ -f "$RUST_SRC" ]]; then
+      cp "$RUST_SRC" "$ROOT/"
+      print "    built:    $RUST_ARTIFACT ($RUST_TARGET)"
     else
-      print "    warning:  Rust core build failed, continuing without it"
+      print "    warning:  Rust core build failed; continuing without it"
     fi
-  else
-    print "    warning:  unsupported OS ($HOST_OS) for Rust build, skipping"
   fi
 else
   print "==> Rust core skipped: cargo not found in PATH"
 fi
+
+# Sign only after every executable and resource (including the optional Rust
+# dylib and MediaRemoteAdapter framework) has been copied into the app bundle.
+if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
+  codesign --force --deep --sign - "$APP_PATH"
+else
+  codesign --force --deep --sign "$CODESIGN_IDENTITY" \
+    --options runtime \
+    --timestamp \
+    "$APP_PATH"
+fi
+
+codesign --verify --deep --strict "$APP_PATH"
+print "==> Built and verified: $APP_PATH"
 
 # Optional: ./build.sh --install
 if [[ "$DO_INSTALL" -eq 1 ]]; then
