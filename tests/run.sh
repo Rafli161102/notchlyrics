@@ -16,7 +16,8 @@ xcrun swiftc \
   "$ROOT/tests/NotchTests.swift" \
   "$ROOT/Localization.swift" \
   "$ROOT"/Localization/*.swift \
-  "$ROOT/ThemeModels.swift" \
+  "$ROOT/ThemeEnums.swift" \
+  "$ROOT/TouchBarTheme.swift" \
   "$ROOT/DisplayMode.swift" \
   "$ROOT/NotchGeometry.swift"
 
@@ -34,9 +35,13 @@ xcrun swiftc \
   "$ROOT/tests/CoreEngineTests.swift" \
   "$ROOT/Localization.swift" \
   "$ROOT"/Localization/*.swift \
-  "$ROOT/ThemeModels.swift" \
-  "$ROOT/TextRomanizerAndArtwork.swift" \
+  "$ROOT/ThemeEnums.swift" \
+  "$ROOT/TouchBarTheme.swift" \
+  "$ROOT/TextRomanizer.swift" \
+  "$ROOT/ArtworkPaletteExtractor.swift" \
+  "$ROOT/LyricsModelsAndCache.swift" \
   "$ROOT/LyricsParserAndFetcher.swift" \
+  "$ROOT/LyricsParserAndFetcher+Parsing.swift" \
   "$ROOT/RustBridge.swift" \
   "$ROOT/VocalAutoSyncEngine.swift" \
   "$ROOT/TouchBarLyricsView.swift" \

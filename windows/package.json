@@ -32,6 +32,8 @@
       "main.js",
       "preload.js",
       "lyrics-engine.js",
+      "engine/**/*",
+      "app/**/*",
       "mpris_bridge.js",
       "i18n.js",
       "i18n/**/*",
