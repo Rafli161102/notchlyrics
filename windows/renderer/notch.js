@@ -15,6 +15,8 @@
   const commands = new Set();
   const hoverListeners = new Set();
   let collapseTimer = null;
+  let expandTimer = null;
+  let collapseNotifyTimer = null;
   let lastMainSignature = '';
   let lastBackingSignature = '';
 
@@ -38,21 +40,31 @@
     const next = Boolean(expanded);
     const changed = notch.classList.contains('expanded') !== next;
     notch.classList.toggle('expanded', next);
-    if (changed) {
-      hoverListeners.forEach((fn) => fn(next));
+    if (!changed) return;
+    if (next) {
+      // Re-expanded before the collapse finished: keep the OS window large.
+      if (collapseNotifyTimer) {
+        clearTimeout(collapseNotifyTimer);
+        collapseNotifyTimer = null;
+      }
+      hoverListeners.forEach((fn) => fn(true));
+    } else {
+      // Let the CSS collapse transition finish before shrinking the OS
+      // window, otherwise the window clips the animating notch.
+      if (collapseNotifyTimer) clearTimeout(collapseNotifyTimer);
+      collapseNotifyTimer = setTimeout(() => {
+        collapseNotifyTimer = null;
+        hoverListeners.forEach((fn) => fn(false));
+      }, 300);
     }
   }
-
-  let expandTimer = null;
-  let lastStateChange = 0;
 
   function scheduleExpand() {
     if (expandTimer) clearTimeout(expandTimer);
     expandTimer = setTimeout(() => {
       expandTimer = null;
-      lastStateChange = performance.now();
       setExpanded(true);
-    }, 140);
+    }, 120);
   }
 
   notch.addEventListener('mouseenter', () => {
@@ -60,11 +72,10 @@
       clearTimeout(collapseTimer);
       collapseTimer = null;
     }
-    if (expandTimer) {
-      clearTimeout(expandTimer);
-      expandTimer = null;
+    if (collapseNotifyTimer) {
+      clearTimeout(collapseNotifyTimer);
+      collapseNotifyTimer = null;
     }
-    if (performance.now() - lastStateChange < 300) return; // debounce rapid enter/leave
     scheduleExpand();
   });
 
@@ -76,9 +87,8 @@
     if (collapseTimer) clearTimeout(collapseTimer);
     collapseTimer = setTimeout(() => {
       collapseTimer = null;
-      lastStateChange = performance.now();
       setExpanded(false);
-    }, 500);
+    }, 450);
   });
 
   notch.addEventListener('focusin', () => setExpanded(true));
