@@ -137,4 +137,30 @@ mod tests {
         assert_eq!(track.lines[0].text, "Cached line");
         assert_eq!(track.lines[0].end_ms, 5000);
     }
+
+    #[test]
+    fn test_fetch_track_uses_exact_explicit_cache_path() {
+        let path = std::env::temp_dir()
+            .join("NotchLyrics Tauri P0")
+            .join(format!("cache-{}-{}.json", std::process::id(), std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let cache = CacheManager::from_path(path.clone());
+        let parsed = ParsedTrack {
+            title: "Canonical Explicit".to_string(),
+            artist: "Artist Explicit".to_string(),
+            lines: vec![(1200, "Explicit path hit".to_string(), "Explicit path hit".to_string())],
+        };
+        store_cache(&cache, "Artist Explicit", "Query Explicit", &parsed);
+
+        let track = fetch_track_with_cache_path(
+            "Artist Explicit",
+            "Query Explicit",
+            &path.to_string_lossy(),
+        ).expect("explicit path cache hit must avoid network");
+
+        assert_eq!(track.lines.len(), 1);
+        assert_eq!(track.lines[0].text, "Explicit path hit");
+        assert!(path.is_file());
+        let _ = std::fs::remove_file(path);
+    }
 }
