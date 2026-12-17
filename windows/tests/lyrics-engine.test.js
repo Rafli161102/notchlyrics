@@ -35,6 +35,25 @@ function check(cond, name) {
   }
 }
 
+const sharedCorpus = JSON.parse(fs.readFileSync(
+  path.join(__dirname, '..', '..', 'tests', 'fixtures', 'lyrics-regression.json'),
+  'utf8'
+));
+check(sharedCorpus.length === 4, 'shared multilingual regression corpus loads all languages');
+for (const fixture of sharedCorpus) {
+  const parsed = parseLRC(fixture.lrc);
+  const actual = parsed.map((line) => ({
+    start_ms: Math.round(line.time * 1000),
+    text: line.mainText
+  }));
+  const matches = actual.length === fixture.expected_lines.length &&
+    actual.every((line, index) =>
+      line.start_ms === fixture.expected_lines[index].start_ms &&
+      line.text === fixture.expected_lines[index].text
+    );
+  check(matches, `Windows parser matches shared corpus: ${fixture.id}`);
+}
+
 check(cleanTitle('YOASOBI「夜に駆ける」Official Music Video') === '夜に駆ける', 'cleanTitle extracts Japanese quoted title');
 check(cleanTitle('Tulus \u2013 Hati-Hati di Jalan - Official Music Video') === 'Tulus - Hati-Hati di Jalan', 'cleanTitle normalizes en-dash and trims noise');
 check(cleanArtist('Hindia - Topic') === 'Hindia', 'cleanArtist strips - Topic');
