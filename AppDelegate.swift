@@ -40,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NS
     var artworkIdentity = ""
 
     var renderTimer: Timer?
+    var renderTimerInterval: TimeInterval = 0
     var isModalPresented = false
 
     let defaults = UserDefaults.standard

@@ -3,8 +3,6 @@ import Cocoa
 extension AppDelegate {
     // MARK: - Render Loop
 
-    var renderTimerInterval: TimeInterval = 0
-
     func startRenderTimer() {
         let desiredInterval: TimeInterval = (displayMode == .hidden) ? 0.12 : 0.0167
         if renderTimer != nil && abs(renderTimerInterval - desiredInterval) < 0.005 {
