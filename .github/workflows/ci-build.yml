@@ -188,5 +188,9 @@ jobs:
       - uses: actions/checkout@v6
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Cargo check Tauri spike
+      - name: Cargo check Tauri shell
         run: cargo check --manifest-path windows/src-tauri/Cargo.toml
+      - name: Cargo test Tauri shell (unit tests)
+        run: cargo test --manifest-path windows/src-tauri/Cargo.toml --lib
+      - name: Cargo test Rust core
+        run: cargo test --manifest-path core/Cargo.toml

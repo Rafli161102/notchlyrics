@@ -4,8 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.notchlyrics.tauri",
   "build": {
-    "frontendDist": "../tauri-ui",
-    "devUrl": "http://localhost:1420",
+    "frontendDist": "../renderer",
     "beforeDevCommand": "",
     "beforeBuildCommand": ""
   },
@@ -17,14 +16,15 @@
     "windows": [
       {
         "label": "main",
-        "title": "NotchLyrics (Tauri spike)",
-        "width": 544,
-        "height": 110,
+        "title": "NotchLyrics",
+        "width": 336,
+        "height": 48,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
         "skipTaskbar": true,
-        "resizable": false
+        "resizable": false,
+        "shadow": false
       }
     ]
   },

@@ -748,7 +748,18 @@ fn parsed_from_track(track: &CoreTrack) -> ParsedTrack {
 /// Returns `None` when no source has usable lyrics (or the HTTP
 /// client could not be built).
 pub fn fetch_track(artist: &str, title: &str) -> Option<CoreTrack> {
-    let cache = CacheManager::new("notchlyrics-cache.json");
+    fetch_track_with_cache_path(artist, title, "notchlyrics-cache.json")
+}
+
+/// Same as [`fetch_track`], but stores/reads the on-disk cache at an
+/// explicit path (used by hosts that keep app data in a user-data
+/// directory instead of the working directory).
+pub fn fetch_track_with_cache_path(
+    artist: &str,
+    title: &str,
+    cache_path: &str,
+) -> Option<CoreTrack> {
+    let cache = CacheManager::new(cache_path);
     if let Some(cached) = lookup_cache(&cache, artist, title) {
         return Some(track_from_parsed(cached));
     }
