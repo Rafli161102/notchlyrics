@@ -56,12 +56,12 @@ FRAMEWORKS=(
 # Compile all app sources; universal Mach-O (arm64 + x86_64) when --universal is set.
 if [[ "$DO_UNIVERSAL" -eq 1 ]]; then
   print "    arch:     universal (arm64 + x86_64)"
-  ${=SWIFTC} -O -swift-version 5 -target arm64-apple-macosx14.2 "${FRAMEWORKS[@]}" -o "$BUILD_DIR/$APP_NAME-arm64" "$ROOT"/*.swift
-  ${=SWIFTC} -O -swift-version 5 -target x86_64-apple-macosx14.2 "${FRAMEWORKS[@]}" -o "$BUILD_DIR/$APP_NAME-x86_64" "$ROOT"/*.swift
+  ${=SWIFTC} -O -swift-version 5 -target arm64-apple-macosx14.2 "${FRAMEWORKS[@]}" -o "$BUILD_DIR/$APP_NAME-arm64" "$ROOT"/*.swift "$ROOT"/Localization/*.swift
+  ${=SWIFTC} -O -swift-version 5 -target x86_64-apple-macosx14.2 "${FRAMEWORKS[@]}" -o "$BUILD_DIR/$APP_NAME-x86_64" "$ROOT"/*.swift "$ROOT"/Localization/*.swift
   lipo -create "$BUILD_DIR/$APP_NAME-arm64" "$BUILD_DIR/$APP_NAME-x86_64" -output "$MACOS_DIR/$APP_NAME"
   rm -f "$BUILD_DIR/$APP_NAME-arm64" "$BUILD_DIR/$APP_NAME-x86_64"
 else
-  ${=SWIFTC} -O -swift-version 5 "${FRAMEWORKS[@]}" -o "$MACOS_DIR/$APP_NAME" "$ROOT"/*.swift
+  ${=SWIFTC} -O -swift-version 5 "${FRAMEWORKS[@]}" -o "$MACOS_DIR/$APP_NAME" "$ROOT"/*.swift "$ROOT"/Localization/*.swift
 fi
 
 # Bundle MediaRemoteAdapter automatically when present on the build machine (makes .app portable without Atoll)

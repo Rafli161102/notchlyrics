@@ -50,7 +50,8 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 .
 ├── AppDelegate.swift                # macOS menu bar app, Now Playing bridge & render loop
 ├── DisplayMode.swift                # Touch Bar / Notch / Both / Hidden routing
-├── Localization.swift               # Multi-language UI (English default + 5 languages)
+├── Localization.swift               # AppLanguage + L10n loader (merges Localization/*.swift)
+├── Localization/                    # Per-language Swift UI strings (en, id, ja, ko, zh-Hans, es)
 ├── LyricsParserAndFetcher.swift     # LRCLIB + NetEase + Kugou + Kuwo + iTunes/Deezer + cache
 ├── NotchGeometry.swift              # Golden Ratio (phi) bezel/floating/strip notch geometry
 ├── NotchLyricsWindowController.swift# Hover-expanding NSPanel notch overlay + timer UI
@@ -63,10 +64,11 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 ├── notarize.sh                      # Apple Developer ID notarization & stapling helper
 ├── Info.plist                       # App metadata & privacy usage descriptions
 ├── .github/workflows/               # Cross-platform CI build & tagged release automation
+├── core/                            # Rust core crate (fetchers, romanizers, core/src/kanji/ important kanji tables)
 ├── tests/                           # Standalone macOS Swift test suites
 ├── assets/                          # Vector SVG app icon & GitHub banner assets
 ├── site/                            # Vercel-ready landing & download website (notchlyrics.mrr.my.id)
-├── windows/                         # Windows & Linux Electron app, WinRT SMTC, MPRIS2 & MV3 extension
+├── windows/                         # Windows & Linux Electron app (i18n/<lang>.js), WinRT SMTC, MPRIS2, Tauri shell & MV3 extension
 └── web/                             # Reusable standalone browser notch UI
 ```
 

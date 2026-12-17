@@ -98,8 +98,8 @@ impl Settings {
                 s.romanize = v;
             }
             if let Some(v) = obj.get("language").and_then(|v| v.as_str()) {
-                // Keep en/id/ja (the i18n table covers these); fall back to en.
-                s.language = one_of(v, &["en", "id", "ja"], "en");
+                // The i18n table covers en, id, ja, ko, zh-Hans and es.
+                s.language = one_of(v, &["en", "id", "ja", "ko", "zh-Hans", "es"], "en");
             }
             if let Some(v) = obj.get("manualOffsetSeconds").and_then(|v| v.as_f64()) {
                 s.manual_offset_seconds = clamp_range(v, -5.0, 5.0, 0.0);
@@ -151,16 +151,26 @@ impl Settings {
         s
     }
 
+    /// Mirrors `t(language, 'idleStatus')` in windows/i18n/<language>.js.
     pub fn idle_text(&self) -> String {
         match self.language.as_str() {
             "id" => "Putar musik di Chrome, Edge, Spotify, atau Apple Music".to_string(),
+            "ja" => "Chrome・Edge・Spotify・Apple Musicで再生してください".to_string(),
+            "ko" => "Chrome, Edge, Spotify 또는 Apple Music에서 음악을 재생하세요".to_string(),
+            "zh-Hans" => "请在 Chrome、Edge、Spotify 或 Apple Music 中播放音乐".to_string(),
+            "es" => "Reproduce música en Chrome, Edge, Spotify o Apple Music".to_string(),
             _ => "Play music in Chrome, Edge, Spotify, or Apple Music".to_string(),
         }
     }
 
+    /// Mirrors `t(language, 'searchingLyrics')` in windows/i18n/<language>.js.
     pub fn searching_text(&self) -> String {
         match self.language.as_str() {
             "id" => "Mencari lirik:".to_string(),
+            "ja" => "歌詞を検索中:".to_string(),
+            "ko" => "가사 검색 중:".to_string(),
+            "zh-Hans" => "正在搜索歌词:".to_string(),
+            "es" => "Buscando letra:".to_string(),
             _ => "Searching lyrics:".to_string(),
         }
     }
@@ -437,6 +447,25 @@ mod tests {
         assert_eq!(s.vocal_auto_sync_mode, "balanced");
         assert_eq!(s.alignment, "left");
         assert!(s.reduce_motion);
+    }
+
+    #[test]
+    fn accepts_all_six_i18n_languages_and_localizes_status() {
+        for (code, idle, searching) in [
+            ("en", "Play music in Chrome, Edge, Spotify, or Apple Music", "Searching lyrics:"),
+            ("id", "Putar musik di Chrome, Edge, Spotify, atau Apple Music", "Mencari lirik:"),
+            ("ja", "Chrome・Edge・Spotify・Apple Musicで再生してください", "歌詞を検索中:"),
+            ("ko", "Chrome, Edge, Spotify 또는 Apple Music에서 음악을 재생하세요", "가사 검색 중:"),
+            ("zh-Hans", "请在 Chrome、Edge、Spotify 或 Apple Music 中播放音乐", "正在搜索歌词:"),
+            ("es", "Reproduce música en Chrome, Edge, Spotify o Apple Music", "Buscando letra:"),
+        ] {
+            let s = Settings::from_electron_json(&serde_json::json!({ "language": code }));
+            assert_eq!(s.language, code);
+            assert_eq!(s.idle_text(), idle, "idle text for {code}");
+            assert_eq!(s.searching_text(), searching, "searching text for {code}");
+        }
+        let unknown = Settings::from_electron_json(&serde_json::json!({ "language": "fr" }));
+        assert_eq!(unknown.language, "en");
     }
 
     #[test]
