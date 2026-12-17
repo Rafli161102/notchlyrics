@@ -20,6 +20,8 @@ const { RealtimeAudioAnalysis, renderingReactivity } = require('./audio-analysis
 const { createLogger } = require('./app/logger');
 const { createRomanizer } = require('./app/romanizer');
 const { createAudioMonitor } = require('./app/audio-monitor');
+const { createTray } = require('./app/tray');
+const { createCustomizationWindow } = require('./app/customization-window');
 
 // ---------------------------------------------------------------------------
 // Wiring for diagnostic log, Japanese romanizer (kuroshiro) and real-time
@@ -72,7 +74,6 @@ const STYLE_DIMENSIONS = {
 };
 
 let mainWindow = null;
-let tray = null;
 let rebuildTrayMenu = () => {};
 let smtcProc = null;
 let smtcRestartTimer = null;
@@ -823,96 +824,6 @@ function resetManualOffset() {
   emitPlaybackSnapshot();
 }
 
-function buildTray() {
-  const trayPath = path.join(__dirname, 'assets', 'tray.png');
-  const trayIcon = fs.existsSync(trayPath) ? nativeImage.createFromPath(trayPath) : nativeImage.createEmpty();
-  tray = new Tray(trayIcon);
-  tray.setToolTip('NotchLyrics');
-  rebuildTrayMenu = () => {
-    const langItems = LANGUAGES.map((l) => ({
-      label: l.name,
-      type: 'radio',
-      checked: appLanguage === l.code,
-      click: () => {
-        appLanguage = l.code;
-        if (!playback.title) lyricsStatus = idleLabel();
-        saveSettings();
-        rebuildTrayMenu();
-        emitPlaybackSnapshot();
-      }
-    }));
-
-    const offsetItems = [
-      { label: t(appLanguage, 'offsetAhead50'), click: () => adjustManualOffset(0.5) },
-      { label: t(appLanguage, 'offsetAhead10'), click: () => adjustManualOffset(0.1) },
-      { label: t(appLanguage, 'offsetAhead05'), click: () => adjustManualOffset(0.05) },
-      { type: 'separator' },
-      { label: t(appLanguage, 'offsetBack05'), click: () => adjustManualOffset(-0.05) },
-      { label: t(appLanguage, 'offsetBack10'), click: () => adjustManualOffset(-0.1) },
-      { label: t(appLanguage, 'offsetBack50'), click: () => adjustManualOffset(-0.5) },
-      { type: 'separator' },
-      { label: t(appLanguage, 'offsetReset'), click: () => resetManualOffset() }
-    ];
-
-    const menu = Menu.buildFromTemplate([
-      { label: headerLabel(), enabled: false },
-      { type: 'separator' },
-      {
-        label: t(appLanguage, 'styleAttached'),
-        type: 'radio',
-        checked: currentStyle === 'attachedBezel',
-        click: () => { currentStyle = 'attachedBezel'; saveSettings(); updateWindowFrame(isExpanded); rebuildTrayMenu(); emitPlaybackSnapshot(); }
-      },
-      {
-        label: t(appLanguage, 'styleFloating'),
-        type: 'radio',
-        checked: currentStyle === 'floatingIsland',
-        click: () => { currentStyle = 'floatingIsland'; saveSettings(); updateWindowFrame(isExpanded); rebuildTrayMenu(); emitPlaybackSnapshot(); }
-      },
-      {
-        label: t(appLanguage, 'styleStrip'),
-        type: 'radio',
-        checked: currentStyle === 'edgeDockStrip',
-        click: () => { currentStyle = 'edgeDockStrip'; saveSettings(); updateWindowFrame(isExpanded); rebuildTrayMenu(); emitPlaybackSnapshot(); }
-      },
-      { type: 'separator' },
-      {
-        label: t(appLanguage, 'refetchLyrics'),
-        enabled: Boolean(playback.title),
-        click: () => refetchCurrentLyrics()
-      },
-      {
-        label: `${t(appLanguage, 'manualOffsetMenu')}: ${formatOffsetTag(manualOffsetSeconds)}`,
-        submenu: offsetItems
-      },
-      {
-        label: t(appLanguage, 'romanizeLyrics'),
-        type: 'checkbox',
-        checked: romanizeEnabled,
-        click: (item) => {
-          romanizeEnabled = item.checked;
-          saveSettings();
-          rebuildTrayMenu();
-          rebuildPreparedLines().then((ok) => { if (ok) emitPlaybackSnapshot(); });
-        }
-      },
-      {
-        label: t(appLanguage, 'customizationMenu'),
-        click: () => openCustomizationWindow()
-      },
-      {
-        label: `${t(appLanguage, 'languageMenu')}: ${LANGUAGES.find((l) => l.code === appLanguage)?.name || 'English'}`,
-        submenu: langItems
-      },
-      { type: 'separator' },
-      { label: `${t(appLanguage, 'aboutMenu')} (v${app.getVersion()})`, click: () => showAboutDialog() },
-      { label: t(appLanguage, 'quitApp'), click: () => app.quit() }
-    ]);
-    tray.setContextMenu(menu);
-  };
-  rebuildTrayMenu();
-}
-
 async function showAboutDialog() {
   const iconPath = path.join(__dirname, 'assets', 'icon.png');
   const platformName = isLinux ? 'Linux' : 'Windows';
@@ -936,78 +847,60 @@ ipcMain.on('notch-command', (_event, cmd) => sendMediaCommand(cmd));
 ipcMain.on('notch-hover', (_event, expanded) => updateWindowFrame(expanded));
 
 // ---------------------------------------------------------------------------
-// Customization window (Studio Theme Editor)
+// Customization window (Studio Theme Editor) + tray wiring
+// Implementation lives in ./app/customization-window.js and ./app/tray.js.
 // ---------------------------------------------------------------------------
-let customizationWindow = null;
+const customizationWindowController = createCustomizationWindow({
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  fs,
+  path,
+  appDir: __dirname,
+  getWindowTitle: () => `${headerLabel()} - ${t(appLanguage, 'customizationMenu').replace(/…$/, '')}`,
+  getThemeId: () => themeId,
+  snapshot: customizationSnapshot,
+  applyPatch: applyCustomizationPatch,
+  reset: resetCustomization
+});
 
 function openCustomizationWindow() {
-  if (customizationWindow && !customizationWindow.isDestroyed()) {
-    customizationWindow.focus();
-    return customizationWindow;
-  }
-  customizationWindow = new BrowserWindow({
-    width: 760,
-    height: 720,
-    minWidth: 620,
-    minHeight: 520,
-    title: `${headerLabel()} - ${t(appLanguage, 'customizationMenu').replace(/…$/, '')}`,
-    backgroundColor: '#0a0a0b',
-    frame: false,
-    autoHideMenuBar: true,
-    alwaysOnTop: false,
-    skipTaskbar: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload-customize.js'),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-  customizationWindow.loadFile(path.join(__dirname, 'renderer', 'customize.html'));
-  customizationWindow.on('closed', () => { customizationWindow = null; });
-  return customizationWindow;
+  return customizationWindowController.open();
 }
 
-ipcMain.handle('customization:get', () => customizationSnapshot());
-ipcMain.handle('customization:update', (_event, patch) => applyCustomizationPatch(patch || {}));
-ipcMain.handle('customization:reset', () => resetCustomization());
-ipcMain.handle('customization:close', () => { if (customizationWindow && !customizationWindow.isDestroyed()) customizationWindow.close(); });
-
-ipcMain.handle('customization:export', async () => {
-  try {
-    const result = await dialog.showSaveDialog(customizationWindow || undefined, {
-      title: 'Export customization',
-      defaultPath: `notchlyrics-theme-${themeId}.json`,
-      filters: [{ name: 'JSON', extensions: ['json'] }]
-    });
-    if (result.canceled || !result.filePath) return { ok: false };
-    const payload = { name: `NotchLyrics customization (${themeId})`, version: 1, customization: customizationSnapshot() };
-    // strip runtime-only fields
-    delete payload.customization.builtInThemes;
-    delete payload.customization.languages;
-    delete payload.customization.maxOffsetSeconds;
-    fs.writeFileSync(result.filePath, JSON.stringify(payload, null, 2), 'utf8');
-    return { ok: true, filePath: result.filePath };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message) };
-  }
+const trayController = createTray({
+  Tray,
+  Menu,
+  nativeImage,
+  app,
+  path,
+  fs,
+  appDir: __dirname,
+  LANGUAGES,
+  t,
+  getLanguage: () => appLanguage,
+  setLanguage: (code) => { appLanguage = code; },
+  onLanguageChanged: () => { if (!playback.title) lyricsStatus = idleLabel(); },
+  getStyle: () => currentStyle,
+  setStyle: (style) => { currentStyle = style; },
+  getRomanize: () => romanizeEnabled,
+  setRomanize: (value) => { romanizeEnabled = value; },
+  getPlayback: () => playback,
+  getIsExpanded: () => isExpanded,
+  getManualOffsetSeconds: () => manualOffsetSeconds,
+  headerLabel: () => headerLabel(),
+  formatOffsetTag: (sec) => formatOffsetTag(sec),
+  saveSettings: () => saveSettings(),
+  updateWindowFrame: (expanded) => updateWindowFrame(expanded),
+  emitPlaybackSnapshot: () => emitPlaybackSnapshot(),
+  rebuildPreparedLines: () => rebuildPreparedLines(),
+  refetchCurrentLyrics: () => refetchCurrentLyrics(),
+  adjustManualOffset: (delta) => adjustManualOffset(delta),
+  resetManualOffset: () => resetManualOffset(),
+  openCustomizationWindow: () => openCustomizationWindow(),
+  showAboutDialog: () => showAboutDialog()
 });
-
-ipcMain.handle('customization:import', async () => {
-  try {
-    const result = await dialog.showOpenDialog(customizationWindow || undefined, {
-      title: 'Import customization',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-      properties: ['openFile']
-    });
-    if (result.canceled || !result.filePaths?.length) return { ok: false };
-    const raw = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
-    const patch = raw.customization && typeof raw.customization === 'object' ? raw.customization : raw;
-    const snapshot = applyCustomizationPatch(patch);
-    return { ok: true, customization: snapshot };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message) };
-  }
-});
+rebuildTrayMenu = trayController.rebuildTrayMenu;
 
 app.whenReady().then(() => {
   trimLog();
@@ -1016,7 +909,7 @@ app.whenReady().then(() => {
   initKuroshiro();
   if (!playback.title) lyricsStatus = idleLabel();
   createWindow();
-  buildTray();
+  trayController.buildTray();
   startMediaWatcher();
   if (vocalAutoSyncMode !== 'off') startAudioAnalysis();
 });
