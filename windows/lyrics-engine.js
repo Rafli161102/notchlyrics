@@ -24,6 +24,7 @@ const { romanizeKoreanHangul, romanizeText } = require('./engine/romanizer');
 const { scoreCandidate } = require('./engine/scoring');
 const { parseYRC, parseLRC } = require('./engine/parsers');
 const { parseKuwoSearchResponse, mapKuwoLrcList } = require('./engine/kuwo');
+const { synthesizeWordTimings } = require('./engine/timing');
 const { DiskLyricsCache, buildTrackCacheKeys, clearTrackCache } = require('./engine/cache');
 const { fetchLyrics } = require('./engine/fetcher');
 
@@ -43,6 +44,7 @@ module.exports = {
   parseLRC,
   parseKuwoSearchResponse,
   mapKuwoLrcList,
+  synthesizeWordTimings,
   DiskLyricsCache,
   buildTrackCacheKeys,
   clearTrackCache,

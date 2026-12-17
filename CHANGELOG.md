@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+### Fixed
+- Windows lyrics engine: word-level timing synthesis (`windows/engine/timing.js`, ported from the Swift core) now fills per-word timings for line-level sources (LRCLIB/Kugou/Kuwo/plain LRC), calibrating a song-wide singing cadence, leaving breath margins before long gaps and pauses after punctuation, and synthesizing an independent backing-vocal window. Sources that already provide word timings (NetEase YRC) are left untouched. Also fixed a latent `const` reassignment in the fetcher's NetEase romaji supplement path.
+
 ## [2.4.1] - 2026-12-17
 ### Added
 - **Rust core crate (`core/`, v2.4.1)**: `notchlyrics-core` cdylib + rlib with a C ABI (`include/notchlyrics_core.h`) for Swift/macOS integration
@@ -13,7 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 - **Kamus folder & indexed dictionaries (`core/src/kamus/`)**: language tables moved into one dictionary folder (`ja.rs`, `zh.rs`, `ko.rs`) plus `ja_kana.rs` and `ko_hangul.rs` data tables, with a `README.md` guide. Each language is lazily indexed once (`OnceLock`): O(1) exact lookup via a hash map and first-character longest-match buckets, so romanizers no longer scan the whole table or allocate a `Vec<char>` per lookup. Existing `romaji_for` ambiguity rules are unchanged (ambiguous CJK-only lines stay untouched).
 - **Module refactor by function**:
   - Rust core: `core/src/lib.rs` (2,010 lines) is now a small crate root re-exporting `types`, `lrc`, `fetcher/{lrclib,netease,kugou,kuwo}`, `romanizer`, `kamus`, `cache`, and `ffi`; public API is unchanged.
-  - Windows engine: `windows/lyrics-engine.js` keeps its full public export surface as an aggregator over `windows/engine/{text,romanizer,scoring,parsers,cache,http,kuwo,fetcher}.js`.
+  - Windows engine: `windows/lyrics-engine.js` keeps its full public export surface as an aggregator over `windows/engine/{text,romanizer,scoring,parsers,cache,http,kuwo,fetcher,timing}.js`.
   - Windows main process: `main.js` leaf helpers live in `windows/app/{logger,romanizer,audio-monitor,tray,customization-window}.js` (tray menu and Studio customization window/IPC moved behind factory functions with injected state accessors; packaged via `app/**/*` and checked in CI asar validation). `handleMediaState`/`makeTrackKey`/`isProbablyMusicSession` stay in `main.js` so the existing test extraction keeps working.
   - macOS Swift: split by concern into `LyricsModelsAndCache.swift`, `LyricsParserAndFetcher.swift` + `+Scoring`, `+Sources`, `+AsianSources`, `+Fallback`, `+Parsing`; `TextRomanizer.swift` + `ArtworkPaletteExtractor.swift`; `ThemeEnums.swift` + `TouchBarTheme.swift`; `ThemeEditorWindow.swift` + `+UI.swift`; `AppDelegate.swift` + `+Media`, `+Render`, `+Menu`; `TouchBarLyricsView.swift` + `+Transitions`, `+Rendering`; `VocalAutoSyncEngine.swift` + `+Alignment`, `+DSP`; plus `NowPlayingState.swift`. Cross-file extension members are internal instead of file-private; `tests/run.sh` lists updated (no behavior change).
 - **Tauri settings parity**: `settings.rs` now accepts all six UI language codes (`en`, `id`, `ja`, `ko`, `zh-Hans`, `es`) instead of only `en`/`id`/`ja`, and localizes idle/searching status text for all six to match `windows/i18n/*.js`

@@ -9,6 +9,7 @@ const { scoreCandidate } = require('./scoring');
 const { fetchJson } = require('./http');
 const { fetchKuwoForCandidate } = require('./kuwo');
 const { DiskLyricsCache, buildTrackCacheKeys } = require('./cache');
+const { synthesizeWordTimings } = require('./timing');
 
 async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, forceRefresh = false }) {
   const { cacheKey, fuzzyKey, resolved } = buildTrackCacheKeys(title, artist, duration);
@@ -199,7 +200,7 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
   }
 
   validSynced.sort((a, b) => b.matchScore - a.matchScore);
-  const picked = validSynced[0] || { lines: [], sourceName: 'None', isEstimated: false, hasWordTimings: false, referenceDuration: duration };
+  let picked = validSynced[0] || { lines: [], sourceName: 'None', isEstimated: false, hasWordTimings: false, referenceDuration: duration };
   // Supplement: if picked lyrics contain JP/CJK but no romaji, attach NetEase romalrc when available.
   if (picked.lines.length && qStr) {
     const hasJP = picked.lines.some((l) => /[\u3040-\u30FF\u3400-\u9FFF]/.test(String(l.mainText || '')));
@@ -241,6 +242,12 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
         }
       } catch (_) {}
     }
+  }
+
+  // Word-level sync: fill per-word timings when the source is line-level only,
+  // so the karaoke sweep follows the singer word by word instead of a rough span.
+  if (picked.lines.length && !picked.hasWordTimings) {
+    picked = { ...picked, lines: synthesizeWordTimings(picked.lines) };
   }
 
   if (picked.lines.length && diskCache) {
