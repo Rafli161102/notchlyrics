@@ -1,14 +1,32 @@
-//! Important kanji / hanzi / hanja readings, split per language.
+//! Kamus bahasa: kumpulan kamus/tabel romanisasi per bahasa.
 //!
 //! The pure-Rust core has no morphological analyzer. These curated tables
 //! cover high-frequency lyric vocabulary and NotchLyrics UI terms for the
-//! three languages that use CJK logographs, and act as a best-effort
+//! three languages that use CJK logographs, plus the kana and Hangul
+//! syllable tables used by the romanizers. They act as a best-effort
 //! fallback (Kuroshiro/Kuromoji on Electron and CFStringTokenizer on macOS
 //! remain the full-context analyzers).
+//!
+//! Lookup tables are indexed lazily once (`OnceLock`) into hash maps, so
+//! the romanizers can query a language dictionary in O(1) for exact words
+//! and only scan the small first-character bucket for longest-match.
+//!
+//! Layout:
+//! - `ja.rs`      Japanese kanji words -> Hepburn romaji
+//! - `zh.rs`      Chinese hanzi words -> tone-less pinyin
+//! - `ko.rs`      Korean hanja words -> Revised Romanization
+//! - `ja_kana.rs` hiragana/katakana syllable tables
+//! - `ko_hangul.rs` Hangul initial/medial/final tables
+
+pub(crate) mod ja_kana;
+pub(crate) mod ko_hangul;
 
 mod ja;
 mod ko;
 mod zh;
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 /// Language of a CJK text run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +34,32 @@ pub enum KanjiLanguage {
     Japanese,
     Chinese,
     Korean,
+}
+
+/// Prebuilt lookup index for one language dictionary.
+struct LanguageIndex {
+    by_word: HashMap<&'static str, &'static str>,
+    by_first: HashMap<char, Vec<(&'static str, &'static str, usize)>>,
+}
+
+impl LanguageIndex {
+    fn build(entries: &'static [(&'static str, &'static str)]) -> Self {
+        let mut by_word = HashMap::with_capacity(entries.len());
+        let mut by_first: HashMap<char, Vec<(&'static str, &'static str, usize)>> = HashMap::new();
+        for &(key, value) in entries {
+            by_word.insert(key, value);
+            if let Some(first) = key.chars().next() {
+                let len = key.chars().count();
+                by_first.entry(first).or_default().push((key, value, len));
+            }
+        }
+        // Longest keys first so longest_match can return the first hit in
+        // the first-character bucket without scanning the whole table.
+        for bucket in by_first.values_mut() {
+            bucket.sort_by(|a, b| b.2.cmp(&a.2));
+        }
+        Self { by_word, by_first }
+    }
 }
 
 impl KanjiLanguage {
@@ -45,6 +89,23 @@ impl KanjiLanguage {
             Self::Korean => ko::ENTRIES,
         }
     }
+
+    fn index(self) -> &'static LanguageIndex {
+        match self {
+            Self::Japanese => {
+                static INDEX: OnceLock<LanguageIndex> = OnceLock::new();
+                INDEX.get_or_init(|| LanguageIndex::build(ja::ENTRIES))
+            }
+            Self::Chinese => {
+                static INDEX: OnceLock<LanguageIndex> = OnceLock::new();
+                INDEX.get_or_init(|| LanguageIndex::build(zh::ENTRIES))
+            }
+            Self::Korean => {
+                static INDEX: OnceLock<LanguageIndex> = OnceLock::new();
+                INDEX.get_or_init(|| LanguageIndex::build(ko::ENTRIES))
+            }
+        }
+    }
 }
 
 /// Total number of curated entries across all languages.
@@ -57,14 +118,12 @@ pub fn entry_count(lang: KanjiLanguage) -> usize {
     lang.entries().len()
 }
 
-/// Exact lookup of a curated reading. Japanese values are Hepburn romaji,
-/// Chinese values are tone-less pinyin syllables separated by spaces, and
-/// Korean values are Revised Romanization of the hanja's Korean reading.
+/// Exact lookup of a curated reading (O(1) via the prebuilt index).
+/// Japanese values are Hepburn romaji, Chinese values are tone-less pinyin
+/// syllables separated by spaces, and Korean values are Revised Romanization
+/// of the hanja's Korean reading.
 pub fn reading(lang: KanjiLanguage, word: &str) -> Option<&'static str> {
-    lang.entries()
-        .iter()
-        .find(|(key, _)| *key == word)
-        .map(|(_, value)| *value)
+    lang.index().by_word.get(word).copied()
 }
 
 /// Find the longest curated entry matching `chars` starting at `start`.
@@ -74,35 +133,19 @@ pub fn longest_match(
     chars: &[char],
     start: usize,
 ) -> Option<(&'static str, usize)> {
-    if start >= chars.len() {
-        return None;
-    }
-    let mut best: Option<(&'static str, usize)> = None;
-    for (key, value) in lang.entries() {
-        let mut kchars = key.chars();
-        let first = match kchars.next() {
-            Some(c) => c,
-            None => continue,
-        };
-        if chars[start] != first {
-            continue;
-        }
-        let mut len = 1usize;
-        let mut matched = true;
-        let mut idx = start + 1;
-        for kc in kchars {
-            if idx >= chars.len() || chars[idx] != kc {
-                matched = false;
-                break;
-            }
-            idx += 1;
-            len += 1;
-        }
-        if matched && best.map(|(_, best_len)| len > best_len).unwrap_or(true) {
-            best = Some((value, len));
+    let first = *chars.get(start)?;
+    let bucket = lang.index().by_first.get(&first)?;
+    for &(key, value, len) in bucket {
+        if start + len <= chars.len()
+            && key
+                .chars()
+                .zip(chars[start..start + len].iter())
+                .all(|(k, c)| k == *c)
+        {
+            return Some((value, len));
         }
     }
-    best
+    None
 }
 
 /// Whether any curated entry for `lang` occurs in `text`.
@@ -224,6 +267,24 @@ mod tests {
         let chars: Vec<char> = "今日も".chars().collect();
         let (reading, consumed) = longest_match(KanjiLanguage::Japanese, &chars, 0).unwrap();
         assert_eq!((reading, consumed), ("kyou", 2));
+    }
+
+    #[test]
+    fn index_matches_exact_entries_and_respects_boundaries() {
+        // Indexing must not change lookup semantics: every entry is
+        // reachable by exact lookup and by longest_match at its own start.
+        for lang in [KanjiLanguage::Japanese, KanjiLanguage::Chinese, KanjiLanguage::Korean] {
+            for &(key, value) in lang.entries() {
+                assert_eq!(reading(lang, key), Some(value), "exact lookup failed for {key:?}");
+                let chars: Vec<char> = key.chars().collect();
+                let (matched, consumed) = longest_match(lang, &chars, 0).expect("longest_match must find entry");
+                assert_eq!(consumed, chars.len());
+                assert!(matched.chars().count() >= 1);
+            }
+            let chars: Vec<char> = "歌".chars().collect();
+            assert!(longest_match(lang, &chars, 1).is_none(), "out-of-range start must return None");
+            assert!(longest_match(lang, &[], 0).is_none(), "empty input must return None");
+        }
     }
 
     #[test]

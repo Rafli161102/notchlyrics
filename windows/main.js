@@ -17,182 +17,37 @@ const { LANGUAGES, t } = require('./i18n');
 const { pickRomajiCandidate, formatRomajiSpacing, hasJapanese } = require('./romaji-formatter');
 const { RealtimeAudioAnalysis, renderingReactivity } = require('./audio-analysis');
 
-// ---------------------------------------------------------------------------
-// Lightweight diagnostic log (helps track down refetch loops / rendering bugs)
-// ---------------------------------------------------------------------------
-function logEvent(name, data) {
-  try {
-    const file = path.join(app.getPath('userData'), 'notchlyrics.log');
-    const line = `${new Date().toISOString()} ${name}${data === undefined ? '' : ' ' + JSON.stringify(data)}\n`;
-    fs.appendFileSync(file, line, 'utf8');
-  } catch (_) {}
-}
-
-function trimLog() {
-  try {
-    const file = path.join(app.getPath('userData'), 'notchlyrics.log');
-    if (fs.existsSync(file) && fs.statSync(file).size > 512 * 1024) fs.writeFileSync(file, '', 'utf8');
-  } catch (_) {}
-}
+const { createLogger } = require('./app/logger');
+const { createRomanizer } = require('./app/romanizer');
+const { createAudioMonitor } = require('./app/audio-monitor');
 
 // ---------------------------------------------------------------------------
-// Japanese romanization (kuroshiro + kuromoji) with graceful fallback
+// Wiring for diagnostic log, Japanese romanizer (kuroshiro) and real-time
+// audio monitor. Implementation lives in ./app/* modules.
 // ---------------------------------------------------------------------------
-let kuroshiro = null;
-let kuroshiroReady = false;
-let kuroshiroLoading = null;
-const romajiCache = new Map();
+const { logEvent, trimLog } = createLogger(app);
+const {
+  initKuroshiro,
+  isKuroshiroReady,
+  convertWithKuroshiro,
+  romanizeJapaneseSmart
+} = createRomanizer({
+  logEvent,
+  hasJapanese,
+  formatRomajiSpacing,
+  romanizeText
+});
 
-function initKuroshiro() {
-  if (kuroshiroLoading) return kuroshiroLoading;
-  kuroshiroLoading = (async () => {
-    try {
-      const Kuroshiro = require('kuroshiro');
-      const Analyzer = require('kuroshiro-analyzer-kuromoji');
-      const engine = new Kuroshiro();
-      await engine.init(new Analyzer());
-      kuroshiro = engine;
-      kuroshiroReady = true;
-      logEvent('kuroshiro:ready');
-    } catch (err) {
-      kuroshiroReady = false;
-      logEvent('kuroshiro:failed', { message: String(err && err.message) });
-    }
-  })();
-  return kuroshiroLoading;
-}
-
-function hasHangul(text) {
-  return /[\uAC00-\uD7A3]/.test(String(text || ''));
-}
-
-async function romanizeJapaneseSmart(text) {
-  const raw = String(text || '').trim();
-  if (!raw) return raw;
-  if (!hasJapanese(raw) && !hasHangul(raw)) return formatRomajiSpacing(raw);
-  if (!hasJapanese(raw) && hasHangul(raw)) {
-    return formatRomajiSpacing(romanizeText(raw));
-  }
-  const cached = romajiCache.get(raw);
-  if (cached) return cached;
-  if (!kuroshiroReady) await initKuroshiro();
-  if (kuroshiroReady && kuroshiro) {
-    try {
-      const out = await kuroshiro.convert(raw, { to: 'romaji', mode: 'spaced', romajiSystem: 'hepburn' });
-      const cleaned = formatRomajiSpacing(String(out || '').replace(/\s{2,}/g, ' ').trim());
-      if (cleaned) {
-        romajiCache.set(raw, cleaned);
-        return cleaned;
-      }
-    } catch (_) {}
-  }
-  return formatRomajiSpacing(romanizeText(raw));
-}
-
-// ---------------------------------------------------------------------------
-// Milestone 5: real-time audio analysis (Windows WASAPI loopback + DSP)
-// ---------------------------------------------------------------------------
-let audioProc = null;
-let audioRemainder = Buffer.alloc(0);
-let audioAnalysisState = {
-  available: false, sampleRate: 48000, rms: 0, midPower: 0, sidePower: 0,
-  vocalConfidence: 0, pitchHz: 0, pitchConfidence: 0,
-  vocalIntonation: 0.5, vocalOnset: 0, syllableAttack: 0,
-  bpm: 0, bpmConfidence: 0, error: null
-};
-let audioAnalysis = null;
-let lastAudioEmitAt = 0;
 let vocalAutoSyncMode = 'off'; // off | balanced | stableCrowded | aggressive | manual
-
-function clampAudio(v, min, max) { return Math.max(min, Math.min(max, Number(v) || 0)); }
-
-function emitAudioSnapshot(force = false) {
-  const now = Date.now();
-  if (!force && now - lastAudioEmitAt < 75) return;
-  lastAudioEmitAt = now;
-  emitPlaybackSnapshot();
-}
-
-function startAudioAnalysis() {
-  if (process.platform !== 'win32' || audioProc || isQuitting) return;
-  const exe = app.isPackaged
-    ? path.join(process.resourcesPath, 'native', 'wasapi-loopback.exe')
-    : path.join(__dirname, 'native', 'wasapi-loopback.exe');
-  if (!fs.existsSync(exe)) {
-    audioAnalysisState = { ...audioAnalysisState, available: false, error: 'wasapi-loopback.exe not found; timestamp sync fallback active' };
-    emitAudioSnapshot(true);
-    return;
-  }
-
-  const sampleRate = Number(audioAnalysisState.sampleRate) || 48000;
-  audioAnalysis = new RealtimeAudioAnalysis({ sampleRate });
-  audioAnalysisState = audioAnalysis.setAvailable(false, null);
-  audioRemainder = Buffer.alloc(0);
-
-  audioProc = spawn(exe, [], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-
-  let stderrBuffer = '';
-  audioProc.stderr.on('data', (chunk) => {
-    stderrBuffer += chunk.toString('utf8');
-    const lines = stderrBuffer.split(/\r?\n/); stderrBuffer = lines.pop() || '';
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      try {
-        const meta = JSON.parse(line);
-        if (meta.sampleRate) {
-          audioAnalysisState.sampleRate = Number(meta.sampleRate) || audioAnalysisState.sampleRate;
-          if (audioAnalysis) audioAnalysis.sampleRate = audioAnalysisState.sampleRate;
-        }
-        if (meta.error) audioAnalysisState.error = String(meta.error);
-      } catch (_) {
-        // Non-JSON diagnostics from native helper are ignored; no secrets logged.
-      }
-    }
-  });
-
-  audioProc.stdout.on('data', (chunk) => {
-    try {
-      let buf = audioRemainder.length ? Buffer.concat([audioRemainder, chunk]) : chunk;
-      const completeBytes = Math.floor(buf.length / 8) * 8;
-      if (completeBytes <= 0) { audioRemainder = buf; return; }
-      const complete = buf.slice(0, completeBytes);
-      audioRemainder = buf.slice(completeBytes);
-      const frames = completeBytes / 8; // float32 stereo interleaved
-      const left = new Float32Array(frames); const right = new Float32Array(frames);
-      for (let i = 0; i < frames; i++) {
-        left[i] = complete.readFloatLE(i * 8);
-        right[i] = complete.readFloatLE(i * 8 + 4);
-      }
-      if (audioAnalysis) audioAnalysisState = audioAnalysis.processStereo(left, right);
-      emitAudioSnapshot(false);
-    } catch (_) {}
-  });
-
-  audioProc.on('error', (err) => {
-    audioAnalysisState = { ...audioAnalysisState, available: false, error: String(err && err.message) };
-    emitAudioSnapshot(true);
-  });
-
-  audioProc.on('exit', () => {
-    audioProc = null;
-    audioRemainder = Buffer.alloc(0);
-    if (audioAnalysis) audioAnalysisState = audioAnalysis.setAvailable(false, audioAnalysisState.error || 'audio helper exited; timestamp sync fallback active');
-    emitAudioSnapshot(true);
-  });
-
-  emitAudioSnapshot(true);
-}
-
-function stopAudioAnalysis() {
-  if (audioProc) {
-    try { audioProc.kill(); } catch (_) {}
-    audioProc = null;
-  }
-  audioRemainder = Buffer.alloc(0);
-  audioAnalysis = null;
-  audioAnalysisState = { ...audioAnalysisState, available: false, vocalOnset: 0, syllableAttack: 0, pitchHz: 0, pitchConfidence: 0, vocalIntonation: 0.5 };
-  emitAudioSnapshot(true);
-}
+const audioMonitor = createAudioMonitor({
+  app,
+  appDir: __dirname,
+  RealtimeAudioAnalysis,
+  isQuitting: () => isQuitting,
+  onChange: () => emitPlaybackSnapshot()
+});
+const audioAnalysisState = audioMonitor.state;
+const { clampAudio, startAudioAnalysis, stopAudioAnalysis } = audioMonitor;
 
 if (process.platform === 'linux') {
   app.commandLine.appendSwitch('enable-transparent-visuals');
@@ -486,7 +341,7 @@ function renderedWordParts(text) {
 
 async function buildRenderedWordTimings(line, renderedText) {
   if (!line || !hasJapanese(line.mainText || '') || !Array.isArray(line.words) || !line.words.length) return undefined;
-  if (!renderedText || !kuroshiroReady || !kuroshiro) return undefined;
+  if (!renderedText || !isKuroshiroReady()) return undefined;
 
   const renderedParts = renderedWordParts(renderedText);
   if (!renderedParts.length) return undefined;
@@ -497,7 +352,7 @@ async function buildRenderedWordTimings(line, renderedText) {
 
   // Check that renderedText really came from Kuroshiro+spacing for this line.
   let kuroshiroRendered = '';
-  try { kuroshiroRendered = await kuroshiro.convert(rawOriginal, { to: 'romaji', mode: 'spaced', romajiSystem: 'hepburn' }); } catch (_) { return undefined; }
+  try { kuroshiroRendered = await convertWithKuroshiro(rawOriginal); } catch (_) { return undefined; }
   const generatedRendered = formatRomajiSpacing(String(kuroshiroRendered || '').replace(/\s{2,}/g, ' ').trim());
   if (generatedRendered !== renderedText) return undefined; // NetEase/source accuracy path: M2 scaling fallback
 
@@ -514,7 +369,7 @@ async function buildRenderedWordTimings(line, renderedText) {
     if (!accRaw.trim()) continue;
 
     let renderedPrefix = '';
-    try { renderedPrefix = await kuroshiro.convert(accRaw, { to: 'romaji', mode: 'spaced', romajiSystem: 'hepburn' }); } catch (_) { return undefined; }
+    try { renderedPrefix = await convertWithKuroshiro(accRaw); } catch (_) { return undefined; }
     const prefixParts = renderedWordParts(formatRomajiSpacing(String(renderedPrefix || '').replace(/\s{2,}/g, ' ').trim()));
 
     if (prefixParts[outIndex] === renderedParts[outIndex]) {

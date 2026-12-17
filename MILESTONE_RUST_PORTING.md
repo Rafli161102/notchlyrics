@@ -8,7 +8,8 @@
 ## M1: Core Fetcher & Parser (LRCLIB implemented; other sources TODO)
 **Status:** Rust code in `core/`; `fetch_lyrics` tries LRCLIB, NetEase (YRC/LRC + roma attach), Kugou (base64 LRC with GB18030 fallback), then Kuwo (lrclist with JS-style search parsing and candidate scoring). Kuwo's lyric endpoint intermittently returns 301 for a given IP, so Kuwo results can be flaky while the other sources are stable.
 - `core/Cargo.toml` — Dependencies: `reqwest` (blocking), `serde`, `serde_json`, `regex`, `unicode-segmentation`, `serde_urlencoded`
-- `core/src/lib.rs` — FFI functions: `fetch_lyrics`, `free_track_result`; LRC parser `parse_lrc` (word-tags stripped)
+- `core/src/` — module layout per function: `lib.rs` (crate root/re-exports), `types.rs`, `lrc.rs`, `fetcher/{mod,lrclib,netease,kugou,kuwo}.rs`, `romanizer/mod.rs`, `kamus/{mod,ja,zh,ko,ja_kana,ko_hangul}.rs`, `cache.rs`, `ffi.rs`
+- `core/src/ffi.rs` — FFI functions: `fetch_lyrics`, `free_track_result`; LRC parser `parse_lrc` (word-tags stripped)
 - Structures: `LyricLine`, `TrackResult` (repr C for FFI)
 - Tests: `test_parse_lrc_timestamps`, `test_fetch_lyrics_invalid_args`; live LRCLIB test is `#[ignore]`d (network)
 - **Requirement:** Rust toolchain (`rustup`) to compile and run `cargo test`
@@ -16,11 +17,11 @@
 ---
 
 ## M2: Romanizer & Cache (partial — placeholders noted)
-**Status:** Rust code in `core/src/lib.rs`. Japanese romanizer now uses a full kana table (dakuten rows, yoon digraphs, sokuon, choonpu; kanji passes through unchanged); Korean uses basic Revised Romanization (Hangul decomposition, no liaison rules); Mandarin uses the `pinyin` crate (tone-less). Cache is multi-entry keyed by artist|title; the fetch path reads through it before the network and stores successful fetches (canonical + query-alias keys); the older artist/title-only FFI save remains an empty-lines marker.
+**Status:** Rust code split across `core/src/` modules (`romanizer/`, `kamus/`, `cache.rs`). Japanese romanizer uses the curated kanji dictionary in `kamus/ja.rs` plus a full kana table in `kamus/ja_kana.rs` (dakuten rows, yoon digraphs, sokuon, choonpu); Korean uses basic Revised Romanization (`kamus/ko_hangul.rs`, no liaison rules) plus curated hanja in `kamus/ko.rs`; Mandarin uses curated hanzi in `kamus/zh.rs` and the `pinyin` crate (tone-less). Dictionaries are lazily indexed once for O(1) exact lookup and bucketed longest-match. Cache is multi-entry keyed by artist|title; the fetch path reads through it before the network and stores successful fetches (canonical + query-alias keys); the older artist/title-only FFI save remains an empty-lines marker.
 - Romanizer functions: `romanize_japanese`, `romanize_korean`, `romanize_mandarin`
 - CacheManager with JSON persistence: `new()`, `get()`, `save()`, `exists_tl()`
 - FFI bridge functions: `cache_manager_new`, `cache_manager_free`, `cache_manager_save`, `cache_manager_get`, `cache_manager_free_lines`
-- Unit tests in `core/src/lib.rs` (`#[cfg(test)]` module)
+- Unit tests live in each module (`#[cfg(test)] mod tests`) under `core/src/`
 - **Requirement:** Rust toolchain (`rustup`) to compile and run `cargo test`
 
 ---

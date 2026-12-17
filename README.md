@@ -48,27 +48,32 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 
 ```text
 .
-├── AppDelegate.swift                # macOS menu bar app, Now Playing bridge & render loop
+├── AppDelegate.swift                # macOS menu bar app, menu actions & render loop
+├── NowPlayingState.swift            # NowPlayingState model + DFRFoundation Touch Bar bridge
 ├── DisplayMode.swift                # Touch Bar / Notch / Both / Hidden routing
 ├── Localization.swift               # AppLanguage + L10n loader (merges Localization/*.swift)
 ├── Localization/                    # Per-language Swift UI strings (en, id, ja, ko, zh-Hans, es)
-├── LyricsParserAndFetcher.swift     # LRCLIB + NetEase + Kugou + Kuwo + iTunes/Deezer + cache
+├── LyricsModelsAndCache.swift       # LyricLine/LyricWord models, progress math, DiskLyricsCache
+├── LyricsParserAndFetcher.swift     # LRCLIB + NetEase + Kugou + Kuwo + iTunes/Deezer fetch & scoring
+├── LyricsParserAndFetcher+Parsing.swift # Static YRC / enhanced-LRC / LRC parsers & word-timing synthesis
 ├── NotchGeometry.swift              # Golden Ratio (phi) bezel/floating/strip notch geometry
 ├── NotchLyricsWindowController.swift# Hover-expanding NSPanel notch overlay + timer UI
-├── TextRomanizerAndArtwork.swift    # Multi-script romanizer & album color palette extractor
+├── TextRomanizer.swift              # Multi-script romanizer (Japanese/Korean/Chinese/Cyrillic/Thai/Arabic)
+├── ArtworkPaletteExtractor.swift    # SongColorPalette + album artwork color extractor + NSColor helpers
 ├── ThemeEditorWindow.swift          # Live 3-tab Studio Theme Customizer window
-├── ThemeModels.swift                # Codable theme definitions & WCAG contrast helpers
+├── ThemeEnums.swift                 # Theme enums (font, layout, animation, sync mode)
+├── TouchBarTheme.swift              # Codable TouchBarTheme, built-in themes, ThemeStore & WCAG contrast helpers
 ├── TouchBarLyricsView.swift         # Dual-layer transitions, multiline wrap & 60fps renderer
 ├── VocalAutoSyncEngine.swift        # CoreAudio Process Tap, BPM & intonation DSP engine
 ├── build.sh                         # macOS reproducible compiler (--install, --universal, --package)
 ├── notarize.sh                      # Apple Developer ID notarization & stapling helper
 ├── Info.plist                       # App metadata & privacy usage descriptions
 ├── .github/workflows/               # Cross-platform CI build & tagged release automation
-├── core/                            # Rust core crate (fetchers, romanizers, core/src/kanji/ important kanji tables)
+├── core/                            # Rust core crate (modules per function: fetcher/, romanizer/, cache, ffi; core/src/kamus/ = per-language dictionaries ja/zh/ko + kana/Hangul)
 ├── tests/                           # Standalone macOS Swift test suites
 ├── assets/                          # Vector SVG app icon & GitHub banner assets
 ├── site/                            # Vercel-ready landing & download website (notchlyrics.mrr.my.id)
-├── windows/                         # Windows & Linux Electron app (i18n/<lang>.js), WinRT SMTC, MPRIS2, Tauri shell & MV3 extension
+├── windows/                         # Windows & Linux Electron app (i18n/<lang>.js, engine/* lyrics modules, app/* main-process helpers), WinRT SMTC, MPRIS2, Tauri shell & MV3 extension
 └── web/                             # Reusable standalone browser notch UI
 ```
 
