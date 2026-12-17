@@ -8,13 +8,13 @@
     macos: {
       tabId: 'tab-macos',
       cta: 'Download for macOS (Universal .zip)',
-      summary: 'macOS 14.2+ Universal (Apple Silicon + Intel) · TouchBarLyrics-2.4.0-macOS.zip',
+      summary: 'macOS 14.2+ Universal (Apple Silicon + Intel) · TouchBarLyrics-2.4.1-macOS.zip',
       matchAsset: (name) => name.endsWith('.zip') && name.toLowerCase().includes('macos')
     },
     windows: {
       tabId: 'tab-windows',
       cta: 'Download for Windows (x64 / ARM64)',
-      summary: 'Windows 10/11 Installer & Portable (.exe) · NotchLyrics Setup 2.4.0.exe',
+      summary: 'Windows 10/11 Installer & Portable (.exe) · NotchLyrics Setup 2.4.1.exe',
       matchAsset: (name) => name.endsWith('.exe') && name.toLowerCase().includes('setup')
     },
     linux: {
@@ -42,7 +42,7 @@
 
   let selectedOS = detectClientOS();
   let resolvedAssets = [];
-  let releaseTag = 'v2.4.0';
+  let releaseTag = 'v2.4.1';
 
   function setPrimaryLabel(text, iconId) {
     if (primaryLabel) primaryLabel.textContent = text;

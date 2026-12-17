@@ -79,7 +79,7 @@ pub fn fetch_track_with_cache_path(
     }
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("NotchLyrics/2.4.0 (rust-core)")
+        .user_agent("NotchLyrics/2.4.1 (rust-core)")
         .build()
         .ok()?;
     let parsed = fetch_lrclib(&client, artist, title)
@@ -94,7 +94,7 @@ pub fn fetch_track_with_cache_path(
 pub(crate) fn live_client() -> reqwest::blocking::Client {
     reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
-        .user_agent("NotchLyrics/2.4.0 (rust-core)")
+        .user_agent("NotchLyrics/2.4.1 (rust-core)")
         .build()
         .unwrap()
 }

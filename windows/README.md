@@ -22,7 +22,7 @@ cd windows
 npm install
 npm run dist:win
 ```
-Produces dual-arch NSIS installer (`NotchLyrics Setup 2.4.0.exe`), architecture-specific portables (`NotchLyrics-2.4.0-x64-portable.exe`, `NotchLyrics-2.4.0-arm64-portable.exe`), and dual-arch portable inside `windows/dist/`.
+Produces dual-arch NSIS installer (`NotchLyrics Setup 2.4.1.exe`), architecture-specific portables (`NotchLyrics-2.4.1-x64-portable.exe`, `NotchLyrics-2.4.1-arm64-portable.exe`), and dual-arch portable inside `windows/dist/`.
 
 ### Build Linux `.AppImage` & `.deb` (`x64`)
 ```sh
@@ -51,7 +51,7 @@ Open **System Tray → NotchLyrics → Customization…**. Built-in + custom the
 ### Realtime audio (optional, Windows)
 Enable `vocalAutoSyncMode` (`balanced`, `stableCrowded`, `aggressive`, `manual`, `off`). On Windows, `native/wasapi-loopback.exe` analyzes rendered output in memory. **Do not enable if system policy forbids loopback.** `WASAPI`, `DSP`, `pitch`, `onset`, `spectral flux`, `BPM`, `mid/side`, `vocalConfidence`, `vocalIntonation`, `vocalOnset`, `syllableAttack`, `renderingReactivity`. No audio is recorded. Falls back to timestamp sync. **Audio reactivity + mode are implemented; verified lyric-to-vocal accuracy, perfect vocal separation, and reliable automatic offset correction are not claimed.** See `MILESTONES.md`.
 
-### Release verification (v2.4.0 local unsigned `x64`)
+### Release verification (v2.4.1 local unsigned `x64`)
 ```powershell
 npm test
 npm run dist:win
@@ -60,6 +60,6 @@ Or build only x64 production targets used for verification:
 ```powershell
 npx electron-builder --win portable nsis --x64 --publish never
 ```
-Local outputs: `dist\NotchLyrics Setup 2.4.0.exe`, `dist\NotchLyrics-2.4.0-x64-portable.exe`, `dist\win-unpacked`. **Unsigned**; no official GitHub Release; published observed `v2.3.0`. Packaged `win_smtc.ps1`, `native/wasapi-loopback.exe`, renderer/customization, Kuroshiro assets, `audio-analysis`, `romaji-formatter`. 
+Local outputs: `dist\NotchLyrics Setup 2.4.1.exe`, `dist\NotchLyrics-2.4.1-x64-portable.exe`, `dist\win-unpacked`. **Unsigned**; no official GitHub Release; published observed `v2.3.0`. Packaged `win_smtc.ps1`, `native/wasapi-loopback.exe`, renderer/customization, Kuroshiro assets, `audio-analysis`, `romaji-formatter`.
 
 **Development patching:** keep edits UTF-8; don't use PowerShell `Get-Content`/`Set-Content` on Unicode; no scratch `_*`; no test logs/cache; verify no `\uFFFD`. Native helper can be rebuilt with `native\build-wasapi-loopback.ps1` (stop app first; MSVC or MinGW `g++`; Windows-only). See `CHANGELOG.md`, `MILESTONES.md`.
