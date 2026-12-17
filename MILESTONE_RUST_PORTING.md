@@ -47,12 +47,12 @@
 
 ---
 
-## M4: Hybrid Integration (WIP — not released)
-**Goal:** Release NotchLyrics with Rust core integrated on all platforms  
+## M4: Hybrid Integration (version 2.4.1)
+**Goal:** Version 2.4.1 with the Rust core integrated via the macOS RustBridge; Windows/Linux Electron apps continue to use the JS engine
 **Status:** Version 2.4.1; macOS `build.sh` can bundle the Rust `.dylib` and the Swift fetcher races the Rust core as an additional source when it loads; Windows/Linux Electron apps still use the JS engine by default
 
 **Deliverables:**
-- ⏳ No v2.5.0 release: `VERSION` is 2.4.1; the macOS app bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Windows/Linux Electron still use the JS engine)
+- Version 2.4.1: the macOS app bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Windows/Linux Electron still use the JS engine)
 - ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
@@ -64,7 +64,7 @@
 - **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
 - **macOS**: `RustBridge.swift` dlopen loader wired into the fetcher race with Swift fallback
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
-- **Not released**: no v2.5.0 — `VERSION` is 2.4.1; the version bump release is 2.4.1
+- **Not yet**: no v2.5.0 — `VERSION` is 2.4.1; the version bump release is 2.4.1
 
 ---
 
