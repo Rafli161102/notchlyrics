@@ -17,6 +17,31 @@ enum CoreEngineTests {
     static func main() {
         // 1. Strict Title + Artist + Variant Rejection Tests
         let fetcher = LyricsParserAndFetcher()
+
+        // Shared cross-platform corpus: timestamps are canonical milliseconds,
+        // while the Swift model stores seconds.
+        do {
+            let corpusURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("tests/fixtures/lyrics-regression.json")
+            let data = try Data(contentsOf: corpusURL)
+            let fixtures = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] ?? []
+            check(fixtures.count == 4, "shared multilingual regression corpus loads all languages")
+            for fixture in fixtures {
+                let id = fixture["id"] as? String ?? "unknown"
+                let source = fixture["lrc"] as? String ?? ""
+                let expected = fixture["expected_lines"] as? [[String: Any]] ?? []
+                let parsed = LyricsParserAndFetcher.parseLRC(source)
+                let actual = parsed.map { (Int(($0.time * 1000).rounded()), $0.mainText) }
+                let wanted = expected.compactMap { row -> (Int, String)? in
+                    guard let ms = row["start_ms"] as? Int, let text = row["text"] as? String else { return nil }
+                    return (ms, text)
+                }
+                check(actual.count == wanted.count && zip(actual, wanted).allSatisfy { $0.0.0 == $0.1.0 && $0.0.1 == $0.1.1 },
+                      "Swift parser matches shared corpus: \\(id)")
+            }
+        } catch {
+            check(false, "shared multilingual regression corpus loads: \\(error)")
+        }
         check(fetcher.cleanTitle("YOASOBI「夜に駆ける」Official Music Video") == "夜に駆ける", "cleanTitle extracts Japanese quoted title")
         check(fetcher.cleanArtist("Hindia - Topic") == "Hindia", "cleanArtist strips - Topic")
 
