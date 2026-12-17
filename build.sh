@@ -90,18 +90,6 @@ fi
 
 plutil -lint "$CONTENTS/Info.plist"
 
-if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
-  codesign --force --deep --sign - "$APP_PATH"
-else
-  codesign --force --deep --sign "$CODESIGN_IDENTITY" \
-    --options runtime \
-    --timestamp \
-    "$APP_PATH"
-fi
-
-codesign --verify --deep --strict "$APP_PATH"
-print "==> Built and verified: $APP_PATH"
-
 # === RUST CORE INTEGRATION (optional; never fails the app build) ===
 if command -v cargo >/dev/null 2>&1; then
   print "==> Building Rust core library"
@@ -152,6 +140,29 @@ if command -v cargo >/dev/null 2>&1; then
 else
   print "==> Rust core skipped: cargo not found in PATH"
 fi
+
+# Sign the bundled Rust core dylib (if present) so the app signature covers it.
+if [[ -f "$CONTENTS/Resources/libnotchlyrics_core.dylib" ]]; then
+  if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
+    codesign --force --deep --sign - "$CONTENTS/Resources/libnotchlyrics_core.dylib"
+  else
+    codesign --force --deep --sign "$CODESIGN_IDENTITY" \
+      --options runtime \
+      --timestamp \
+      "$CONTENTS/Resources/libnotchlyrics_core.dylib"
+  fi
+fi
+if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
+  codesign --force --deep --sign - "$APP_PATH"
+else
+  codesign --force --deep --sign "$CODESIGN_IDENTITY" \
+    --options runtime \
+    --timestamp \
+    "$APP_PATH"
+fi
+
+codesign --verify --deep --strict "$APP_PATH"
+print "==> Built and verified: $APP_PATH"
 
 # Optional: ./build.sh --install
 if [[ "$DO_INSTALL" -eq 1 ]]; then

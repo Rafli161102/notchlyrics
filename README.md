@@ -95,9 +95,9 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 
 Download the latest release directly from **[notchlyrics.mrr.my.id](https://notchlyrics.mrr.my.id)** or the [**GitHub Releases**](https://github.com/Rafli161102/notchlyrics/releases) page (built automatically by [.github/workflows/release.yml](.github/workflows/release.yml) on every `v*` tag):
 
-- **macOS (`14.2+` Universal `arm64` + `x86_64`):** `TouchBarLyrics-2.4.0-macOS.zip`
-- **Windows (`10 / 11` Installer `x64` + `ARM64`):** `NotchLyrics Setup 2.4.0.exe`
-- **Windows Portable:** `NotchLyrics-2.4.0-x64-portable.exe` (`x64`), `NotchLyrics-2.4.0-arm64-portable.exe` (`ARM64`), and `NotchLyrics-2.4.0-portable.exe` (dual-arch)
+- **macOS (`14.2+` Universal `arm64` + `x86_64`):** `TouchBarLyrics-2.4.1-macOS.zip`
+- **Windows (`10 / 11` Installer `x64` + `ARM64`):** `NotchLyrics Setup 2.4.1.exe`
+- **Windows Portable:** `NotchLyrics-2.4.1-x64-portable.exe` (`x64`), `NotchLyrics-2.4.1-arm64-portable.exe` (`ARM64`), and `NotchLyrics-2.4.1-portable.exe` (dual-arch)
 - **Linux (`x64`):** `.AppImage` and `.deb` packages
 
 ---
@@ -150,10 +150,10 @@ Package Windows installers & portable executables (`x64` and `ARM64`) inside `wi
 npm run dist:win
 ```
 This outputs:
-- `NotchLyrics Setup 2.4.0.exe` (dual-arch NSIS installer for `x64` + `ARM64`)
-- `NotchLyrics-2.4.0-x64-portable.exe` (`x64` portable)
-- `NotchLyrics-2.4.0-arm64-portable.exe` (`ARM64` portable)
-- `NotchLyrics-2.4.0-portable.exe` (dual-arch portable)
+- `NotchLyrics Setup 2.4.1.exe` (dual-arch NSIS installer for `x64` + `ARM64`)
+- `NotchLyrics-2.4.1-x64-portable.exe` (`x64` portable)
+- `NotchLyrics-2.4.1-arm64-portable.exe` (`ARM64` portable)
+- `NotchLyrics-2.4.1-portable.exe` (dual-arch portable)
 
 ### Linux (`X11 / Wayland`)
 
@@ -173,11 +173,11 @@ sudo dnf install playerctl
 #### Install from Release Artifacts (`.AppImage` / `.deb`)
 ```sh
 # AppImage
-chmod +x NotchLyrics-2.4.0.AppImage
-./NotchLyrics-2.4.0.AppImage
+chmod +x NotchLyrics-2.4.1.AppImage
+./NotchLyrics-2.4.1.AppImage
 
 # Debian / Ubuntu (.deb)
-sudo apt install ./notchlyrics-windows_2.4.0_amd64.deb
+sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb
 ```
 
 #### Run or Package from Source

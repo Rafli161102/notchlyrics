@@ -1,7 +1,7 @@
 # Rust Porting Milestones
 
 **Branch:** `rust-porting`  
-**Status:** WIP on the `rust-porting` branch — Rust core crate in progress (not released; multi-source fetch and Swift loader implemented, see per-milestone status below)
+**Status:** Version 2.4.1; the macOS app bundles the Rust core via the Swift RustBridge, while the Windows/Linux Electron apps still use the JS engine; the Tauri shell remains a WIP parity layer
 
 ---
 
@@ -47,16 +47,16 @@
 
 ---
 
-## M4: Hybrid Integration (WIP — not released)
-**Goal:** Release NotchLyrics with Rust core integrated on all platforms  
-**Status:** In progress on `rust-porting` — build pipelines can bundle the cdylib optionally; the shipped apps still use their existing Swift/JS engines by default
+## M4: Hybrid Integration (version 2.4.1)
+**Goal:** Version 2.4.1 with the Rust core integrated via the macOS RustBridge; Windows/Linux Electron apps continue to use the JS engine
+**Status:** Version 2.4.1; macOS `build.sh` can bundle the Rust `.dylib` and the Swift fetcher races the Rust core as an additional source when it loads; Windows/Linux Electron apps still use the JS engine by default
 
 **Deliverables:**
-- ⏳ No v2.5.0 release: `VERSION` remains 2.4.0; the Rust core is opt-in until the port is complete and verified per platform
+- Version 2.4.1: the macOS app bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Windows/Linux Electron still use the JS engine)
 - ⏳ macOS: `build.sh` bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
-- ✅ CHANGELOG entry documenting Rust porting (now under [Unreleased], not a release)
+- ✅ CHANGELOG entry documenting Rust porting (now under [2.4.1])
 - ⏳ Existing app tests unaffected (Rust core is not called by the shipped apps yet)
 
 **M4 Status Summary:**
@@ -64,7 +64,7 @@
 - **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
 - **macOS**: `RustBridge.swift` dlopen loader wired into the fetcher race with Swift fallback
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
-- **Not released**: no v2.5.0 — `VERSION` remains 2.4.0 and `main` is unchanged until this branch is reviewed and merged
+- **Not yet**: no v2.5.0 — `VERSION` is 2.4.1; the version bump release is 2.4.1
 
 ---
 

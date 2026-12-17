@@ -54,7 +54,7 @@ fn build_c_result(parsed: &ParsedTrack, out: *mut TrackResult) -> i32 {
 
 /// Version string of the Rust core (`MAJOR.MINOR.PATCH`).
 pub fn core_version_string() -> &'static str {
-    "0.1.0"
+    "2.4.1"
 }
 
 /// Fetch lyrics for the given artist and title.
@@ -108,7 +108,7 @@ pub extern "C" fn fetch_lyrics(
 /// against before trusting the rest of the ABI.
 #[no_mangle]
 pub extern "C" fn notchlyrics_core_version() -> *const c_char {
-    static VERSION: &[u8] = b"0.1.0\0";
+    static VERSION: &[u8] = b"2.4.1\0";
     VERSION.as_ptr() as *const c_char
 }
 
@@ -584,8 +584,8 @@ mod tests {
         let v = notchlyrics_core_version();
         assert!(!v.is_null());
         let s = unsafe { CStr::from_ptr(v) }.to_str().unwrap();
-        assert_eq!(s, "0.1.0");
-        assert_eq!(core_version_string(), "0.1.0");
+        assert_eq!(s, "2.4.1");
+        assert_eq!(core_version_string(), "2.4.1");
     }
 
     #[test]
