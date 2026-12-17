@@ -143,7 +143,14 @@ fi
 
 # Sign the bundled Rust core dylib (if present) so the app signature covers it.
 if [[ -f "$CONTENTS/Resources/libnotchlyrics_core.dylib" ]]; then
-  codesign --force --deep --sign - "$CONTENTS/Resources/libnotchlyrics_core.dylib"
+  if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
+    codesign --force --deep --sign - "$CONTENTS/Resources/libnotchlyrics_core.dylib"
+  else
+    codesign --force --deep --sign "$CODESIGN_IDENTITY" \
+      --options runtime \
+      --timestamp \
+      "$CONTENTS/Resources/libnotchlyrics_core.dylib"
+  fi
 fi
 if [[ "$CODESIGN_IDENTITY" == "-" ]]; then
   codesign --force --deep --sign - "$APP_PATH"
