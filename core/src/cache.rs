@@ -55,8 +55,8 @@ pub struct LyricLineJson {
 /// let retrieved = cache.get("Yoasobi", "Yoru ni Kakeru");
 /// ```
 pub struct CacheManager {
-    /// Path to the cache file.
-    cache_path: String,
+    /// Exact path to the cache file.
+    cache_path: std::path::PathBuf,
 }
 
 impl CacheManager {
@@ -64,19 +64,22 @@ impl CacheManager {
     ///
     /// The directory will be created if it doesn't exist.
     pub fn new(filename: &str) -> Self {
-        // Use platform-appropriate base directory
-        let base_dir = std::env::home_dir()
-            .map(|d| d.to_string_lossy().to_string())
-            .unwrap_or_else(|| ".".to_string());
+        // Preserve the legacy default location for callers that provide a filename.
+        let base_dir = std::env::home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+        let path = base_dir.join(".notchlyrics_cache").join(filename);
+        Self::from_path(path)
+    }
 
-        let dir = format!("{}/.notchlyrics_cache", base_dir);
-
-        // Create directory if it doesn't exist (ignore error if exists)
-        let _ = std::fs::create_dir_all(&dir);
-
-        let path = format!("{}/{}", dir, filename);
-
-        CacheManager { cache_path: path }
+    /// Create a cache manager for an exact file path.
+    ///
+    /// Unlike CacheManager::new, this does not reinterpret the supplied
+    /// path as a filename or append an application-specific directory.
+    pub fn from_path(path: impl Into<std::path::PathBuf>) -> Self {
+        let cache_path = path.into();
+        if let Some(parent) = cache_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        CacheManager { cache_path }
     }
 
     pub(crate) fn cache_key(artist: &str, title: &str) -> String {
@@ -93,7 +96,7 @@ impl CacheManager {
     }
 
     fn write_map(&self, map: &std::collections::HashMap<String, CacheEntry>) {
-        if let Some(parent) = std::path::Path::new(&self.cache_path).parent() {
+        if let Some(parent) = self.cache_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
         if let Ok(content) = serde_json::to_string_pretty(map) {
@@ -159,4 +162,45 @@ mod tests {
         assert_eq!(cm.get("Artist B", "Title B").unwrap().lines[0].text, "Beta");
         assert!(cm.get("Nobody", "Nothing").is_none());
     }
+
+    #[test]
+    fn test_cache_uses_exact_explicit_path() {
+        let unique = format!(
+            "notchlyrics-cache-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let path = std::env::temp_dir().join("NotchLyrics P0").join(unique);
+        let cm = CacheManager::from_path(path.clone());
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let entry = CacheEntry {
+            title: "Exact Path".to_string(),
+            artist: "P0 Test".to_string(),
+            lines: vec![LyricLineJson {
+                start_ms: 0,
+                end_ms: 1000,
+                text: "Path works".to_string(),
+                romaji: "Path works".to_string(),
+            }],
+            bpm: 0.0,
+            vocal_offset: 0.0,
+            last_fetch: now,
+        };
+
+        cm.save(&entry);
+
+        assert!(path.is_file(), "cache must be written to the exact supplied path");
+        let loaded = CacheManager::from_path(path.clone())
+            .get("P0 Test", "Exact Path")
+            .expect("cache should be readable from the exact supplied path");
+        assert_eq!(loaded.lines[0].text, "Path works");
+        let _ = std::fs::remove_file(&path);
+    }
+
 }

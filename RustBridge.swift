@@ -129,6 +129,31 @@ final class RustCoreLoader {
             return false
         }
 
+        // Validate the ABI before resolving or calling any other exported symbol.
+        guard let versionSymbol = dlsym(h, "notchlyrics_core_version") else {
+            dlclose(h)
+            handle = nil
+            lastError = "Rust core is missing the required ABI version symbol"
+            return false
+        }
+        let loadedVersionFn = unsafeBitCast(versionSymbol, to: VersionFn.self)
+        guard let rawVersion = loadedVersionFn() else {
+            dlclose(h)
+            handle = nil
+            lastError = "Rust core returned an empty ABI version"
+            return false
+        }
+        let loadedVersion = String(cString: rawVersion)
+        let expectedVersion = "0.1.0"
+        guard loadedVersion == expectedVersion else {
+            dlclose(h)
+            handle = nil
+            lastError = "Rust core ABI mismatch (expected \(expectedVersion), found \(loadedVersion))"
+            return false
+        }
+        versionFn = loadedVersionFn
+        coreVersion = loadedVersion
+
         if let sym = dlsym(h, "fetch_lyrics") { fetchFn = unsafeBitCast(sym, to: FetchFn.self) }
         if let sym = dlsym(h, "free_track_result") { freeTrackFn = unsafeBitCast(sym, to: FreeTrackFn.self) }
         if let sym = dlsym(h, "romanize_japanese") { romanizeJpFn = unsafeBitCast(sym, to: RomanizeFn.self) }
@@ -141,13 +166,25 @@ final class RustCoreLoader {
         if let sym = dlsym(h, "cache_manager_save_lines") { cacheSaveLinesFn = unsafeBitCast(sym, to: CacheSaveLinesFn.self) }
         if let sym = dlsym(h, "cache_manager_get") { cacheGetFn = unsafeBitCast(sym, to: CacheGetFn.self) }
         if let sym = dlsym(h, "cache_manager_free_lines") { cacheFreeLinesFn = unsafeBitCast(sym, to: CacheFreeLinesFn.self) }
-        if let sym = dlsym(h, "notchlyrics_core_version") {
-            versionFn = unsafeBitCast(sym, to: VersionFn.self)
-            coreVersion = versionFn?().map { String(cString: $0) }
-        }
         isLoaded = fetchFn != nil && freeTrackFn != nil
         if !isLoaded {
             lastError = "Rust core missing required symbols (fetch_lyrics/free_track_result)"
+            fetchFn = nil
+            freeTrackFn = nil
+            romanizeJpFn = nil
+            romanizeKrFn = nil
+            romanizeZhFn = nil
+            freeStringFn = nil
+            cacheNewFn = nil
+            cacheFreeFn = nil
+            cacheSaveFn = nil
+            cacheSaveLinesFn = nil
+            cacheGetFn = nil
+            cacheFreeLinesFn = nil
+            versionFn = nil
+            coreVersion = nil
+            dlclose(h)
+            handle = nil
         }
         return isLoaded
     }

@@ -132,4 +132,35 @@ mod tests {
         assert_eq!(parsed[0], (1000, "Hello world".to_string()));
         assert_eq!(parsed[1], (2000, "Second line".to_string()));
     }
+    #[test]
+    fn shared_multilingual_regression_corpus_matches_core_contract() {
+        #[derive(serde::Deserialize)]
+        struct ExpectedLine {
+            start_ms: i64,
+            text: String,
+        }
+        #[derive(serde::Deserialize)]
+        struct Fixture {
+            id: String,
+            lrc: String,
+            expected_lines: Vec<ExpectedLine>,
+            romanization_input: String,
+            expected_romanization: String,
+        }
+
+        let fixtures: Vec<Fixture> = serde_json::from_str(include_str!("../../tests/fixtures/lyrics-regression.json"))
+            .expect("shared multilingual regression corpus must be valid JSON");
+
+        for fixture in fixtures {
+            let parsed = parse_lrc(&fixture.lrc);
+            assert_eq!(parsed.len(), fixture.expected_lines.len(), "{} line count", fixture.id);
+            for (actual, expected) in parsed.iter().zip(&fixture.expected_lines) {
+                assert_eq!(actual.0, expected.start_ms, "{} timestamp", fixture.id);
+                assert_eq!(actual.1, expected.text, "{} lyric text", fixture.id);
+            }
+            let romanized = crate::romanizer::romaji_for(&fixture.romanization_input);
+            assert_eq!(romanized, fixture.expected_romanization, "{} romanization", fixture.id);
+        }
+    }
+
 }
