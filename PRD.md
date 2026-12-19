@@ -2,14 +2,16 @@
 
 | Field | Value |
 |---|---|
-| Status | **FINAL v1.0** (baseline eksekusi; perubahan hanya lewat revisi PRD berversi) |
+| Status | **FINAL v1.1** (revisi aditif kompetitif; v1.0 tetap baseline eksekusi) |
 | Tanggal | 2026-12-19 |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
-| Baseline repo | `main` @ `8112210`; rilis terakhir `v2.4.1` (7 aset) |
+| Baseline repo | `main` @ `a619dee` (merge PR #20); rilis terakhir `v2.4.1` (7 aset) |
 | Target rilis | `v2.4.2` (stabilisasi sync), `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
 | Dokumen terkait | `README.md`, `CHANGELOG.md`, `MILESTONE_RUST_PORTING.md`, `windows/MILESTONES.md`, `windows/README.md`, `web/README.md` |
 
 > Dokumen ini adalah sumber kebenaran produk. Semua pekerjaan implementasi wajib merujuk ID requirement (`SYNC-*`, `EDIT-*`, `API-*`, dst.) dan fase (`P0`–`P6`). Jika kode dan PRD bertentangan, PRD menang sampai PRD direvisi lewat PR terpisah.
+>
+> **Revisi 1.1 (aditif):** menambahkan requirement `EDGE-*` (§7.11) dan analisis kompetitif + rekomendasi prioritas (§19, sumber publik per 2026-12-19). Tidak menurunkan requirement MUST, tidak mengubah target rilis, dan tidak mengklaim fitur `EDGE-*` sudah diimplementasikan.
 
 ---
 
@@ -28,6 +30,8 @@ PRD ini menetapkan dua gelombang pengembangan yang saling terkait:
    - pengguna juga dapat **mengimpor/menyunting lirik sendiri secara lokal** (override per lagu) lalu mengajukannya ke komunitas.
 
 Visi produk: **"Wikipedia-nya lirik tersinkronisasi"** — lirik yang akurat, ber-versi, dan dimoderasi komunitas, langsung tampil rapi di notch pengguna.
+
+Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publik (LRCLIB, Musixmatch, Apple Music Sing, Spotify, Lyricify, BetterLyrics, LyricsX, Genius) di §19 dan requirement `EDGE-*` di §7.11 untuk menutup celah pada kepercayaan wiki, kedalaman multibahasa, pengalaman desktop, distribusi, dan interoperabilitas. Requirement MUST v1.0 dan target rilis tidak berubah; `EDGE-*` berstatus SHOULD/COULD dan tidak memblokir gate `v3.0.0`.
 
 ---
 
@@ -134,6 +138,8 @@ Visi produk: **"Wikipedia-nya lirik tersinkronisasi"** — lirik yang akurat, be
 | **v2.4.2** | Phase 0 + Phase 1: hygiene, kontrak/regresi, perbaikan sinkronisasi JS | `SYNC-01..05`, `CONTRACT-01`, `REL-01..02`, `OPS-01..02` |
 | **v2.5.0** | Phase 2 + Phase 3: komunitas MVP (baca, editor, submit, moderasi) + integrasi klien baca + lirik lokal | `WEB-*`, `EDIT-*`, `MOD-*`, `API-*`, `CLIENT-*`, `CORE-*` |
 | **v3.0.0** | Phase 4–6: engagement komunitas, token/device submit, hardening, seed, launch | `COM-*`, `CLIENT-06..08`, `REL-03..05`, `LAUNCH-*` |
+
+> Requirement `EDGE-*` (§7.11, revisi 1.1) bersifat SHOULD/COULD dan **tidak memblokir** milestone. Bila owner memprioritaskan, `EDGE-*` dapat masuk `v3.0.0`; jika tidak, dikerjakan setelah `v3.0.0` dengan catatan penundaan di PR.
 
 ---
 
@@ -280,6 +286,27 @@ Prioritas: **MUST** (wajib untuk milestone terkait), **SHOULD** (diinginkan kuat
 | REL-05 | Benchmark ringan CPU/RAM/waktu fetch sebagai regression guard | COULD | P5 | Baseline tercatat di docs |
 | OPS-05 | Observability komunitas: structured logging, error tracking, metrik API (p95, error rate), alert; backup harian + uji restore | MUST | P5/P6 | Dashboard/alert aktif; restore test terdokumentasi |
 
+### 7.11 Peningkatan Daya Saing (`EDGE`)
+
+> Ditambahkan di revisi 1.1. Semua `EDGE-*` berprioritas SHOULD/COULD sehingga **tidak memblokir gate rilis `v3.0.0`**; alasan penundaan dicatat di PR. Rujukan kompetitif ada di §19.
+
+| ID | Requirement | Prioritas | Fase | Kriteria penerimaan |
+|---|---|---|---|---|
+| EDGE-01 | Metadata & badge kualitas publik: field aditif `quality` (`wordLevel`, `translationComplete`, `reviewed`), `hasTranslation`, `translationLanguages`, agregat laporan timing; tampil di halaman track, hasil pencarian, dan API | SHOULD | P4 | Dihitung dari data published (bukan input manual); klien lama tetap kompatibel; lirik tanpa word timing tidak berlabel word-level |
+| EDGE-02 | Siklus terjemahan/romaji: pilih base lyric, editor berdampingan per baris dengan validasi jumlah baris, indikator kelengkapan, serta penandaan `needs_update` + notifikasi ke pemilik saat revisi base baru published | SHOULD | P4 | Base revision approved → terjemahan tertaut ditandai; editor menolak baris tidak selaras; terjemahan tidak pernah menimpa base; test unit/E2E |
+| EDGE-03 | Konkurensi edit optimistis: `baseRevisionId`/`If-Match` saat membuat revisi; `409 conflict` + UI diff tiga-arah/gabung/fork bila dasar sudah berubah | SHOULD | P4 | Dua editor bersamaan: yang kedua menerima `conflict`, tidak ada overwrite senyap; contract test API + E2E |
+| EDGE-04 | `recent-changes` & rollback: umpan publik revisi published (tanpa PII) + aksi moderator rollback ke revisi published sebelumnya sebagai revisi baru ber-audit (histori tidak dihapus) | SHOULD | P4 | Umpan hanya published; rollback hanya moderator/admin, tercatat `audit_log`, lirik langsung kembali ke versi sebelumnya; test RBAC |
+| EDGE-05 | Laporan `wrong_timing` terstruktur: pilih baris/kata + offset yang diharapkan; pemilik/moderator mendapat tautan editor dengan baris tertandai; agregat per revisi | SHOULD | P4 | Indeks baris/kata tervalidasi; tanpa PII; rate limit; test laporan → tautan editor |
+| EDGE-06 | Pencarian romaji/transliterasi & alias: indeks `romaji`, alias judul/artis, normalisasi diakritik; hasil menjelaskan alasan cocok (judul/artis/romaji/potongan lirik) | SHOULD | P4 | Query `kimi ga hitori` menemukan `君がひとり` pada seed; ranking & paginasi; query kosong/aneh aman |
+| EDGE-07 | Kustomisasi tampilan notch/overlay: preset tema (default, minimal, kontras tinggi), font/ukuran, warna aksen, opacity, posisi, kecepatan animasi; tersimpan per perangkat; hormati `prefers-reduced-motion` | SHOULD | P5 | Tiap preset tersimpan & diterapkan; tanpa regresi performa (REL-05); screenshot per platform hanya diklaim bila runtime dijalankan |
+| EDGE-08 | Mode duet/multi-vokal & terjemahan sinkron: render `mainWords` vs `backingWords` terpisah saat data ada + opsi tampilan terjemahan per baris mengikuti pergantian baris | SHOULD | P5 | Fixture duet/backing tampil benar tanpa overflow; terjemahan berganti tepat di batas baris; tanpa perubahan skema |
+| EDGE-09 | Offset manual per track: langkah 50 ms (shortcut keyboard/global), reset, tersimpan lokal dan ikut ekspor override; verifikasi dukungan media session per platform (SMTC/MPRIS/MediaRemote) | SHOULD | P5 | Offset menggeser line & word timing secara deterministik dan persisten; test unit; runtime per platform hanya diklaim bila diuji |
+| EDGE-10 | Kartu lirik & embed: kartu berbagi (kutipan terbatas + metadata + atribusi + tautan kanonik) dan iframe embed lirik published; batas kutipan ditinjau owner | COULD | P5 | Hanya published (unpublished 404); XSS aman; atribusi/lisensi tampil; OG image test; checklist legal |
+| EDGE-11 | Hub artis/album/bahasa: halaman agregasi track, lirik, terjemahan, dan word timing published + navigasi jelajah | COULD | P5 | Canonical & sitemap; paginasi; hanya konten published; test |
+| EDGE-12 | Dashboard transparansi publik `/stats`: jumlah lirik published, bahasa, kontributor, median waktu moderasi, laporan selesai, status API; agregat tanpa PII | COULD | P5 | Angka konsisten dengan DB; tanpa data internal/PII; cache; test |
+| EDGE-13 | Visualisasi per-syllable Latin (opsional): derivasi suku kata di klien untuk lirik Latin, fallback ke per-kata; tidak mengubah `LyricsDocument` | COULD | P5 | Test deterministik korpus (EN/ES/ID); durasi/monotonic tetap; setting opt-in; test SYNC tidak berubah |
+| EDGE-14 | Interoperabilitas LRCLIB word-sync: parser `lyricsfile` YAML (`lines[].words`) + flag `hasWordSync` di klien; fixture offline; fallback ke LRC/format lama | SHOULD | P5 | Mock test `hasWordSync` true/false; fallback utuh; tidak ada dependensi wajib baru; test LRCLIB lama lulus |
+
 ---
 
 ## 8. Data Model & Format Lirik
@@ -370,6 +397,7 @@ Semua respons JSON UTF-8. Base URL produksi: `https://community.notchlyrics.mrr.
 | GET | `/api/v1/lyrics/{id}` | publik* | Dokumen published + metadata (`*pemilik/moderator` dapat melihat status lain) |
 | GET | `/api/v1/lyrics/{id}/revisions` | publik* | Daftar revisi published (pemilik/moderator: semua) |
 | GET | `/api/v1/lyrics/{id}/export?format=lrc\|yrc\|json` | publik* | Ekspor |
+| GET | `/api/v1/recent-changes` | publik | Umpan revisi published terbaru tanpa PII (`cursor`, `language`, `limit`) — `EDGE-04`, SHOULD Fase 4 |
 | POST | `/api/v1/lyrics` | sesi/token | Buat lirik baru + revisi draf (body: `track`, `language`, `kind`, `baseLyricId?`, `document`, `changeSummary?`, `submit?: boolean`) |
 | POST | `/api/v1/lyrics/{id}/revisions` | sesi/token | Tambah revisi (draft/pending) |
 | POST | `/api/v1/lyrics/{id}/revisions/{revId}/submit` | sesi/token | Ajukan review |
@@ -398,6 +426,9 @@ Semua respons JSON UTF-8. Base URL produksi: `https://community.notchlyrics.mrr.
     "language": "ja",
     "kind": "original",
     "hasWordTimings": true,
+    "hasTranslation": true,
+    "translationLanguages": ["en", "id"],
+    "quality": { "wordLevel": true, "translationComplete": true, "reviewed": true },
     "document": { "schemaVersion": 1, "language": "ja", "lines": [] },
     "translations": [ { "lyricId": "…", "language": "en", "lines": [] } ],
     "source": "community",
@@ -416,6 +447,8 @@ Jika tidak ada kecocokan: `{ "match": null, "candidates": [] }` dengan status 20
 - Klien mengirim judul/artis/durasi persis dari media session (judul/artis bisa mengandung versi/remaster; server melakukan normalisasi dan mengembalikan kandidat bila cocok).
 - Klien tidak pernah mengirim data pribadi pengguna; hanya metadata track.
 - `webUrl` dipakai untuk atribusi/tautan; tidak ada tracking unik per pengguna.
+- Revisi baru untuk lirik yang sudah ada SHOULD menyertakan `baseRevisionId` (atau `If-Match`); bila dasar sudah berubah, server membalas `409 conflict` agar perubahan orang lain tidak tertimpa (`EDGE-03`).
+- Field kualitas (`quality`, `hasTranslation`, `translationLanguages`) bersifat aditif/opsional; klien lama tetap berjalan tanpa field tersebut (`EDGE-01`).
 
 ---
 
@@ -426,6 +459,7 @@ Jika tidak ada kecocokan: `{ "match": null, "candidates": [] }` dengan status 20
 |---|---|
 | `/` | Hero + pencarian, lirik terbaru/populer, statistik komunitas, CTA kontribusi |
 | `/search` | Hasil pencarian + filter bahasa/word timing/terjemahan |
+| `/recent-changes` | Umpan revisi published terbaru tanpa PII (`EDGE-04`; SHOULD Fase 4) |
 | `/tracks/[slug]` | Metadata track, viewer lirik dengan preview karaoke & pemilih bahasa/terjemahan/revisi, kontributor, lisensi, tombol unduh/ekspor, "Sunting"/"Fork"/"Laporkan", "Buka di NotchLyrics" |
 | `/new` | Buat lirik baru: pilih/buat track → editor |
 | `/lyrics/[id]/edit` | Editor lirik (khusus pemilik/berizin) |
@@ -435,6 +469,9 @@ Jika tidak ada kecocokan: `{ "match": null, "candidates": [] }` dengan status 20
 | `/moderation/reports` | Antrean laporan |
 | `/admin/users` | Peran, ban, audit log |
 | `/u/[username]` | Profil publik kontributor |
+| `/artists/[slug]`, `/albums/[slug]`, `/languages/[code]` | Hub agregasi konten published per artis/album/bahasa (`EDGE-11`; COULD Fase 5) |
+| `/embed/tracks/[slug]` | Embed pemutar lirik published + atribusi + tautan kanonik (`EDGE-10`; COULD Fase 5) |
+| `/stats` | Statistik publik & transparansi komunitas, agregat tanpa PII (`EDGE-12`; COULD Fase 5) |
 | `/guidelines` | Panduan gaya kontribusi |
 | `/docs/api` | Dokumentasi API (dari OpenAPI) |
 | `/terms`, `/privacy`, `/dmca` | Halaman legal |
@@ -592,6 +629,7 @@ Setiap task = satu PR (boleh digabung bila saling bergantung dan kecil) dengan j
 | P4.5 | `COM-06` token API pribadi + endpoint tulis bearer + docs | P2.4 | Token hash; scope; revoke; contract test |
 | P4.6 | `COM-07`/`CLIENT-09` submit dari app via tautan/token; deep link | P4.5, P3.5 | Alur ekspor → web berfungsi; submit token teruji; tidak ada kredensial tersimpan tanpa izin |
 | P4.7 | `COM-08` panduan gaya kontribusi 6 bahasa + `COM-03` feedback kualitas (COULD) | P2.7 | Panduan live; feedback (bila dikerjakan) tervalidasi |
+| P4.8 | `EDGE-01..06` (SHOULD): metadata/badge kualitas, siklus terjemahan/romaji, konflik edit (`409`), `recent-changes` + rollback, laporan timing terstruktur, pencarian romaji/alias | P2.4–P2.6, P4.1–P4.7 | Unit/contract/E2E per ID di `community-checks`; `409` dan audit rollback teruji; tidak memblokir `v3.0.0` bila ditunda dengan catatan |
 
 ### Phase 5 — Paritas Platform & Hardening
 | Task | Isi | Dependensi | Acceptance |
@@ -601,6 +639,7 @@ Setiap task = satu PR (boleh digabung bila saling bergantung dan kecil) dengan j
 | P5.3 | `TAURI-01/02`: decision gate ukur Electron vs Tauri; lanjutkan paritas atau arsipkan dengan dokumentasi | P3.7 | Laporan pengukuran nyata; keputusan tercatat di PRD/docs; jika lanjut: bundle nyata di CI |
 | P5.4 | `REL-03..05`: smoke test runtime CI, signing/notarization bila kredensial ada, benchmark | P0.5 | Job CI baru; hasil jujur; baseline docs |
 | P5.5 | `OPS-05`: observability, alert, backup + restore test, security checklist/audit dependency | P2 | Restore test terdokumentasi; alert aktif; checklist keamanan selesai |
+| P5.6 | `EDGE-07..14` (SHOULD/COULD): kustomisasi tampilan, duet & terjemahan sinkron, offset manual, kartu/embed, hub artis/album/bahasa, statistik publik, syllable Latin, adapter `lyricsfile` LRCLIB | P3.5, P4.8, P5.1 | Test per ID; runtime hanya diklaim di platform yang diuji; tidak memblokir `v3.0.0` |
 
 ### Phase 6 — Launch (`v3.0.0`)
 | Task | Isi | Dependensi | Acceptance |
@@ -711,9 +750,97 @@ Sebuah task dinyatakan selesai hanya jika:
 
 ---
 
-## 19. Lampiran
+## 19. Analisis Kompetitif & Rekomendasi Peningkatan (Revisi 1.1)
 
-### 19.1 Glosarium
+### 19.1 Metode & batas bukti
+
+- Data dikumpulkan dari halaman/repo publik pada **2026-12-19** (sumber per kompetitor di §19.2). Tidak ada riset pasar berbayar, benchmark runtime, atau pengujian akun berbayar kompetitor.
+- Klaim di §19.2–19.3 hanya menyatakan apa yang tertulis di sumber publik yang dicek. Tanda `—` berarti "tidak ditemukan di sumber yang dicek", **bukan** klaim bahwa produk tidak punya fitur tersebut; fitur kompetitor dapat berubah setelah tanggal ini.
+- Kolom NotchLyrics di §19.3 adalah **target PRD** (`v2.5.0`–`v3.0.0`), bukan fitur yang sudah terverifikasi di rilis saat ini. Baseline aktual tetap §2.
+- Rekomendasi §19.5 belum diimplementasikan; revisi ini docs-only dan tidak mengubah versi, CI, atau rilis.
+
+### 19.2 Profil kompetitor (dari sumber publik)
+
+| Kompetitor | Kekuatan terverifikasi | Pelajaran untuk NotchLyrics | Sumber dicek |
+|---|---|---|---|
+| **LRCLIB** | Database lirik gratis & terbuka; API tanpa API key (rate limit lebih ketat untuk klien tak terdaftar; registrasi untuk kuota lebih tinggi); `/api/v2/search` beta; lirik LRC + `lyricsfile` YAML dengan word timing (`hasWordSync`); publish anonim via publish token, flag, dan revisi lama disimpan | Bukan sekadar "LRC line-level": kesederhanaan API + word-sync + revisi adalah standar terbuka. NotchLyrics harus mengungguli lewat moderasi/kurasi, terjemahan/romaji, kualitas terukur, pengalaman desktop, dan adopsi `lyricsfile` | `lrclib.net/docs.txt` |
+| **Musixmatch** | Data lirik "line by line or word by word", terjemahan, pencarian berbasis lirik, komunitas Curators, lisensi katalog lintas mitra | Kombinasi word-level + terjemahan + kurasi komunitas adalah ekspektasi pasar. NotchLyrics butuh alur terjemahan yang hidup dan kualitas yang bisa difilter/dibuktikan, bukan hanya field di skema | `about.musixmatch.com/business/features`, `about.musixmatch.com` |
+| **Apple Music Sing** | Lirik real-time beranimasi untuk "tens of millions of songs"; Duet view; adjustable vocals; terikat langganan Apple Music | Pengalaman karaoke unggul lewat animasi halus, dukungan duet, dan kontrol. NotchLyrics tidak mengejar katalog, tetapi bisa mendekati rasa lewat mode duet, preset tampilan, dan offset manual | `apple.com/newsroom` (6 Des 2022) |
+| **Spotify** | Lirik real-time di paket gratis & Premium; tidak semua lagu/perangkat; tampilan layar penuh | Ketersediaan lirik granular adalah masalah nyata. Multi-sumber + fallback + cache lokal NotchLyrics adalah keunggulan yang harus dijaga, bukan digantikan satu sumber | `support.spotify.com/us/article/lyrics` |
+| **Lyricify** | Klien Windows/mobile untuk Spotify, Apple Music, dan aplikasi SMTC/Media Session; library pemroses lirik open source (Apache-2.0) mendukung format Syllable (per kata/karakter) & Lines; alat timing per baris (Lyricify Lines Creator) | Cakupan pemutar + tooling timing adalah magnet pengguna. NotchLyrics butuh offset manual, editor timing yang nyaman, dan cakupan media session yang jelas per platform | `github.com/WXRIW/Lyricify-App`, `WXRIW/Lyricify-Lyrics-Helper`, `WXRIW/Lyricify-Lines-Creator` |
+| **BetterLyrics** | Visualizer WinUI 3 dengan highlighting per-syllable + animasi; transliterasi/terjemahan via plugin komunitas; sumber lirik kustom/plugin; output OBS/NDI; kartu lirik artistik; dukungan library lokal/SMB/FTP | Kustomisasi visual, plugin, dan kartu berbagi adalah pembeda yang terlihat pengguna. NotchLyrics perlu preset tampilan dan kartu lirik tanpa mengorbankan fokus sync | `github.com/jayfunc/BetterLyrics` |
+| **LyricsX** | macOS: banyak sumber lirik, tampilan desktop/menubar, offset, impor/ekspor LRCX (word time + multi-bahasa), kustomisasi font/warna/posisi | Offset dan impor/ekspor lokal sangat dihargai di desktop. NotchLyrics unggul bila menggabungkannya dengan komunitas terkurasi dan lintas platform | `github.com/ddddxxx/LyricsX` |
+| **Genius** | Ensiklopedia lirik & pengetahuan musik; >2 juta kontributor; anotasi; peran/edit berbasis IQ dan moderasi | Kurasi komunitas butuh mekanik kepercayaan (reputasi, peran, diff, audit, rollback). NotchLyrics dapat menerapkannya khusus untuk lirik tersinkronisasi | `genius.com/about` |
+
+### 19.3 Matriks paritas (ringkas)
+
+| Produk | Komunitas & kurasi | Word-level timing | Terjemahan / romaji | Multi-sumber | Override / lokal | Klien desktop / overlay | API publik terbuka | Kustomisasi tampilan |
+|---|---|---|---|---|---|---|---|---|
+| **NotchLyrics** (target PRD `v2.5.0`–`v3.0.0`) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ (`EDGE-07`) |
+| LRCLIB | ✅ publish/flag/revisi | ✅ `lyricsfile`; LRC line-level | — | — | — | — | ✅ tanpa API key | — |
+| Musixmatch | ✅ Curators | ✅ word by word | ✅ | — | — | ⚠️ | ⚠️ API developer (ketentuan tidak dicek) | — |
+| Apple Music (Sing) | — | ✅ real-time | — | — | — | ✅ aplikasi | — | ⚠️ |
+| Spotify | — | ⚠️ real-time; detail per kata tidak dinyatakan | — | — | — | ✅ aplikasi | — | — |
+| Lyricify | ⚠️ komunitas pengguna | ✅ format Syllable | — | — | — | ✅ | — | ⚠️ |
+| BetterLyrics | ⚠️ plugin komunitas | ✅ per-syllable | ✅ via plugin | ✅ | ✅ library lokal | ✅ | — | ✅ |
+| LyricsX | — | ✅ LRCX word time | ✅ multi-bahasa | ✅ | ✅ drag & drop | ✅ macOS | — | ✅ |
+| Genius | ✅ >2 juta kontributor | — | ✅ terjemahan | — | — | — | ⚠️ developer API | — |
+
+> ✅ = tersedia/terdokumentasi di sumber publik yang dicek; ⚠️ = sebagian/tidak jelas; — = tidak ditemukan di sumber yang dicek (bukan klaim tidak ada). Penilaian per 2026-12-19.
+
+### 19.4 Implikasi strategis & peluang diferensiasi
+
+1. **Jangan bertarung pada ukuran katalog mentah.** Apple Music mengklaim "tens of millions of songs", Musixmatch bermain di lisensi katalog, Genius di >2 juta kontributor. NotchLyrics menang lewat **kualitas terukur + keterbukaan + pengalaman lokal**: lirik komunitas ber-versi, label sumber jujur, multi-sumber fallback, dan "Lirik Saya".
+2. **Word-level + multibahasa adalah meja taruhan, bukan pembeda.** Musixmatch (word by word), LRCLIB (`lyricsfile`), dan Lyricify (Syllable) sudah menyediakan word-level eksplisit, sementara Apple menampilkan lirik real-time beranimasi; NotchLyrics harus menyelesaikan fondasi `SYNC-*` lebih dulu, lalu menambah **siklus terjemahan/romaji** (`EDGE-02`), pencarian romaji (`EDGE-06`), mode duet (`EDGE-08`), dan syllable Latin (`EDGE-13`).
+3. **Kepercayaan ala wiki adalah pembeda yang sulit ditiru.** LRCLIB kuat di API terbuka tetapi bukan platform kurasi penuh; Genius kuat di komunitas tetapi tidak sync-first. Kombinasi `MOD-*` + `EDGE-01/03/04/05` (badge kualitas, konflik edit, recent-changes, rollback, laporan timing terstruktur) menjawab keduanya sekaligus.
+4. **Rasa desktop adalah celah terbesar saat ini.** BetterLyrics, Lyricify, LyricsX, dan Apple Sing menang di kustomisasi, offset, duet, dan kartu. NotchLyrics punya bentuk unik (notch/Touch Bar/overlay) sehingga `EDGE-07/08/09/10/13` bernilai tinggi, tetapi runtime hanya boleh diklaim setelah diuji.
+5. **Interoperabilitas mengalahkan duplikasi.** LRCLIB sudah menjadi sumber klien dan kini mendukung word-sync (`lyricsfile`, `hasWordSync`). Tambahkan adapter (`EDGE-14`) sambil tetap mempertahankan fallback; jangan menyalin konten tanpa lisensi.
+6. **Local-first + privasi adalah moat.** Kompetitor besar cloud/closed; "Lirik Saya" tanpa login dan tanpa unggah audio (`D-11`, `CLIENT-05/06`) harus tetap gratis dan tidak dikunci oleh akun.
+
+### 19.5 Rekomendasi berprioritas
+
+| Urutan | Rekomendasi | Requirement | Fase | Alasan & kriteria sukses |
+|---|---|---|---|---|
+| 1 | **Selesaikan fondasi sync & kontrak sebelum fitur kompetitif.** Akurasi word-level dijadikan janji utama produk. | `SYNC-01..05`, `CONTRACT-01..03`, `CLIENT-01..04` | P0–P3 (MUST v1.0) | Word-level sudah standar pasar; tanpa tokenisasi CJK, sintesis cache, dan `hasWordTimings` yang konsisten, fitur lain kehilangan kepercayaan. Gate: test + fixture lulus, bukan klaim |
+| 2 | **Kepercayaan ala wiki:** metadata/badge kualitas, konflik edit `409`, `recent-changes`, rollback moderator, laporan timing terstruktur. | `EDGE-01`, `EDGE-03`, `EDGE-04`, `EDGE-05`; dukung `MOD-04`, `MOD-08` | P4 (SHOULD) | Mengungguli LRCLIB (API murni) dan Genius (tidak sync-first) lewat kurasi terukur; melindungi `trusted` auto-publish dari vandalisme |
+| 3 | **Kedalaman multibahasa:** siklus terjemahan/romaji + pencarian romaji/alias. | `EDGE-02`, `EDGE-06`; melengkapi `EDIT-05`, `WEB-02` | P4 (SHOULD) | Parity dengan Musixmatch/Genius; memanfaatkan skema yang sudah ada; terjemahan tidak basi saat base berubah |
+| 4 | **Rasa desktop:** preset tampilan, duet/multi-vokal + terjemahan sinkron, offset manual per track, syllable Latin opsional. | `EDGE-07`, `EDGE-08`, `EDGE-09`, `EDGE-13`; melengkapi `CLIENT-05/06`, `CORE-02` | P5 (SHOULD/COULD) | Menjawab BetterLyrics, Lyricify, LyricsX, Apple Sing; mempertahankan keunggulan local-first |
+| 5 | **Distribusi & penemuan:** kartu lirik/embed, hub artis/album/bahasa, statistik publik. | `EDGE-10`, `EDGE-11`, `EDGE-12`; dukung `WEB-06` | P5 (COULD) | Akuisisi lewat SEO/berbagi dan transparansi; wajib review legal untuk kutipan & atribusi |
+| 6 | **Interop LRCLIB:** adopsi `lyricsfile`/`hasWordSync` sebagai sumber, bukan pesaing yang disalin. | `EDGE-14`; koordinasi `SYNC-06` | P5 (SHOULD) | LRCLIB sudah dipakai klien dan bergerak ke word-sync; adapter menjaga coverage tanpa menyalin konten |
+
+> Rekomendasi 2–6 tidak mengubah gate `v3.0.0`. Bila kapasitas terbatas, kerjakan setelah `v3.0.0` dan catat di PR; owner dapat mempromosikan salah satu menjadi MUST lewat revisi PRD berikutnya.
+
+### 19.6 Metrik keberhasilan kompetitif (usulan, ditinjau setelah 90 hari)
+
+| Metrik | Definisi | Target usulan |
+|---|---|---|
+| Kelengkapan multibahasa | % lirik published berbahasa non-Inggris dengan ≥1 terjemahan published atau romaji | ≥30% |
+| Laporan timing valid | % lirik published yang menerima ≥1 laporan `wrong_timing` valid per 30 hari | <2% |
+| Rollback vandalisme | Waktu dari laporan pelanggaran terverifikasi ke rollback/arsip | median <1 jam pada jam moderator; 100% <72 jam (selaras D-08) |
+| Kontributor berulang | % kontributor beta yang membuat ≥2 kontribusi approved dalam 30 hari | ≥25% |
+| Kualitas API | p95 lookup komunitas cached/uncached; error rate 5xx | <300 ms / <500 ms; <0.5% (selaras §12) |
+
+> Metrik ini adalah target usulan, bukan komitmen MUST baru. Definisi pengukuran harus memakai data server-side agregat tanpa PII; jangan menambah tracking pribadi ke klien.
+
+### 19.7 Yang tidak direkomendasikan (tetap Non-Goals §3.2)
+
+- Mengejar ukuran katalog lewat lisensi berbayar/akuisisi katalog Musixmatch/Apple atau hosting/streaming musik.
+- Menghapus vokal (vocal separation), ASR/transkripsi otomatis paksa, atau upload audio pengguna.
+- Scraping endpoint tertutup atau menyalin lirik dari kompetitor tanpa lisensi; mengabaikan alur takedown.
+- API publik berbayar atau rate limit yang menghalangi klien komunitas; API baca publik tetap tanpa API key dengan batas wajar.
+- Jejaring sosial umum (feed pribadi, DM), aplikasi mobile native, iklan/monetisasi.
+- Mengunci "Lirik Saya" di balik akun; override lokal harus tetap bekerja tanpa login.
+- Mengklaim paritas macOS/Tauri/Linux tanpa verifikasi runtime sesuai §15.
+
+### 19.8 Status revisi
+
+Revisi 1.1 adalah **perubahan dokumen saja**: belum ada implementasi `EDGE-*`, belum ada perubahan kode, versi, CI, atau rilis. Semua requirement `EDGE-*` berstatus usulan berprioritas (SHOULD/COULD) dan mengikuti protokol §14 serta Definition of Done §18 saat diimplementasikan.
+
+---
+
+## 20. Lampiran
+
+### 20.1 Glosarium
 - **Word timing**: timestamp mulai + durasi per kata/frasa di dalam baris lirik.
 - **Backing vocal**: lirik/echo latar; memiliki window waktu sendiri (suffix/unison).
 - **Pre-moderation**: konten harus disetujui sebelum tampil publik.
@@ -722,11 +849,17 @@ Sebuah task dinyatakan selesai hanya jika:
 - **Lookup**: endpoint klien untuk mencari lirik berdasarkan metadata track yang sedang diputar.
 - **Fingerprint track**: hash ternormalisasi artist+title+variant untuk deduplikasi.
 - **ABI v2**: versi antarmuka FFI Rust core yang membawa field word timing/backing.
+- **Recent changes**: umpan publik revisi lirik yang baru published (tanpa PII), dipakai untuk transparansi dan anti-vandalisme.
+- **Rollback**: aksi moderator mengembalikan lirik ke revisi published sebelumnya dengan membuat revisi baru ber-audit; histori tidak dihapus.
+- **Lyricsfile**: format YAML LRCLIB; `lines[].words` menandai word timing (`hasWordSync`).
+- **If-Match / `baseRevisionId`**: mekanisme konkurensi optimistis agar dua editor tidak saling menimpa.
+- **`EDGE-*`**: requirement peningkatan daya saing (revisi 1.1), SHOULD/COULD, tidak memblokir gate `v3.0.0`.
 
-### 19.2 Requirement ID index
-`SYNC` (7), `CONTRACT` (3), `WEB` (9), `EDIT` (13), `MOD` (9), `COM` (9), `API` (11), `CLIENT` (11), `CORE` (5), `TAURI` (2), `REL` (5), `OPS` (5). Setiap PR wajib merujuk minimal satu ID.
+### 20.2 Requirement ID index
+`SYNC` (7), `CONTRACT` (3), `WEB` (9), `EDIT` (13), `MOD` (9), `COM` (9), `API` (11), `CLIENT` (11), `CORE` (5), `TAURI` (2), `REL` (5), `OPS` (5), `EDGE` (14). Total 103 ID. Setiap PR wajib merujuk minimal satu ID.
 
-### 19.3 Riwayat dokumen
+### 20.3 Riwayat dokumen
 | Versi | Tanggal | Perubahan |
 |---|---|---|
 | 1.0 | 2026-12-19 | Versi FINAL pertama: analisa repo, kualitas sync, komunitas lirik (akun, editor, posting, moderasi, API), integrasi klien, lirik lokal, Rust/Tauri, rilis & launch checklist |
+| 1.1 | 2026-12-19 | Revisi aditif kompetitif: §7.11 `EDGE-01..14`, §19 analisis kompetitor (LRCLIB, Musixmatch, Apple Music Sing, Spotify, Lyricify, BetterLyrics, LyricsX, Genius) + rekomendasi & metrik; endpoint `recent-changes`, field kualitas aditif, aturan konflik `409`, task P4.8/P5.6, rute web baru; target rilis & MUST tidak berubah |
