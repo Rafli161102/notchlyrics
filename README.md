@@ -78,6 +78,7 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 ├── VocalAutoSyncEngine+Alignment.swift # Offset alignment scoring, BPM & tempo scaling
 ├── VocalAutoSyncEngine+DSP.swift    # CoreAudio DSP internals (biquads, ring buffer, IOProc)
 ├── build.sh                         # macOS reproducible compiler (--install, --universal, --package)
+├── PRD.md                           # Final product requirements: sync quality, NotchLyrics Community, roadmap, AI-agent protocol
 ├── notarize.sh                      # Apple Developer ID notarization & stapling helper
 ├── Info.plist                       # App metadata & privacy usage descriptions
 ├── .github/workflows/               # Cross-platform CI build & tagged release automation
