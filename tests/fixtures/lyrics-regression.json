@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "ja-kana",
+      "language": "ja",
+      "lrc": "[00:00.00]君がひとり\n[00:03.00]夜空を見上げて",
+      "expectedLines": [
+        { "timeMs": 0, "text": "君がひとり", "minimumWords": 3 },
+        { "timeMs": 3000, "text": "夜空を見上げて", "minimumWords": 3 }
+      ]
+    },
+    {
+      "id": "ko-hangul",
+      "language": "ko",
+      "lrc": "[00:00.00]사랑해요\n[00:03.00]괜찮아",
+      "expectedLines": [
+        { "timeMs": 0, "text": "사랑해요", "minimumWords": 3 },
+        { "timeMs": 3000, "text": "괜찮아", "minimumWords": 3 }
+      ]
+    },
+    {
+      "id": "zh-hanzi",
+      "language": "zh-Hans",
+      "lrc": "[00:00.00]月光照亮\n[00:03.00]星河入梦",
+      "expectedLines": [
+        { "timeMs": 0, "text": "月光照亮", "minimumWords": 3 },
+        { "timeMs": 3000, "text": "星河入梦", "minimumWords": 3 }
+      ]
+    },
+    {
+      "id": "id-spaced-latin",
+      "language": "id",
+      "lrc": "[00:00.00]aku ingin pulang\n[00:03.00]di jalan yang sama",
+      "expectedLines": [
+        { "timeMs": 0, "text": "aku ingin pulang", "minimumWords": 3 },
+        { "timeMs": 3000, "text": "di jalan yang sama", "minimumWords": 4 }
+      ]
+    },
+    {
+      "id": "en-spaced-latin",
+      "language": "en",
+      "lrc": "[00:00.00]hello world\n[00:03.00]keep moving forward",
+      "expectedLines": [
+        { "timeMs": 0, "text": "hello world", "minimumWords": 2 },
+        { "timeMs": 3000, "text": "keep moving forward", "minimumWords": 3 }
+      ]
+    }
+  ]
+}

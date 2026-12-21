@@ -1,7 +1,7 @@
 //! Kugou source: keyword search, download base64 LRC (UTF-8 / GB18030).
 
-use crate::lrc::parse_lrc;
-use crate::romanizer::lines_with_romaji;
+use crate::lrc::parse_lrc_detailed;
+use crate::romanizer::detailed_lines_with_romaji;
 use crate::types::ParsedTrack;
 
 /// Decode Kugou's base64 LRC payload (UTF-8, falling back to GB18030).
@@ -13,7 +13,11 @@ fn decode_kugou_content(encoded: &str) -> String {
     };
     match String::from_utf8(bytes.clone()) {
         Ok(s) => s.trim_start_matches('\u{feff}').to_string(),
-        Err(_) => encoding_rs::GB18030.decode(&bytes).0.trim_start_matches('\u{feff}').to_string(),
+        Err(_) => encoding_rs::GB18030
+            .decode(&bytes)
+            .0
+            .trim_start_matches('\u{feff}')
+            .to_string(),
     }
 }
 
@@ -32,7 +36,13 @@ pub(crate) fn fetch_kugou(
     for kw in keywords.iter() {
         let search: serde_json::Value = match client
             .get("https://lyrics.kugou.com/search")
-            .query(&[("ver", "1"), ("man", "yes"), ("client", "pc"), ("keyword", kw), ("duration", "0")])
+            .query(&[
+                ("ver", "1"),
+                ("man", "yes"),
+                ("client", "pc"),
+                ("keyword", kw),
+                ("duration", "0"),
+            ])
             .header("User-Agent", "Mozilla/5.0")
             .send()
             .and_then(|r| r.json())
@@ -40,7 +50,9 @@ pub(crate) fn fetch_kugou(
             Ok(v) => v,
             Err(_) => continue,
         };
-        let Some(cands) = search.get("candidates").and_then(|c| c.as_array()) else { continue };
+        let Some(cands) = search.get("candidates").and_then(|c| c.as_array()) else {
+            continue;
+        };
         for item in cands.iter().take(2) {
             let id_str = match item.get("id") {
                 Some(serde_json::Value::Number(n)) => n.to_string(),
@@ -68,16 +80,26 @@ pub(crate) fn fetch_kugou(
                 Ok(v) => v,
                 Err(_) => continue,
             };
-            let Some(content) = dl.get("content").and_then(|v| v.as_str()) else { continue };
+            let Some(content) = dl.get("content").and_then(|v| v.as_str()) else {
+                continue;
+            };
             let raw = decode_kugou_content(content);
-            let parsed = parse_lrc(&raw);
+            let parsed = parse_lrc_detailed(&raw);
             if parsed.is_empty() {
                 continue;
             }
             return Some(ParsedTrack {
-                title: item.get("song").and_then(|v| v.as_str()).unwrap_or(title).to_string(),
-                artist: item.get("singer").and_then(|v| v.as_str()).unwrap_or(artist).to_string(),
-                lines: lines_with_romaji(parsed),
+                title: item
+                    .get("song")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(title)
+                    .to_string(),
+                artist: item
+                    .get("singer")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(artist)
+                    .to_string(),
+                lines: detailed_lines_with_romaji(parsed),
             });
         }
     }
@@ -106,8 +128,15 @@ mod tests {
     #[test]
     #[ignore = "requires network access to lyrics.kugou.com"]
     fn test_fetch_kugou_live() {
-        let track = fetch_kugou(&live_client(), "YOASOBI", "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}");
-        assert!(track.is_some(), "Kugou should return lyrics for a known track");
+        let track = fetch_kugou(
+            &live_client(),
+            "YOASOBI",
+            "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}",
+        );
+        assert!(
+            track.is_some(),
+            "Kugou should return lyrics for a known track"
+        );
         assert!(!track.unwrap().lines.is_empty());
     }
 }

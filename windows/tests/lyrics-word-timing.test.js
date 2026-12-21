@@ -1,7 +1,10 @@
 'use strict';
 
 const assert = require('assert');
-const { synthesizeWordTimings, weightedUnits } = require('../engine/timing');
+const fs = require('fs');
+const path = require('path');
+const { parseLRC } = require('../engine/parsers');
+const { synthesizeWordTimings, buildWeightedWords, weightedUnits } = require('../engine/timing');
 
 let checks = 0;
 function check(cond, name) { checks++; assert(cond, name); }
@@ -74,6 +77,75 @@ check(single[0].words.length > 0 && single[0].words[0].time === 5, 'single line 
 
 // 9) CJK characters weigh more than latin ones (syllable-ish cost).
 check(weightedUnits('ああ') > weightedUnits('aa'), 'CJK weighs more than latin');
+for (const [language, text] of [
+  ['Japanese', '君がひとり'],
+  ['Japanese', '夜空を見上げて'],
+  ['Korean', '사랑해요'],
+  ['Chinese', '月光照亮']
+]) {
+  const words = buildWeightedWords(text, 0, 3);
+  check(words.length >= 3, `${language} text is split into CJK word units: ${text}`);
+  check(words.map((word) => word.text).join('') === text, `${language} CJK tokenization preserves text: ${text}`);
+  check(words.every((word, index) => index === 0 || word.time >= words[index - 1].time + words[index - 1].duration - 1e-9),
+    `${language} CJK timings are monotonic: ${text}`);
+}
+check(buildWeightedWords('hello world', 0, 2).length === 2, 'Latin words are not split into characters');
+
+const combinedBacking = synthesizeWordTimings([
+  {
+    time: 0,
+    endTime: 2,
+    backingTime: 2.2,
+    backingEndTime: 3.2,
+    mainText: 'Lead line',
+    backingText: 'echo line',
+    words: [
+      { time: 0, duration: 0.4, text: 'Lead ' },
+      { time: 0.5, duration: 0.4, text: 'line ' },
+      { time: 2.2, duration: 0.4, text: '(echo ' },
+      { time: 2.7, duration: 0.4, text: 'line)' }
+    ]
+  },
+  { time: 4, mainText: 'Next line' }
+])[0];
+check(combinedBacking.mainWords.map((word) => word.text).join('').trim() === 'Lead line',
+  'combined source words are partitioned into main words without mainWords');
+check(combinedBacking.backingWords.map((word) => word.text).join('').trim() === 'echo line',
+  'combined source words are partitioned into backing words');
+check(combinedBacking.mainWords.every((word) => word.time >= 0 && word.time + word.duration <= combinedBacking.endTime + 1e-9),
+  'partitioned main words remain within the main timing window');
+check(combinedBacking.backingWords.every((word) => word.time >= combinedBacking.backingTime &&
+  word.time + word.duration <= combinedBacking.backingEndTime + 1e-9),
+  'partitioned backing words remain within the backing timing window');
+
+const corpusPath = path.join(__dirname, '..', '..', 'tests', 'fixtures', 'lyrics-regression.json');
+const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+check(corpus.schemaVersion === 1 && corpus.cases.length >= 5, 'shared lyric regression corpus is available');
+for (const testCase of corpus.cases) {
+  const parsed = parseLRC(testCase.lrc);
+  const timed = synthesizeWordTimings(parsed);
+  check(parsed.length === testCase.expectedLines.length, `${testCase.id} parser line count`);
+  for (let index = 0; index < testCase.expectedLines.length; index++) {
+    const expected = testCase.expectedLines[index];
+    const actual = timed[index];
+    check(actual && Math.round(actual.time * 1000) === expected.timeMs && actual.mainText === expected.text,
+      `${testCase.id} preserves line text and millisecond start`);
+    check(actual && actual.words.length >= expected.minimumWords,
+      `${testCase.id} meets expected synthesized word count`);
+    if (actual) {
+      const nextLineTime = timed[index + 1] ? timed[index + 1].time : Infinity;
+      let previousEnd = actual.time;
+      for (const word of actual.words) {
+        check(word.time >= previousEnd - 1e-9, `${testCase.id} word timing is monotonic`);
+        check(word.time + word.duration <= actual.endTime + 1e-9,
+          `${testCase.id} word stays within line end`);
+        check(word.time + word.duration <= nextLineTime + 1e-9,
+          `${testCase.id} word does not cross the next line`);
+        previousEnd = word.time + word.duration;
+      }
+    }
+  }
+}
 
 // 10) Running twice is stable: existing words are kept.
 const twice = synthesizeWordTimings(plain);

@@ -1,14 +1,19 @@
 //! Kuwo source: JS-style search response parsing, candidate scoring,
 //! and lrclist mapping.
 
-use crate::romanizer::lines_with_romaji;
-use crate::types::ParsedTrack;
+use crate::romanizer::detailed_lines_with_romaji;
+use crate::types::{CoreLineV2, ParsedTrack};
 
 fn parse_kuwo_lrclist(list: &serde_json::Value) -> Vec<(i64, String)> {
     let mut out = Vec::new();
     if let Some(arr) = list.as_array() {
         for (i, item) in arr.iter().enumerate() {
-            let txt = item.get("lineLyric").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            let txt = item
+                .get("lineLyric")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
             // Kuwo returns `time` as a JSON string ("5.34") at least as often as a number.
             let t = match item.get("time") {
                 Some(serde_json::Value::Number(n)) => n.as_f64().unwrap_or(-1.0),
@@ -51,7 +56,8 @@ fn kuwo_read_field(chunk: &str, key: &str) -> String {
                 let mut got: Option<usize> = None;
                 while let Some(rel) = chunk[from..].find(key) {
                     let idx = from + rel;
-                    let before_ok = idx == 0 || matches!(bytes[idx - 1], b'{' | b',' | b' ' | b'\t');
+                    let before_ok =
+                        idx == 0 || matches!(bytes[idx - 1], b'{' | b',' | b' ' | b'\t');
                     if before_ok {
                         got = Some(idx + key.len());
                         break;
@@ -71,7 +77,9 @@ fn kuwo_read_field(chunk: &str, key: &str) -> String {
         .or_else(|| rest.strip_prefix('"'))
         .map(|r| r.trim_start())
         .unwrap_or(rest);
-    let Some(after_colon) = rest.strip_prefix(':') else { return String::new() };
+    let Some(after_colon) = rest.strip_prefix(':') else {
+        return String::new();
+    };
     let v = after_colon.trim_start();
     if v.starts_with('\'') || v.starts_with('"') {
         let q = v.chars().next().unwrap();
@@ -111,9 +119,11 @@ fn parse_kuwo_search_body(body: &str) -> Vec<(String, String, String)> {
                 }
                 out.push((
                     rid.to_string(),
-                    item.get("SONGNAME").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                    item
-                        .get("ARTIST")
+                    item.get("SONGNAME")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string(),
+                    item.get("ARTIST")
                         .and_then(|v| v.as_str())
                         .unwrap_or("")
                         .replace('&', ", "),
@@ -129,7 +139,9 @@ fn parse_kuwo_search_body(body: &str) -> Vec<(String, String, String)> {
     let mut cursor = 0usize;
     while let Some(open_rel) = body[cursor..].find('{') {
         let open = cursor + open_rel;
-        let Some(close_rel) = body[open..].find('}') else { break };
+        let Some(close_rel) = body[open..].find('}') else {
+            break;
+        };
         let chunk = &body[open..open + close_rel + 1];
         cursor = open + close_rel + 1;
         if !chunk.contains("MUSICRID") {
@@ -202,7 +214,9 @@ pub(crate) fn fetch_kuwo(
     if cands.is_empty() {
         return None;
     }
-    cands.sort_by_key(|(_, song, singer)| std::cmp::Reverse(kuwo_score(song, singer, title, artist)));
+    cands.sort_by_key(|(_, song, singer)| {
+        std::cmp::Reverse(kuwo_score(song, singer, title, artist))
+    });
     for (rid, song, singer) in cands.into_iter().take(3) {
         let payload: serde_json::Value = match client
             .get("https://m.kuwo.cn/newh5/singles/songinfoandlrc")
@@ -217,15 +231,30 @@ pub(crate) fn fetch_kuwo(
             Ok(v) => v,
             Err(_) => continue,
         };
-        let Some(lrclist) = payload.get("data").and_then(|d| d.get("lrclist")) else { continue };
+        let Some(lrclist) = payload.get("data").and_then(|d| d.get("lrclist")) else {
+            continue;
+        };
         let parsed = parse_kuwo_lrclist(lrclist);
         if parsed.is_empty() {
             continue;
         }
         return Some(ParsedTrack {
-            title: if song.is_empty() { title.to_string() } else { song },
-            artist: if singer.is_empty() { artist.to_string() } else { singer },
-            lines: lines_with_romaji(parsed),
+            title: if song.is_empty() {
+                title.to_string()
+            } else {
+                song
+            },
+            artist: if singer.is_empty() {
+                artist.to_string()
+            } else {
+                singer
+            },
+            lines: detailed_lines_with_romaji(
+                parsed
+                    .into_iter()
+                    .map(|(start_ms, text)| CoreLineV2::new(start_ms, text, String::new()))
+                    .collect(),
+            ),
         });
     }
     None
@@ -245,7 +274,13 @@ mod tests {
             {"time": 3.0, "lineLyric": ""}
         ]);
         let parsed = parse_kuwo_lrclist(&list);
-        assert_eq!(parsed, vec![(1500, "Hello".to_string()), (2500, "StringTime".to_string())]);
+        assert_eq!(
+            parsed,
+            vec![
+                (1500, "Hello".to_string()),
+                (2500, "StringTime".to_string())
+            ]
+        );
     }
 
     #[test]
@@ -253,14 +288,28 @@ mod tests {
         let body = "{'abslist':[{'MUSICRID':'MUSIC_12345','SONGNAME':'SongX','ARTIST':'Singer&nbsp;Y','DURATION':'200'}]}";
         let out = parse_kuwo_search_body(body);
         assert_eq!(out.len(), 1);
-        assert_eq!(out[0], ("12345".to_string(), "SongX".to_string(), "Singer Y".to_string()));
+        assert_eq!(
+            out[0],
+            (
+                "12345".to_string(),
+                "SongX".to_string(),
+                "Singer Y".to_string()
+            )
+        );
     }
 
     #[test]
     #[ignore = "requires network access to kuwo.cn"]
     fn test_fetch_kuwo_live() {
-        let track = fetch_kuwo(&live_client(), "YOASOBI", "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}");
-        assert!(track.is_some(), "Kuwo should return lyrics for a known track");
+        let track = fetch_kuwo(
+            &live_client(),
+            "YOASOBI",
+            "\u{591c}\u{306b}\u{99c6}\u{3051}\u{308b}",
+        );
+        assert!(
+            track.is_some(),
+            "Kuwo should return lyrics for a known track"
+        );
         assert!(!track.unwrap().lines.is_empty());
     }
 }

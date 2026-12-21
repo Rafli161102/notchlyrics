@@ -1,7 +1,8 @@
 //! LRCLIB source: search first, prefer synced lyrics, fall back to plain.
 
-use crate::lrc::{parse_lrc, plain_lines};
-use crate::romanizer::lines_with_romaji;
+use crate::lrc::{parse_lrc_detailed, plain_lines};
+use crate::romanizer::detailed_lines_with_romaji;
+use crate::types::CoreLineV2;
 use crate::types::ParsedTrack;
 
 /// One entry from the LRCLIB `/api/search` JSON response.
@@ -29,22 +30,40 @@ pub(crate) fn fetch_lrclib(
     let entries: Vec<LrcLibEntry> = response.json().ok()?;
     let entry = entries
         .iter()
-        .find(|e| e.synced_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+        .find(|e| {
+            e.synced_lyrics
+                .as_deref()
+                .map(|s| !s.trim().is_empty())
+                .unwrap_or(false)
+        })
         .or_else(|| {
-            entries
-                .iter()
-                .find(|e| e.plain_lyrics.as_deref().map(|s| !s.trim().is_empty()).unwrap_or(false))
+            entries.iter().find(|e| {
+                e.plain_lyrics
+                    .as_deref()
+                    .map(|s| !s.trim().is_empty())
+                    .unwrap_or(false)
+            })
         })?;
     let parsed = match entry.synced_lyrics.as_deref() {
-        Some(synced) if !synced.trim().is_empty() => parse_lrc(synced),
-        _ => entry.plain_lyrics.as_deref().map(plain_lines).unwrap_or_default(),
+        Some(synced) if !synced.trim().is_empty() => parse_lrc_detailed(synced),
+        _ => entry
+            .plain_lyrics
+            .as_deref()
+            .map(plain_lines)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(start_ms, text)| CoreLineV2::new(start_ms, text, String::new()))
+            .collect(),
     };
     if parsed.is_empty() {
         return None;
     }
     Some(ParsedTrack {
         title: entry.name.clone().unwrap_or_else(|| title.to_string()),
-        artist: entry.artist_name.clone().unwrap_or_else(|| artist.to_string()),
-        lines: lines_with_romaji(parsed),
+        artist: entry
+            .artist_name
+            .clone()
+            .unwrap_or_else(|| artist.to_string()),
+        lines: detailed_lines_with_romaji(parsed),
     })
 }

@@ -3,6 +3,7 @@
 
 use crate::kamus::ja_kana::{kana_syllable, normalize_kana};
 use crate::kamus::{self, KanjiLanguage};
+use crate::types::CoreLineV2;
 
 /// Whether `c` belongs to a kana block (hiragana, katakana, halfwidth
 /// katakana or kana phonetic extensions). The prolonged sound mark `ー`
@@ -39,15 +40,12 @@ pub(crate) fn romaji_for(text: &str) -> String {
     }
 }
 
-/// Attach romanized text to each parsed line.
-pub(crate) fn lines_with_romaji(parsed: Vec<(i64, String)>) -> Vec<(i64, String, String)> {
-    parsed
-        .into_iter()
-        .map(|(ms, text)| {
-            let romaji = romaji_for(&text);
-            (ms, text, romaji)
-        })
-        .collect()
+/// Attach romanized text to enriched lyric lines without discarding word timing.
+pub(crate) fn detailed_lines_with_romaji(mut lines: Vec<CoreLineV2>) -> Vec<CoreLineV2> {
+    for line in &mut lines {
+        line.romaji = romaji_for(&line.text);
+    }
+    lines
 }
 
 /// Internal Japanese romanization logic.
@@ -66,8 +64,7 @@ pub(crate) fn romanize_japanese_str(s: &str) -> String {
     let mut i = 0;
     while i < chars.len() {
         // Curated kanji words win over per-kana fallback.
-        if let Some((reading, consumed)) =
-            kamus::longest_match(KanjiLanguage::Japanese, &chars, i)
+        if let Some((reading, consumed)) = kamus::longest_match(KanjiLanguage::Japanese, &chars, i)
         {
             result.push_str(reading);
             i += consumed;
@@ -82,12 +79,20 @@ pub(crate) fn romanize_japanese_str(s: &str) -> String {
         // Topic particle wa after a kanji, at the end of a phrase, or before
         // a non-kana character; otherwise the kana starts a word (はな -> hana).
         if norm == 'は' {
-            result.push_str(if prev_is_kanji || !next_is_kana { "wa" } else { "ha" });
+            result.push_str(if prev_is_kanji || !next_is_kana {
+                "wa"
+            } else {
+                "ha"
+            });
             i += 1;
             continue;
         }
         if norm == 'へ' {
-            result.push_str(if prev_is_kanji || !next_is_kana { "e" } else { "he" });
+            result.push_str(if prev_is_kanji || !next_is_kana {
+                "e"
+            } else {
+                "he"
+            });
             i += 1;
             continue;
         }
@@ -145,9 +150,7 @@ pub(crate) fn romanize_korean_str(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 2);
     let mut i = 0;
     while i < chars.len() {
-        if let Some((reading, consumed)) =
-            kamus::longest_match(KanjiLanguage::Korean, &chars, i)
-        {
+        if let Some((reading, consumed)) = kamus::longest_match(KanjiLanguage::Korean, &chars, i) {
             out.push_str(reading);
             i += consumed;
             continue;
@@ -184,9 +187,7 @@ pub(crate) fn romanize_mandarin_str(s: &str) -> String {
     let mut out = String::new();
     let mut i = 0;
     while i < chars.len() {
-        if let Some((reading, consumed)) =
-            kamus::longest_match(KanjiLanguage::Chinese, &chars, i)
-        {
+        if let Some((reading, consumed)) = kamus::longest_match(KanjiLanguage::Chinese, &chars, i) {
             push_syllable(&mut out, reading);
             i += consumed;
             continue;
@@ -207,16 +208,28 @@ mod tests {
 
     #[test]
     fn test_romanize_korean_rr() {
-        assert_eq!(romanize_korean_str("\u{c548}\u{b155}\u{d558}\u{c138}\u{c694}"), "annyeonghaseyo");
-        assert_eq!(romanize_korean_str("\u{c0ac}\u{b791}\u{d574}\u{c694}"), "saranghaeyo");
+        assert_eq!(
+            romanize_korean_str("\u{c548}\u{b155}\u{d558}\u{c138}\u{c694}"),
+            "annyeonghaseyo"
+        );
+        assert_eq!(
+            romanize_korean_str("\u{c0ac}\u{b791}\u{d574}\u{c694}"),
+            "saranghaeyo"
+        );
         assert_eq!(romanize_korean_str("\u{b178}\u{b798}"), "norae");
     }
 
     #[test]
     fn test_romanize_mandarin_pinyin() {
         let out = romanize_mandarin_str("\u{4f60}\u{597d}");
-        assert!(out.contains("ni"), "expected pinyin tone-less 'ni' in {out:?}");
-        assert!(out.contains("hao"), "expected pinyin tone-less 'hao' in {out:?}");
+        assert!(
+            out.contains("ni"),
+            "expected pinyin tone-less 'ni' in {out:?}"
+        );
+        assert!(
+            out.contains("hao"),
+            "expected pinyin tone-less 'hao' in {out:?}"
+        );
     }
 
     #[test]

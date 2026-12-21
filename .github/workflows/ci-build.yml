@@ -35,6 +35,14 @@ jobs:
           cd windows
           npm test
 
+  core-rust-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust core tests
+        run: cargo test --manifest-path core/Cargo.toml
+
   windows-package:
     runs-on: windows-latest
     needs: windows-engine-tests
@@ -49,7 +57,7 @@ jobs:
       - name: Install Windows desktop dependencies & package x64/ARM64 targets
         run: |
           cd windows
-          npm install
+          npm ci
           npm run dist:win
       - name: Verify packaged targets, app.asar runtime files & .exe outputs
         shell: pwsh

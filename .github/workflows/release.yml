@@ -56,6 +56,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - name: Run Swift and Rust core tests
+        run: |
+          ./tests/run.sh
+          cargo test --manifest-path core/Cargo.toml
       - name: Build Universal macOS archive
         run: ./build.sh --universal --package
       - uses: actions/upload-artifact@v6

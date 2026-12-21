@@ -20,6 +20,19 @@ typedef struct {
 } TrackResult;
 
 /**
+ * Version-2 ABI result. The caller sets `struct_size` to sizeof(TrackResultV2)
+ * before calling fetch_lyrics_v2. `json` is an owned UTF-8 JSON string
+ * containing the enriched version-2 track model; release it with
+ * free_track_result_v2.
+ */
+typedef struct {
+    uint32_t struct_size;
+    uint32_t abi_version;
+    const char *json;
+    int32_t status;
+} TrackResultV2;
+
+/**
  * Fetch lyrics for the given artist and title.
  *
  * This function calls external lyrics APIs (LRCLIB, NetEase, Kugou, Kuwo)
@@ -38,6 +51,14 @@ typedef struct {
 int32_t fetch_lyrics(const char *artist, const char *title, TrackResult *out);
 
 /**
+ * Fetch enriched lyrics using the additive version-2 JSON contract.
+ * The caller must initialize out->struct_size to sizeof(TrackResultV2).
+ * Returns 0 on success, 1 when no lyrics are found, -1 for invalid arguments,
+ * -2 when the caller's struct is too small, or -3 for serialization failure.
+ */
+int32_t fetch_lyrics_v2(const char *artist, const char *title, TrackResultV2 *out);
+
+/**
  * Free a TrackResult previously allocated by fetch_lyrics.
  *
  * @param result Pointer to a TrackResult struct allocated by fetch_lyrics.
@@ -50,6 +71,12 @@ void free_track_result(TrackResult *result);
  * The returned pointer refers to static storage and must NOT be freed.
  */
 const char *notchlyrics_core_version(void);
+
+/** Numeric version for the FFI contract, currently 2. */
+uint32_t notchlyrics_core_abi_version(void);
+
+/** Free the payload allocated by fetch_lyrics_v2. */
+void free_track_result_v2(TrackResultV2 *result);
 
 /**
  * Free a string allocated by a romanizer FFI function

@@ -1,16 +1,26 @@
 //! NetEase Cloud Music source: search + lyric endpoint (YRC preferred, LRC fallback).
 
-use crate::lrc::{parse_lrc, parse_yrc};
+use crate::lrc::{parse_lrc, parse_lrc_detailed, parse_yrc_detailed};
 use crate::romanizer::romaji_for;
-use crate::types::ParsedTrack;
+use crate::types::{CoreLineV2, ParsedTrack};
 
 /// Extract (id, name, artist) triples from a NetEase search response.
 fn netease_songs(search: &serde_json::Value) -> Vec<(i64, String, String)> {
     let mut out = Vec::new();
-    if let Some(songs) = search.get("result").and_then(|r| r.get("songs")).and_then(|s| s.as_array()) {
+    if let Some(songs) = search
+        .get("result")
+        .and_then(|r| r.get("songs"))
+        .and_then(|s| s.as_array())
+    {
         for song in songs {
-            let Some(id) = song.get("id").and_then(|v| v.as_i64()) else { continue };
-            let name = song.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let Some(id) = song.get("id").and_then(|v| v.as_i64()) else {
+                continue;
+            };
+            let name = song
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             let artist = song
                 .get("artists")
                 .and_then(|a| a.as_array())
@@ -61,39 +71,68 @@ pub(crate) fn fetch_netease(
         };
         let roma_lines: Vec<(i64, String)> = ["romalrc", "romanlrc", "roma"]
             .iter()
-            .find_map(|k| payload.get(*k).and_then(|o| o.get("lyric")).and_then(|v| v.as_str()))
+            .find_map(|k| {
+                payload
+                    .get(*k)
+                    .and_then(|o| o.get("lyric"))
+                    .and_then(|v| v.as_str())
+            })
             .map(parse_lrc)
             .unwrap_or_default();
-        let attach = |parsed: Vec<(i64, String)>| -> Vec<(i64, String, String)> {
+        let attach = |parsed: Vec<CoreLineV2>| -> Vec<CoreLineV2> {
             parsed
                 .into_iter()
-                .map(|(ms, text)| {
-                    let romaji = roma_lines
+                .map(|mut line| {
+                    line.romaji = roma_lines
                         .iter()
-                        .min_by_key(|(t, _)| (*t - ms).abs())
-                        .filter(|(t, _)| (*t - ms).abs() <= 600)
+                        .min_by_key(|(time, _)| (*time - line.start_ms).abs())
+                        .filter(|(time, _)| (*time - line.start_ms).abs() <= 600)
                         .map(|(_, s)| s.clone())
-                        .unwrap_or_else(|| romaji_for(&text));
-                    (ms, text, romaji)
+                        .unwrap_or_else(|| romaji_for(&line.text));
+                    line
                 })
                 .collect()
         };
-        if let Some(yrc) = payload.get("yrc").and_then(|o| o.get("lyric")).and_then(|v| v.as_str()) {
-            let parsed = parse_yrc(yrc);
+        if let Some(yrc) = payload
+            .get("yrc")
+            .and_then(|o| o.get("lyric"))
+            .and_then(|v| v.as_str())
+        {
+            let parsed = parse_yrc_detailed(yrc);
             if !parsed.is_empty() {
                 return Some(ParsedTrack {
-                    title: if name.is_empty() { title.to_string() } else { name },
-                    artist: if sartist.is_empty() { artist.to_string() } else { sartist },
+                    title: if name.is_empty() {
+                        title.to_string()
+                    } else {
+                        name
+                    },
+                    artist: if sartist.is_empty() {
+                        artist.to_string()
+                    } else {
+                        sartist
+                    },
                     lines: attach(parsed),
                 });
             }
         }
-        if let Some(lrc) = payload.get("lrc").and_then(|o| o.get("lyric")).and_then(|v| v.as_str()) {
-            let parsed = parse_lrc(lrc);
+        if let Some(lrc) = payload
+            .get("lrc")
+            .and_then(|o| o.get("lyric"))
+            .and_then(|v| v.as_str())
+        {
+            let parsed = parse_lrc_detailed(lrc);
             if !parsed.is_empty() {
                 return Some(ParsedTrack {
-                    title: if name.is_empty() { title.to_string() } else { name },
-                    artist: if sartist.is_empty() { artist.to_string() } else { sartist },
+                    title: if name.is_empty() {
+                        title.to_string()
+                    } else {
+                        name
+                    },
+                    artist: if sartist.is_empty() {
+                        artist.to_string()
+                    } else {
+                        sartist
+                    },
                     lines: attach(parsed),
                 });
             }
@@ -119,15 +158,24 @@ mod tests {
         });
         let songs = netease_songs(&json);
         assert_eq!(songs.len(), 2);
-        assert_eq!(songs[0], (123, "Song A".to_string(), "Artist A".to_string()));
-        assert_eq!(songs[1], (456, "Song B".to_string(), "Artist B".to_string()));
+        assert_eq!(
+            songs[0],
+            (123, "Song A".to_string(), "Artist A".to_string())
+        );
+        assert_eq!(
+            songs[1],
+            (456, "Song B".to_string(), "Artist B".to_string())
+        );
     }
 
     #[test]
     #[ignore = "requires network access to music.163.com"]
     fn test_fetch_netease_live() {
         let track = fetch_netease(&live_client(), "YOASOBI", "Yoru ni Kakeru");
-        assert!(track.is_some(), "NetEase should return lyrics for a known track");
+        assert!(
+            track.is_some(),
+            "NetEase should return lyrics for a known track"
+        );
         assert!(!track.unwrap().lines.is_empty());
     }
 }

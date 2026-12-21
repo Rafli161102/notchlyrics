@@ -1,0 +1,59 @@
+# Lyrics Engine Contract
+
+This contract describes the line and word timing shapes shared by the Windows
+JavaScript engine, the macOS Swift engine, and the Rust core. The fixture at
+`tests/fixtures/lyrics-regression.json` is the shared parser/synthesis regression
+corpus.
+
+## Time units
+
+- Rust core types and the C FFI use integer milliseconds (`i64`).
+- Swift lyric models and the Windows engine/renderer use seconds (`TimeInterval`
+  and JavaScript `Number`, respectively).
+- Convert only at an explicit adapter boundary: milliseconds to seconds by
+  dividing by 1000; seconds to milliseconds by rounding to the nearest integer.
+- Never infer units from the magnitude of a timestamp.
+
+## Line shape
+
+- `time` / `start_ms` is a non-negative line start.
+- Lines are ordered by nondecreasing start time; equal starts are allowed for
+  simultaneous vocals.
+- `mainText` / `text` is plain text, not markup.
+- `endTime` / `end_ms` is optional. When present it must be after the line start
+  and no later than the next strictly later line start. Equal-start rows may
+  represent simultaneous vocals and can have overlapping windows.
+- Empty LRC timestamps may define an instrumental-break boundary; they are not
+  rendered lyric lines.
+
+## Word and backing shape
+
+- A timed word has non-empty `text`, a non-negative start, and a positive
+  `duration`. Word starts are ordered and words in one vocal track do not
+  overlap.
+- Main words are represented by `words` or `mainWords`. `backingWords` and
+  `backingTime` / `backingEndTime` describe a separate backing-vocal window.
+- Word timing is either supplied by a source/parser or deterministically
+  synthesized from line-level timing. CJK text without spaces is tokenized into
+  character units for synthesis; Latin text remains tokenized by whitespace.
+- A line-level `endTime` does not replace individual word timing.
+
+## Timing metadata and adapters
+
+- `hasWordTimings` describes whether the selected result actually contains
+  word timing. It must be recomputed after synthesis and when normalizing a
+  legacy cache entry; a stale serialized flag is not authoritative.
+- JS and Swift renderers consume seconds. Rust's legacy `CoreLine` and C ABI v1
+  remain line-only for compatibility. `CoreLineV2`/`CoreTrackV2` and C ABI v2
+  expose millisecond word/backing timing; the Swift bridge detects v2 and falls
+  back to v1 when needed.
+- Parsers must preserve source text and stable line order. They may discard
+  metadata/credit rows, but must not silently reinterpret lyric text as HTML.
+
+## Shared regression corpus
+
+The fixture records canonical millisecond starts and expected text for Japanese,
+Korean, Chinese, Indonesian, and English examples. JS and Swift tests additionally
+assert synthesized word counts and timing bounds. Rust tests assert parser output,
+word-count floors, positive durations, a dense-line window bound, and focused
+Enhanced LRC, YRC, backing-vocal, and cache-migration cases.

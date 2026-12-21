@@ -3,6 +3,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { prepareCacheHit } = require('../engine/fetcher');
 const {
   cleanTitle,
   cleanArtist,
@@ -145,6 +146,34 @@ cache.save({ lines: lrc, sourceName: 'LRCLIB', referenceDuration: 210 }, 'k|a|21
 const reloaded = cache.load('k|a|210', 'k|a', 210);
 const hashBase = path.basename(cache._pathFor('k|a|210'), '.json');
 check(reloaded && reloaded.lines.length === 2, 'disk cache saves and reloads synced track');
+const legacyKey = buildTrackCacheKeys('Legacy Song', 'Legacy Artist', 180);
+const legacyCache = {
+  lines: [
+    { time: 0, mainText: '君がひとり' },
+    { time: 3, mainText: 'hello world' }
+  ],
+  sourceName: 'LRCLIB',
+  hasWordTimings: false,
+  referenceDuration: 180
+};
+cache.save(legacyCache, legacyKey.cacheKey, legacyKey.fuzzyKey);
+const legacyHit = cache.load(legacyKey.cacheKey, legacyKey.fuzzyKey, 180);
+const preparedLegacy = prepareCacheHit(cache, legacyHit, legacyKey.cacheKey, legacyKey.fuzzyKey);
+const migratedHit = cache.load(legacyKey.cacheKey, legacyKey.fuzzyKey, 180);
+check(preparedLegacy.lines.every((line) => line.words.length > 0),
+  'legacy cache hits synthesize missing word timings');
+check(preparedLegacy.hasWordTimings === true && migratedHit.hasWordTimings === true,
+  'hasWordTimings is corrected and persisted after cache synthesis');
+check(!Object.prototype.hasOwnProperty.call(legacyCache.lines[0], 'words'),
+  'cache synthesis does not mutate the loaded source object');
+const staleMetadata = {
+  lines: [{ time: 0, mainText: 'native', words: [{ time: 0, duration: 0.6, text: 'native' }] }],
+  sourceName: 'NetEase YRC',
+  hasWordTimings: false
+};
+cache.save(staleMetadata, 'stale-metadata', '');
+const preparedMetadata = prepareCacheHit(cache, cache.load('stale-metadata', '', 0), 'stale-metadata', '');
+check(preparedMetadata.hasWordTimings === true, 'cached hasWordTimings is corrected when words already exist');
 check(hashBase.length >= 32, 'disk cache uses >= 32 hex chars (128-bit SHA-256) key');
 fs.rmSync(tmpDir, { recursive: true, force: true });
 

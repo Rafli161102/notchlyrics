@@ -445,11 +445,8 @@ final class LyricsParserAndFetcher {
         }
     }
 
-    /// Optional Rust-core source: when the bundled dylib loads, race it
-    /// alongside the Swift fetchers. Line-level only (no word timings),
-    /// so its score stays below word-timed YRC hits; the existing
-    /// finalize path synthesizes word timings and romanization as usual.
-    /// When the library is absent this returns immediately with no batch.
+    /// Optional Rust-core source: use enriched ABI v2 when available and
+    /// retain a line-level fallback for older bundled dylibs.
     func fetchRustCoreCandidate(
         token: UUID,
         track: String,
@@ -463,15 +460,33 @@ final class LyricsParserAndFetcher {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             defer { completion() }
             guard let self = self, self.isTokenCurrent(token), !track.isEmpty else { return }
-            guard let loaded = RustCoreLoader.shared.fetchTrack(artist: artist, title: track), !loaded.lines.isEmpty else { return }
+            guard let loaded = RustCoreLoader.shared.fetchTrackV2(artist: artist, title: track), !loaded.lines.isEmpty else { return }
             let lines: [LyricLine] = loaded.lines.map { line in
                 LyricLine(
                     time: Double(line.startMs) / 1000.0,
                     endTime: Double(line.endMs) / 1000.0,
+                    backingTime: line.backingStartMs.map { Double($0) / 1000.0 },
+                    backingEndTime: line.backingEndMs.map { Double($0) / 1000.0 },
                     mainText: line.text,
-                    backingText: nil
+                    backingText: line.backingText,
+                    backingIsSuffix: line.backingIsSuffix,
+                    words: (line.mainWords.isEmpty ? line.words : line.mainWords).map {
+                        LyricWord(
+                            time: Double($0.startMs) / 1000.0,
+                            duration: Double($0.durationMs) / 1000.0,
+                            text: $0.text
+                        )
+                    },
+                    backingWords: line.backingWords.map {
+                        LyricWord(
+                            time: Double($0.startMs) / 1000.0,
+                            duration: Double($0.durationMs) / 1000.0,
+                            text: $0.text
+                        )
+                    }
                 )
             }
+            let hasWordTimings = lines.contains { !$0.words.isEmpty }
             var score = 40.0
             if loaded.title.caseInsensitiveCompare(expectedTitle) == .orderedSame { score += 20.0 }
             if loaded.artist.caseInsensitiveCompare(expectedArtist) == .orderedSame { score += 15.0 }
@@ -479,7 +494,7 @@ final class LyricsParserAndFetcher {
                 lines: lines,
                 sourceName: "RustCore",
                 isEstimated: false,
-                hasWordTimings: false,
+                hasWordTimings: hasWordTimings,
                 referenceDuration: targetDuration,
                 matchScore: score
             )

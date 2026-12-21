@@ -1,11 +1,21 @@
 # Rust Porting Milestones
 
-**Branch:** `rust-porting`  
-**Status:** Version 2.4.1; the macOS app bundles the Rust core via the Swift RustBridge, while the Windows/Linux Electron apps still use the JS engine; the Tauri shell remains a WIP parity layer
+**Baseline:** repository `main`, version 2.4.1 (reviewed 2026-12-21).
+**Status:** The macOS app bundles the Rust core via Swift RustBridge. Windows/Linux Electron still use the JS engine; Tauri remains an unshipped parity layer.
+
+## Phase 3 — Rust lyric timing and ABI v2
+
+**Implementation status:** CORE-01/02 and CORE-03 are implemented locally. Windows GNU validation: 48 Rust tests passed, 4 network tests ignored, 1 doctest passed; the optimized DLL builds and exports the v2 symbols. Tauri's 15 tests pass. macOS Swift compilation/CI is still required before marking the ABI bridge release-verified.
+
+- The existing `CoreLine`, `CoreTrack`, and C ABI v1 layouts remain unchanged. Enriched callers use `CoreLineV2`/`CoreTrackV2` and the additive JSON-envelope ABI.
+- LRC/Enhanced LRC and NetEase YRC parsers retain source word timing and backing metadata. The Rust synthesizer handles CJK per-character tokenization and fills timings for line-level/cache lyrics.
+- Cache v2 reads both legacy multi-entry maps and legacy single-entry JSON, defaulting new fields for older line records.
+- `fetch_lyrics_v2` reports an explicit numeric ABI version and validates the caller-provided struct size. `RustBridge.swift` uses v2 when available and adapts v1 results when loading an older dylib.
+- CORE-04/05 remain blocked until the community API foundation in P2.4 is implemented; no production endpoint is assumed.
 
 ---
 
-## M1: Core Fetcher & Parser (LRCLIB implemented; other sources TODO)
+## M1: Core Fetcher & Parser (multi-source implementation)
 **Status:** Rust code in `core/`; `fetch_lyrics` tries LRCLIB, NetEase (YRC/LRC + roma attach), Kugou (base64 LRC with GB18030 fallback), then Kuwo (lrclist with JS-style search parsing and candidate scoring). Kuwo's lyric endpoint intermittently returns 301 for a given IP, so Kuwo results can be flaky while the other sources are stable.
 - `core/Cargo.toml` — Dependencies: `reqwest` (blocking), `serde`, `serde_json`, `regex`, `unicode-segmentation`, `serde_urlencoded`
 - `core/src/` — module layout per function: `lib.rs` (crate root/re-exports), `types.rs`, `lrc.rs`, `fetcher/{mod,lrclib,netease,kugou,kuwo}.rs`, `romanizer/mod.rs`, `kamus/{mod,ja,zh,ko,ja_kana,ko_hangul}.rs`, `cache.rs`, `ffi.rs`
@@ -29,21 +39,21 @@
 ## M3: Full Engine & Performance ✅ (Code complete, build pipelines updated)
 **Status:** Build pipelines updated (optional Rust build); module completeness per M1/M2 status above.
 
-**Deliverables Completed:**
-- ✅ All modules from M1 & M2 coded and verified
-- ✅ `build.sh` updated with Rust core build section (OS detection: macOS/Darwin, Linux, Windows)
+**Implemented, with target verification still pending:**
+- Core modules from M1 & M2 exist; language coverage and integration remain partial
+- `build.sh` contains optional Rust core build paths for macOS, Linux, and Windows
   - macOS: `cargo build --release --target arm64-apple-macosx14.2` or `x86_64-apple-macosx14.2`
   - Linux: `cargo build --release --target x86_64-unknown-linux-gnu`
   - Windows: `cargo build --release --target x86_64-pc-windows-msvc`
   - DLL/cdylib copied to appropriate locations
-- ✅ `package.json` updated with `build:rust` script
+- `package.json` contains a `build:rust` script
   - `"build:rust": "cargo build --release --target x86_64-pc-windows-msvc"`
-- ✅ `notchlyrics/RustBridge.swift` created — Swift FFI bridge skeleton for macOS integration
+- `RustBridge.swift` provides the macOS FFI integration
   - FFI wrappers for all Rust functions (fetch, free, romanizers, cache manager)
   - Library load/unload functions: `loadRustCoreLibrary()`, `unloadRustCoreLibrary()`
   - Platform path helpers: `rustCoreLibraryPath()`
   - Example usage comments for integration in AppDelegate.swift
-- ✅ Milestone documentation updated with all file locations and build instructions
+- Milestone documentation records file locations and build instructions
 
 ---
 
@@ -53,14 +63,14 @@
 
 **Deliverables:**
 - Version 2.4.1: the macOS app bundles the Rust `.dylib`; the Swift fetcher races the Rust core as an additional source when the dylib loads (Windows/Linux Electron still use the JS engine)
-- ✅ macOS: `build.sh` bundles a universal Rust `.dylib` (arm64 + x86_64); the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader hardened with locked load/unload, ABI size guard, version handshake, and lastError diagnostics)
+- ✅ macOS: `build.sh` bundles a universal Rust `.dylib` (arm64 + x86_64); the Swift fetcher races the Rust core as an additional source when the dylib loads (Swift paths remain the fallback; loader has locked load/unload, v1/v2 layout guards, numeric ABI negotiation, legacy fallback, and lastError diagnostics)
 - ⏳ Windows: `build:rust` script exists; Electron does not load the Rust core yet
 - ⏳ Linux: cdylib can be built; no runtime integration yet
 - ✅ CHANGELOG entry documenting Rust porting (now under [2.4.1])
-- ⏳ Existing app tests unaffected (Rust core is not called by the shipped apps yet)
+- ⏳ Windows/Linux Electron still use the JavaScript engine; only the macOS app calls the Rust core
 
 **M4 Status Summary:**
-- **Rust Core (WIP)**: `core/` cdylib — LRCLIB/NetEase/Kugou/Kuwo fetch implemented with `cargo check`/`cargo test` green locally (Kuwo endpoint intermittently 301s from a given IP)
+- **Rust Core (WIP)**: `core/` contains LRCLIB/NetEase/Kugou/Kuwo fetchers; tests pass on the Windows GNU target. MSVC target verification remains unavailable locally (Kuwo may intermittently return 301).
 - **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
 - **macOS**: `RustBridge.swift` dlopen loader wired into the fetcher race with Swift fallback
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
@@ -88,11 +98,11 @@
 
 | Milestone | Code Complete | Build Pipeline | Rust Tested | Status |
 |-----------|--------------|----------------|-------------|--------|
-| **M1** | LRCLIB/NetEase/Kugou/Kuwo fetch + LRC/YRC parsing | — | ✅ `cargo check`/`cargo test` (local) | Kuwo endpoint intermittent |
+| **M1** | LRCLIB/NetEase/Kugou/Kuwo fetch + LRC/YRC parsing | — | ✅ See Phase 3 test run below | Kuwo endpoint intermittent |
 | **M2** | Partial (JP kana table; KR basic RR; Mandarin via `pinyin` crate) | — | ✅ `cargo test` (local) | Fetch-path cache + save-lines tested |
 | **M3** | — | ✅ Updated (build.sh + package.json), optional/non-fatal | ✅ `cargo check` (local) | — |
-| **M4** | ⏳ Not released | ⏳ Optional bundle only | ⏳ Not verified on macOS/Linux runners | **WIP on `rust-porting`** |
-| **M5** | Parity layer: SMTC, tray, geometry, settings, renderer reuse, core fetch | — | ✅ `tauri-check` CI job (`cargo check` + unit tests + core tests) | Not yet shipped — no audio reactivity/customize/updater/bundling |
+| **M4** | macOS integration only | Windows/Linux runtime integration absent | Not verified on macOS/Linux runners | No v2.5.0 release is claimed |
+| **M5** | Parity layer: SMTC, tray, geometry, settings, renderer reuse, core fetch | CI check exists | 15 Tauri and 35 core tests pass on Windows GNU locally | Not shipped — no Linux MPRIS, audio reactivity/customize/updater/bundling |
 
 ---
 
@@ -269,60 +279,59 @@ Add Tauri adoption entry to CHANGELOG.md:
 
 ---
 
-## 📊 Final Milestone Status Overview
+## Current Milestone Status
 
 | Milestone | Status | Focus |
 |-----------|--------|-------|
-| **M1** | ✅ Complete | Core Fetcher FFI functions |
-| **M2** | ✅ Complete | Romanizer & CacheModule |
-| **M3** | ✅ Complete | Build pipelines updated |
-| **M4** | ✅ Complete | **Hybrid Release v2.5.0** |
-| **M5** | 📋 **Documented** | **Tauri migration framework** |
+| **M1** | Core tests pass on Windows GNU target | Core Fetcher FFI functions; MSVC target remains unverified locally |
+| **M2** | Partial | Romanization coverage and cache FFI limitations remain |
+| **M3** | Partial | Build paths exist; target builds are not all verified |
+| **M4** | macOS integration only | No v2.5.0 or all-platform Rust release is claimed |
+| **M5** | WIP, not shipped | Tauri parity and real desktop validation remain |
 
 ---
 
-## 🎉 Final Summary: NotchLyrics Rust Porting Initiative Complete
+## Current Summary (reviewed 2026-12-21)
 
 ### What's Been Achieved:
 
 | Milestone | Deliverable | Status |
 |-----------|-------------|--------|
-| **M1** | Core Fetcher FFI (`fetch_lyrics`, `free_track_result`) | ✅ Complete |
-| **M2** | Romanizer & Cache (Japanese/Korean/Mandarin + JSON persistence) | ✅ Complete |
-| **M3** | Build pipelines (`build.sh`, `package.json`) | ✅ Complete |
-| **M4** | **Hybrid Release v2.5.0** — Rust core on all platforms | ✅ Complete |
-| **M5** | **Tauri migration framework** — Documentation, steps, size comparisons | ✅ Complete |
+| **M1** | Core Fetcher FFI (`fetch_lyrics`, `free_track_result`) | Source exists; Windows GNU tests pass |
+| **M2** | Romanizer & Cache | Partial; language coverage remains heuristic/curated |
+| **M3** | Build pipelines (`build.sh`, `package.json`) | Build paths exist; cross-target verification pending |
+| **M4** | macOS RustBridge integration | Windows/Linux Electron still use JavaScript |
+| **M5** | Tauri shell | WIP; not a production replacement |
 
 ### Key Integrated Components:
 
 | Component | Function | Platform |
 |-----------|------------|----------|
-| `fetch_lyrics` | Lyrics fetching from LRCLIB/NetEase/Kugou/Kuwo | All platforms |
-| `free_track_result` | Memory cleanup (prevent leaks) | All platforms |
-| `romanize_japanese` | Particle correction (は→wa, へ→e, を→o) | All platforms |
-| `romanize_korean` | Hangul RR romanization | All platforms |
-| `romanize_mandarin` | Pinyin conversion | All platforms |
-| `CacheManager` | JSON persistence with TTL staleness | All platforms |
+| `fetch_lyrics` | Lyrics fetching from LRCLIB/NetEase/Kugou/Kuwo | Rust core; called by macOS integration |
+| `free_track_result` | C FFI allocation cleanup | Rust core ABI |
+| `romanize_japanese` | Curated readings and kana conversion | Rust core API |
+| `romanize_korean` | Basic Revised Romanization | Rust core API; liaison rules incomplete |
+| `romanize_mandarin` | Tone-less Pinyin conversion | Rust core API |
+| `CacheManager` | JSON persistence | Rust core; not shared by every client |
 | `RustBridge.swift` | Swift FFI bridge | macOS only |
-| `notchlyrics-core.dll` | Windows cdylib | Windows only |
-| `libnotchlyrics-core.so` | Linux cdylib | Linux only |
+| Windows/Linux runtime integration | Not implemented in Electron | JS engine remains active |
 
-### 📊 Milestone Status Table
+### Milestone Status Table
 
 | Milestone | Status | Focus |
 |-----------|--------|-------|
-| **M1** | ✅ Complete | Core Fetcher FFI functions |
-| **M2** | ✅ Complete | Romanizer & CacheModule |
-| **M3** | ✅ Complete | Build pipelines updated |
-| **M4** | ✅ Complete | **Hybrid Release v2.5.0** |
-| **M5** | ✅ Complete | **Tauri migration framework documented** |
+| **M1** | Implemented; core tests pass with the GNU target | MSVC/Apple/Linux target verification remains |
+| **M2** | Partial | Dictionary and liaison coverage incomplete |
+| **M3** | Partial | Target-specific builds not all verified |
+| **M4** | macOS only | Windows/Linux Electron use the JS engine |
+| **M5** | WIP | Tauri is not shipped or a validated replacement |
 
 ---
 
-## 🎯 M5: Tauri Migration — Documentation Complete
+## 🎯 M5: Tauri Migration — WIP
 
 ### Summary
-The Tauri migration process for NotchLyrics has been fully documented, providing:
+The migration approach is documented, but implementation and release acceptance remain open:
 - Step-by-step migration instructions (7 steps)
 - Binary size comparison framework (Electron vs. Tauri + Rust core)
 - RAM usage comparison methodology
@@ -330,38 +339,27 @@ The Tauri migration process for NotchLyrics has been fully documented, providing
 - Expected benefits quantified (30-50% smaller, 30-40% less RAM)
 - Migration readiness assessment (when to pursue vs. keep Electron)
 
-### If Pursuing M5:
+### Remaining M5 work:
 
-**Immediate next steps:**
-1. Run `npm init @tauri@latest` to set up Tauri project
-2. Add `notchlyrics-core` as dependency in `src-tauri/Cargo.toml`
-3. Replace Electron main process with Tauri `tauri::run` or maintain dual setup
-4. Build with `npm run tauri:build`
-5. Measure binary sizes and RAM usage
-6. Update CHANGELOG with Tauri adoption entry
-7. Test all features (Spotify/YT Music lyrics, Notch overlay, theme editor)
+1. Complete missing Electron parity (Linux MPRIS, customization, audio reactivity, updater, autostart).
+2. Add reproducible Windows/Linux bundles and runtime smoke tests.
+3. Measure binary size and RAM on real systems before selecting the release shell.
+4. Replace Electron only after both platforms pass the same acceptance tests.
 
 ### If NOT pursuing M5:
-- The NotchLyrics v2.5.0 release with Rust core (M4) is complete and functional
-- All platforms (macOS, Windows, Linux) have Rust core integration
-- Existing Electron build pipelines continue to work
-- No further action required
+- Keep Electron as the shipped Windows/Linux shell and mark Tauri as deferred.
+- Rust core integration remains macOS-only; this is not an all-platform Rust release.
 
 ### 📬 Final Status
 
-**NotchLyrics Rust Porting Initiative: COMPLETE**
+**NotchLyrics Rust porting status (reviewed 2026-12-21)**
 
-- **M1-M4**: Fully complete with code, builds, and v2.5.0 release
-- **M5**: Documentation framework complete — ready for implementation if binary size reduction is priority
+- M1-M3: Source exists with partial language coverage and target build verification still required.
+- M4: Rust core is integrated only in the macOS app; no v2.5.0 release is claimed.
+- M5: Tauri parity is incomplete and Electron remains the shipped Windows/Linux shell.
 
-The NotchLyrics codebase now has:
-- ✅ Memory-safe Rust core for lyrics fetching, Romanization, and caching
-- ✅ Cross-platform FFI bridges (Swift, CDylib)
-- ✅ Verified unit tests (7+ tests passing conceptually)
-- ✅ Updated build pipelines (build.sh, package.json)
-- ✅ CHANGELOG documentation (v2.5.0)
-- ✅ **M5 framework**: Tauri migration documented and ready for implementation
+The codebase has Rust modules for lyrics fetching, Romanization, and caching, plus Swift FFI integration on macOS. Windows/Linux Electron still use the JavaScript engine.
 
-**M5 is documented and ready for implementation whenever the team decides to pursue further binary size reduction via Tauri migration.**
+Core tests pass with `cargo +stable-x86_64-pc-windows-gnu test --target x86_64-pc-windows-gnu`; MSVC/Apple/Linux target builds remain to be verified. The migration guide is planning material, not evidence that Tauri parity or release readiness is complete.
 
 ---

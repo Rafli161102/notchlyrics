@@ -42,6 +42,14 @@ struct RustTrackResult {
     var line_count: Int32
 }
 
+// Version-2 ABI uses an explicitly sized envelope around a JSON payload.
+struct RustTrackResultV2 {
+    var struct_size: UInt32
+    var abi_version: UInt32
+    var json: UnsafePointer<CChar>?
+    var status: Int32
+}
+
 // Swift value types returned by the loader (Rust allocations are
 // converted and freed internally before these are handed out).
 struct LoadedLyricLine {
@@ -57,6 +65,64 @@ struct LoadedTrack {
     let lines: [LoadedLyricLine]
 }
 
+struct LoadedLyricWord: Decodable {
+    let text: String
+    let startMs: Int64
+    let durationMs: Int64
+}
+
+struct LoadedLyricLineV2: Decodable {
+    let startMs: Int64
+    let endMs: Int64
+    let text: String
+    let romaji: String
+    let words: [LoadedLyricWord]
+    let mainWords: [LoadedLyricWord]
+    let backingText: String?
+    let backingStartMs: Int64?
+    let backingEndMs: Int64?
+    let backingIsSuffix: Bool
+    let backingWords: [LoadedLyricWord]
+    let translation: String?
+}
+
+struct LoadedTrackV2: Decodable {
+    let title: String
+    let artist: String
+    let lines: [LoadedLyricLineV2]
+
+    init(legacy: LoadedTrack) {
+        title = legacy.title
+        artist = legacy.artist
+        lines = legacy.lines.map {
+            LoadedLyricLineV2(
+                startMs: $0.startMs,
+                endMs: $0.endMs,
+                text: $0.text,
+                romaji: $0.romaji,
+                words: [],
+                mainWords: [],
+                backingText: nil,
+                backingStartMs: nil,
+                backingEndMs: nil,
+                backingIsSuffix: false,
+                backingWords: [],
+                translation: nil
+            )
+        }
+    }
+
+    var legacy: LoadedTrack {
+        LoadedTrack(
+            title: title,
+            artist: artist,
+            lines: lines.map {
+                LoadedLyricLine(startMs: $0.startMs, endMs: $0.endMs, text: $0.text, romaji: $0.romaji)
+            }
+        )
+    }
+}
+
 // MARK: - Loaded Core
 
 final class RustCoreLoader {
@@ -67,7 +133,9 @@ final class RustCoreLoader {
     // argument position, so C structs are accessed via
     // bindMemory/assumingMemoryBound locally instead.
     typealias FetchFn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer) -> Int32
+    typealias FetchV2Fn = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer) -> Int32
     typealias FreeTrackFn = @convention(c) (UnsafeMutableRawPointer) -> Void
+    typealias FreeTrackV2Fn = @convention(c) (UnsafeMutableRawPointer) -> Void
     typealias RomanizeFn = @convention(c) (UnsafePointer<CChar>) -> UnsafePointer<CChar>?
     typealias FreeStringFn = @convention(c) (UnsafeMutablePointer<CChar>) -> Void
     typealias CacheNewFn = @convention(c) (UnsafePointer<CChar>) -> UnsafeMutableRawPointer?
@@ -77,16 +145,21 @@ final class RustCoreLoader {
     typealias CacheGetFn = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32
     typealias CacheFreeLinesFn = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
     typealias VersionFn = @convention(c) () -> UnsafePointer<CChar>?
+    typealias AbiVersionFn = @convention(c) () -> UInt32
 
     private var handle: UnsafeMutableRawPointer?
     private(set) var isLoaded = false
     private let loadLock = NSLock()
     private(set) var coreVersion: String?
+    private(set) var coreAbiVersion: UInt32?
     private(set) var lastError: String?
     private var versionFn: VersionFn?
+    private var abiVersionFn: AbiVersionFn?
 
     private var fetchFn: FetchFn?
+    private var fetchV2Fn: FetchV2Fn?
     private var freeTrackFn: FreeTrackFn?
+    private var freeTrackV2Fn: FreeTrackV2Fn?
     private var romanizeJpFn: RomanizeFn?
     private var romanizeKrFn: RomanizeFn?
     private var romanizeZhFn: RomanizeFn?
@@ -131,6 +204,18 @@ final class RustCoreLoader {
 
         if let sym = dlsym(h, "fetch_lyrics") { fetchFn = unsafeBitCast(sym, to: FetchFn.self) }
         if let sym = dlsym(h, "free_track_result") { freeTrackFn = unsafeBitCast(sym, to: FreeTrackFn.self) }
+        if let sym = dlsym(h, "notchlyrics_core_abi_version") {
+            abiVersionFn = unsafeBitCast(sym, to: AbiVersionFn.self)
+            coreAbiVersion = abiVersionFn?()
+        }
+        if MemoryLayout<RustTrackResultV2>.size == 24,
+           MemoryLayout<RustTrackResultV2>.alignment == 8,
+           coreAbiVersion == 2,
+           let fetchSym = dlsym(h, "fetch_lyrics_v2"),
+           let freeSym = dlsym(h, "free_track_result_v2") {
+            fetchV2Fn = unsafeBitCast(fetchSym, to: FetchV2Fn.self)
+            freeTrackV2Fn = unsafeBitCast(freeSym, to: FreeTrackV2Fn.self)
+        }
         if let sym = dlsym(h, "romanize_japanese") { romanizeJpFn = unsafeBitCast(sym, to: RomanizeFn.self) }
         if let sym = dlsym(h, "romanize_korean") { romanizeKrFn = unsafeBitCast(sym, to: RomanizeFn.self) }
         if let sym = dlsym(h, "romanize_mandarin") { romanizeZhFn = unsafeBitCast(sym, to: RomanizeFn.self) }
@@ -160,7 +245,9 @@ final class RustCoreLoader {
         defer { loadLock.unlock() }
         guard isLoaded, let h = handle else { return false }
         fetchFn = nil
+        fetchV2Fn = nil
         freeTrackFn = nil
+        freeTrackV2Fn = nil
         romanizeJpFn = nil
         romanizeKrFn = nil
         romanizeZhFn = nil
@@ -172,7 +259,9 @@ final class RustCoreLoader {
         cacheGetFn = nil
         cacheFreeLinesFn = nil
         versionFn = nil
+        abiVersionFn = nil
         coreVersion = nil
+        coreAbiVersion = nil
         isLoaded = false
         dlclose(h)
         handle = nil
@@ -182,6 +271,60 @@ final class RustCoreLoader {
     // Fetch lyrics from the Rust core and convert the result into Swift
     // value types, freeing the Rust allocations before returning.
     func fetchTrack(artist: String, title: String) -> LoadedTrack? {
+        fetchTrackV2(artist: artist, title: title)?.legacy
+    }
+
+    /// Fetch enriched word/backing timing when ABI v2 is available. If loaded
+    /// against an older dylib, adapt its version-1 lines without crashing.
+    func fetchTrackV2(artist: String, title: String) -> LoadedTrackV2? {
+        guard load() else { return nil }
+        guard let fetchV2Fn = fetchV2Fn, let freeTrackV2Fn = freeTrackV2Fn else {
+            return fetchTrackV1(artist: artist, title: title).map { LoadedTrackV2(legacy: $0) }
+        }
+        let byteCount = MemoryLayout<RustTrackResultV2>.size
+        let raw = UnsafeMutableRawPointer.allocate(
+            byteCount: byteCount,
+            alignment: MemoryLayout<RustTrackResultV2>.alignment
+        )
+        raw.assumingMemoryBound(to: RustTrackResultV2.self).initialize(
+            to: RustTrackResultV2(
+                struct_size: UInt32(byteCount),
+                abi_version: 0,
+                json: nil,
+                status: -1
+            )
+        )
+        let status = artist.withCString { aPtr in
+            title.withCString { tPtr in
+                fetchV2Fn(aPtr, tPtr, raw)
+            }
+        }
+        let result = raw.assumingMemoryBound(to: RustTrackResultV2.self).pointee
+        defer {
+            freeTrackV2Fn(raw)
+            raw.deallocate()
+        }
+        guard result.struct_size >= UInt32(byteCount), result.abi_version == 2 else {
+            lastError = "Rust ABI v2 result layout/version mismatch"
+            return nil
+        }
+        guard status == 0, let json = result.json else {
+            lastError = status == 1
+                ? "Lyrics not found on any source"
+                : "Rust ABI v2 fetch failed with status \(status)"
+            return nil
+        }
+        do {
+            let decoder = JSONDecoder()
+            decoder.keyDecodingStrategy = .convertFromSnakeCase
+            return try decoder.decode(LoadedTrackV2.self, from: Data(String(cString: json).utf8))
+        } catch {
+            lastError = "Could not decode Rust ABI v2 lyric payload: \(error)"
+            return nil
+        }
+    }
+
+    private func fetchTrackV1(artist: String, title: String) -> LoadedTrack? {
         guard load(), let fetchFn = fetchFn else { return nil }
         let byteCount = MemoryLayout<RustTrackResult>.size
         let raw = UnsafeMutableRawPointer.allocate(byteCount: byteCount, alignment: MemoryLayout<RustTrackResult>.alignment)

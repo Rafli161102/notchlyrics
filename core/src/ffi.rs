@@ -8,9 +8,11 @@ use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 
 use crate::cache::{CacheEntry, CacheManager, LyricLineJson};
-use crate::fetcher::fetch_track;
+use crate::fetcher::{fetch_track, fetch_track_v2};
 use crate::romanizer::{romanize_japanese_str, romanize_korean_str, romanize_mandarin_str};
-use crate::types::{parsed_from_track, LyricLine, ParsedTrack, TrackResult};
+use crate::types::{CoreTrack, LyricLine, TrackResult, TrackResultV2};
+
+pub const CORE_ABI_VERSION: u32 = 2;
 
 /// Convert a null-terminated C string to `&str`; `None` when null or invalid UTF-8.
 ///
@@ -25,26 +27,27 @@ pub(crate) fn c_str_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
 }
 
 fn c_string_or_empty(s: &str) -> *const c_char {
-    CString::new(s).unwrap_or_else(|_| CString::new("").unwrap()).into_raw()
+    CString::new(s)
+        .unwrap_or_else(|_| CString::new("").unwrap())
+        .into_raw()
 }
 
-fn build_c_result(parsed: &ParsedTrack, out: *mut TrackResult) -> i32 {
-    let mut lines: Vec<LyricLine> = Vec::with_capacity(parsed.lines.len());
-    for (i, (ms, text, romaji)) in parsed.lines.iter().enumerate() {
-        let end_ms = parsed.lines.get(i + 1).map(|(next, _, _)| *next).unwrap_or(*ms + 4000);
+fn build_c_result(track: &CoreTrack, out: *mut TrackResult) -> i32 {
+    let mut lines: Vec<LyricLine> = Vec::with_capacity(track.lines.len());
+    for line in &track.lines {
         lines.push(LyricLine {
-            start_ms: *ms,
-            end_ms,
-            text: c_string_or_empty(text),
-            romaji: c_string_or_empty(romaji),
+            start_ms: line.start_ms,
+            end_ms: line.end_ms,
+            text: c_string_or_empty(&line.text),
+            romaji: c_string_or_empty(&line.romaji),
         });
     }
     let line_count = lines.len() as i32;
     let lines_raw = Box::leak(lines.into_boxed_slice()).as_mut_ptr();
     unsafe {
         *out = TrackResult {
-            title: c_string_or_empty(&parsed.title),
-            artist: c_string_or_empty(&parsed.artist),
+            title: c_string_or_empty(&track.title),
+            artist: c_string_or_empty(&track.artist),
             lines: lines_raw,
             line_count,
         };
@@ -92,11 +95,62 @@ pub extern "C" fn fetch_lyrics(
         let title_owned = title_str.to_string();
 
         match fetch_track(&artist_owned, &title_owned) {
-            Some(track) => build_c_result(&parsed_from_track(&track), out),
+            Some(track) => build_c_result(&track, out),
             None => {
                 *out = std::mem::zeroed::<TrackResult>();
                 1 // not found on any source
             }
+        }
+    }
+}
+
+/// Fetch an enriched track as JSON through the additive version-2 ABI.
+///
+/// The caller must set `out.struct_size` before calling. The allocated JSON
+/// payload must be released with `free_track_result_v2`.
+#[no_mangle]
+pub extern "C" fn fetch_lyrics_v2(
+    artist: *const c_char,
+    title: *const c_char,
+    out: *mut TrackResultV2,
+) -> i32 {
+    if out.is_null() {
+        return -1;
+    }
+    unsafe {
+        if ((*out).struct_size as usize) < std::mem::size_of::<TrackResultV2>() {
+            return -2;
+        }
+        (*out).abi_version = CORE_ABI_VERSION;
+        (*out).json = std::ptr::null();
+        (*out).status = -1;
+    }
+    let Some(artist) = c_str_to_str(artist) else {
+        return -1;
+    };
+    let Some(title) = c_str_to_str(title) else {
+        return -1;
+    };
+
+    match fetch_track_v2(artist, title) {
+        Some(track) => {
+            let Ok(json) = serde_json::to_string(&track) else {
+                unsafe { (*out).status = -3 };
+                return -3;
+            };
+            let Ok(json) = CString::new(json) else {
+                unsafe { (*out).status = -3 };
+                return -3;
+            };
+            unsafe {
+                (*out).json = json.into_raw();
+                (*out).status = 0;
+            }
+            0
+        }
+        None => {
+            unsafe { (*out).status = 1 };
+            1
         }
     }
 }
@@ -110,6 +164,12 @@ pub extern "C" fn fetch_lyrics(
 pub extern "C" fn notchlyrics_core_version() -> *const c_char {
     static VERSION: &[u8] = b"2.4.1\0";
     VERSION.as_ptr() as *const c_char
+}
+
+/// Numeric ABI version used to gate versioned struct/function contracts.
+#[no_mangle]
+pub extern "C" fn notchlyrics_core_abi_version() -> u32 {
+    CORE_ABI_VERSION
 }
 
 /// Free a `TrackResult` previously allocated by `fetch_lyrics`.
@@ -134,7 +194,8 @@ pub extern "C" fn free_track_result(result: *mut TrackResult) {
         }
         if !r.lines.is_null() && r.line_count > 0 {
             let lines_ptr = r.lines as *mut LyricLine;
-            for line in std::slice::from_raw_parts_mut(lines_ptr, r.line_count as usize).iter_mut() {
+            for line in std::slice::from_raw_parts_mut(lines_ptr, r.line_count as usize).iter_mut()
+            {
                 if !line.text.is_null() {
                     let _ = CString::from_raw(line.text as *mut c_char);
                     line.text = std::ptr::null();
@@ -144,12 +205,30 @@ pub extern "C" fn free_track_result(result: *mut TrackResult) {
                     line.romaji = std::ptr::null();
                 }
             }
-            let boxed: Box<[LyricLine]> =
-                Box::from_raw(std::ptr::slice_from_raw_parts_mut(lines_ptr, r.line_count as usize));
+            let boxed: Box<[LyricLine]> = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+                lines_ptr,
+                r.line_count as usize,
+            ));
             drop(boxed);
             r.lines = std::ptr::null();
             r.line_count = 0;
         }
+    }
+}
+
+/// Free the JSON payload allocated by `fetch_lyrics_v2`.
+#[no_mangle]
+pub extern "C" fn free_track_result_v2(result: *mut TrackResultV2) {
+    if result.is_null() {
+        return;
+    }
+    unsafe {
+        let result = &mut *result;
+        if !result.json.is_null() {
+            let _ = CString::from_raw(result.json as *mut c_char);
+            result.json = std::ptr::null();
+        }
+        result.status = -1;
     }
 }
 
@@ -230,8 +309,12 @@ pub extern "C" fn cache_manager_new(filename: *const c_char) -> *mut std::ffi::c
 /// Free a CacheManager instance previously allocated by `cache_manager_new`.
 #[no_mangle]
 pub extern "C" fn cache_manager_free(ptr: *mut std::ffi::c_void) {
-    if ptr.is_null() { return; }
-    unsafe { let _ = Box::from_raw(ptr as *mut CacheManager); }
+    if ptr.is_null() {
+        return;
+    }
+    unsafe {
+        let _ = Box::from_raw(ptr as *mut CacheManager);
+    }
 }
 
 /// Save a CacheEntry to disk via FFI.
@@ -239,11 +322,13 @@ pub extern "C" fn cache_manager_free(ptr: *mut std::ffi::c_void) {
 /// Artist and title must be null-terminated C strings.
 /// Returns 0 on success, non-zero on error.
 #[no_mangle]
-pub extern "C" fn cache_manager_save(ptr: *mut std::ffi::c_void,
+pub extern "C" fn cache_manager_save(
+    ptr: *mut std::ffi::c_void,
     artist: *const c_char,
-    title: *const c_char) -> i32 {
+    title: *const c_char,
+) -> i32 {
     unsafe {
-        let cm = &mut*(ptr as *mut CacheManager);
+        let cm = &mut *(ptr as *mut CacheManager);
         let artist_str = match c_str_to_str(artist) {
             Some(s) => s,
             None => return -1,
@@ -310,12 +395,16 @@ pub extern "C" fn cache_manager_save_lines(
             let text = if line.text.is_null() {
                 String::new()
             } else {
-                unsafe { CStr::from_ptr(line.text) }.to_string_lossy().into_owned()
+                unsafe { CStr::from_ptr(line.text) }
+                    .to_string_lossy()
+                    .into_owned()
             };
             let romaji = if line.romaji.is_null() {
                 String::new()
             } else {
-                unsafe { CStr::from_ptr(line.romaji) }.to_string_lossy().into_owned()
+                unsafe { CStr::from_ptr(line.romaji) }
+                    .to_string_lossy()
+                    .into_owned()
             };
             json_lines.push(LyricLineJson {
                 start_ms: line.start_ms,
@@ -383,12 +472,16 @@ pub extern "C" fn cache_manager_get(
                 }
 
                 // Convert cached lines to LyricLine C array
-                let lines_vec: Vec<LyricLine> = entry.lines.iter().map(|lj| LyricLine {
-                    start_ms: lj.start_ms,
-                    end_ms: lj.end_ms,
-                    text: CString::new(lj.text.as_str()).unwrap().into_raw(),
-                    romaji: CString::new(lj.romaji.as_str()).unwrap().into_raw(),
-                }).collect();
+                let lines_vec: Vec<LyricLine> = entry
+                    .lines
+                    .iter()
+                    .map(|lj| LyricLine {
+                        start_ms: lj.start_ms,
+                        end_ms: lj.end_ms,
+                        text: CString::new(lj.text.as_str()).unwrap().into_raw(),
+                        romaji: CString::new(lj.romaji.as_str()).unwrap().into_raw(),
+                    })
+                    .collect();
 
                 // Allocate on heap as a leaked slice (layout matches LyricLine*)
                 let leaked: &mut [LyricLine] = Box::leak(lines_vec.into_boxed_slice());
@@ -408,7 +501,9 @@ pub extern "C" fn cache_manager_get(
 /// Free lyric lines array allocated by cache_manager_get.
 #[no_mangle]
 pub extern "C" fn cache_manager_free_lines(lines: *const LyricLine, line_count: i32) {
-    if lines.is_null() || line_count <= 0 { return; }
+    if lines.is_null() || line_count <= 0 {
+        return;
+    }
     unsafe {
         let lines_ptr = lines as *mut LyricLine;
         for line in std::slice::from_raw_parts_mut(lines_ptr, line_count as usize).iter_mut() {
@@ -419,8 +514,10 @@ pub extern "C" fn cache_manager_free_lines(lines: *const LyricLine, line_count: 
                 let _ = CString::from_raw(line.romaji as *mut c_char);
             }
         }
-        let boxed: Box<[LyricLine]> =
-            Box::from_raw(std::ptr::slice_from_raw_parts_mut(lines_ptr, line_count as usize));
+        let boxed: Box<[LyricLine]> = Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+            lines_ptr,
+            line_count as usize,
+        ));
         drop(boxed);
     }
 }
@@ -428,6 +525,8 @@ pub extern "C" fn cache_manager_free_lines(lines: *const LyricLine, line_count: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cache::CacheEntryV2;
+    use crate::types::{CoreLineV2, CoreWordV2};
 
     #[test]
     fn test_fetch_lyrics_invalid_args() {
@@ -437,6 +536,86 @@ mod tests {
             -1,
             "null inputs should return -1"
         );
+    }
+
+    #[test]
+    fn test_v2_abi_version_and_struct_size_guard() {
+        assert_eq!(notchlyrics_core_abi_version(), CORE_ABI_VERSION);
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(std::mem::size_of::<TrackResultV2>(), 24);
+
+        let mut too_small = TrackResultV2 {
+            struct_size: 1,
+            abi_version: 0,
+            json: std::ptr::null(),
+            status: 0,
+        };
+        assert_eq!(
+            fetch_lyrics_v2(std::ptr::null(), std::ptr::null(), &mut too_small),
+            -2
+        );
+        assert_eq!(too_small.abi_version, 0);
+
+        let mut valid_size = TrackResultV2 {
+            struct_size: std::mem::size_of::<TrackResultV2>() as u32,
+            abi_version: 0,
+            json: std::ptr::null(),
+            status: 0,
+        };
+        assert_eq!(
+            fetch_lyrics_v2(std::ptr::null(), std::ptr::null(), &mut valid_size),
+            -1
+        );
+        assert_eq!(valid_size.abi_version, CORE_ABI_VERSION);
+        assert_eq!(valid_size.status, -1);
+        assert!(valid_size.json.is_null());
+    }
+
+    #[test]
+    fn test_v2_fetch_returns_enriched_json_and_frees_result() {
+        let artist = "FFI ABI v2 test artist";
+        let title = "FFI ABI v2 test title";
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        CacheManager::new("notchlyrics-cache.json").save_v2(&CacheEntryV2 {
+            title: title.into(),
+            artist: artist.into(),
+            lines: vec![CoreLineV2 {
+                start_ms: 1000,
+                end_ms: 2000,
+                text: "世界".into(),
+                words: vec![CoreWordV2 {
+                    text: "世".into(),
+                    start_ms: 1000,
+                    duration_ms: 500,
+                }],
+                ..CoreLineV2::default()
+            }],
+            bpm: 0.0,
+            vocal_offset: 0.0,
+            last_fetch: now,
+        });
+
+        let artist_c = CString::new(artist).unwrap();
+        let title_c = CString::new(title).unwrap();
+        let mut result = TrackResultV2 {
+            struct_size: std::mem::size_of::<TrackResultV2>() as u32,
+            abi_version: 0,
+            json: std::ptr::null(),
+            status: -1,
+        };
+        assert_eq!(
+            fetch_lyrics_v2(artist_c.as_ptr(), title_c.as_ptr(), &mut result),
+            0
+        );
+        assert_eq!(result.abi_version, CORE_ABI_VERSION);
+        let payload: serde_json::Value =
+            serde_json::from_str(unsafe { CStr::from_ptr(result.json) }.to_str().unwrap()).unwrap();
+        assert_eq!(payload["lines"][0]["words"][0]["text"], "世");
+        free_track_result_v2(&mut result);
+        assert!(result.json.is_null());
     }
 
     #[test]
@@ -454,8 +633,14 @@ mod tests {
         assert!(!result.lines.is_null(), "lines pointer should be valid");
 
         let first = unsafe { &*result.lines };
-        assert!(first.start_ms >= 0, "first line start should be non-negative");
-        assert!(first.end_ms >= first.start_ms, "line end should not precede start");
+        assert!(
+            first.start_ms >= 0,
+            "first line start should be non-negative"
+        );
+        assert!(
+            first.end_ms >= first.start_ms,
+            "line end should not precede start"
+        );
 
         free_track_result(&mut result);
     }
@@ -478,7 +663,10 @@ mod tests {
         let c_str = unsafe { CStr::from_ptr(romaji) };
         let result = c_str.to_str().unwrap_or("");
         // Should not be null/empty
-        assert!(!result.is_empty(), "romanize_japanese should return non-empty string for 'konnichiwa'");
+        assert!(
+            !result.is_empty(),
+            "romanize_japanese should return non-empty string for 'konnichiwa'"
+        );
 
         // Clean up memory
         let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
@@ -492,7 +680,10 @@ mod tests {
         let romaji = romanize_japanese(input.as_ptr());
         let c_str = unsafe { CStr::from_ptr(romaji) };
         let result = c_str.to_str().unwrap_or("");
-        assert!(result.is_empty(), "empty input should romanize to an empty string");
+        assert!(
+            result.is_empty(),
+            "empty input should romanize to an empty string"
+        );
 
         let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
@@ -503,7 +694,10 @@ mod tests {
         let romaji = romanize_korean(input.as_ptr());
         let c_str = unsafe { CStr::from_ptr(romaji) };
         let result = c_str.to_str().unwrap_or("");
-        assert!(!result.is_empty(), "romanize_korean should return non-empty string");
+        assert!(
+            !result.is_empty(),
+            "romanize_korean should return non-empty string"
+        );
 
         let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
@@ -514,7 +708,10 @@ mod tests {
         let romaji = romanize_mandarin(input.as_ptr());
         let c_str = unsafe { CStr::from_ptr(romaji) };
         let result = c_str.to_str().unwrap_or("");
-        assert!(!result.is_empty(), "romanize_mandarin should return non-empty string");
+        assert!(
+            !result.is_empty(),
+            "romanize_mandarin should return non-empty string"
+        );
 
         let _ = unsafe { CString::from_raw(romaji as *mut c_char) };
     }
@@ -529,8 +726,18 @@ mod tests {
         let text2 = CString::new("World").unwrap();
         let roma2 = CString::new("sekai").unwrap();
         let lines = vec![
-            LyricLine { start_ms: 1000, end_ms: 2000, text: text1.as_ptr(), romaji: roma1.as_ptr() },
-            LyricLine { start_ms: 2000, end_ms: 3500, text: text2.as_ptr(), romaji: roma2.as_ptr() },
+            LyricLine {
+                start_ms: 1000,
+                end_ms: 2000,
+                text: text1.as_ptr(),
+                romaji: roma1.as_ptr(),
+            },
+            LyricLine {
+                start_ms: 2000,
+                end_ms: 3500,
+                text: text2.as_ptr(),
+                romaji: roma2.as_ptr(),
+            },
         ];
 
         let status = cache_manager_save_lines(
@@ -545,7 +752,9 @@ mod tests {
         assert_eq!(status, 0);
 
         let cm = unsafe { &*(cm_ptr as *mut CacheManager) };
-        let entry = cm.get("Roundtrip Artist", "Roundtrip Title").expect("saved entry should load");
+        let entry = cm
+            .get("Roundtrip Artist", "Roundtrip Title")
+            .expect("saved entry should load");
         assert_eq!(entry.lines.len(), 2);
         assert_eq!(entry.lines[0].text, "Hello");
         assert_eq!(entry.lines[0].romaji, "konnichiha");
@@ -561,7 +770,15 @@ mod tests {
         let cm_ptr = cache_manager_new(CString::new("test_m3_invalid.json").unwrap().as_ptr());
         assert!(!cm_ptr.is_null());
         assert_eq!(
-            cache_manager_save_lines(cm_ptr, std::ptr::null(), std::ptr::null(), std::ptr::null(), 0, 0.0, 0.0),
+            cache_manager_save_lines(
+                cm_ptr,
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                0.0,
+                0.0
+            ),
             -1
         );
         assert_eq!(
@@ -591,7 +808,10 @@ mod tests {
     #[test]
     fn test_cache_manager_create_and_free() {
         let cm_ptr = cache_manager_new(CString::new("test_m2_cache.json").unwrap().as_ptr());
-        assert!(!cm_ptr.is_null(), "CacheManager::new should return non-null pointer");
+        assert!(
+            !cm_ptr.is_null(),
+            "CacheManager::new should return non-null pointer"
+        );
 
         cache_manager_free(cm_ptr);
     }
@@ -602,7 +822,8 @@ mod tests {
         assert!(!cm_ptr.is_null());
 
         // Test save (marker only, since we don't have full CacheEntry from C)
-        let result = cache_manager_save(cm_ptr,
+        let result = cache_manager_save(
+            cm_ptr,
             CString::new("Test Artist").unwrap().as_ptr(),
             CString::new("Test Title").unwrap().as_ptr(),
         );

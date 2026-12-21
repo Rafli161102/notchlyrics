@@ -86,6 +86,76 @@ enum CoreEngineTests {
         )
         check(crossScript >= 145, "cross-script Japanese Kanji title matches romanized query")
 
+        let repoRoot = ProcessInfo.processInfo.environment["NOTCHLYRICS_REPO_ROOT"] ?? FileManager.default.currentDirectoryPath
+        let corpusURL = URL(fileURLWithPath: repoRoot)
+            .appendingPathComponent("tests/fixtures/lyrics-regression.json")
+        if let data = try? Data(contentsOf: corpusURL),
+           let fixture = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let cases = fixture["cases"] as? [[String: Any]] {
+            check(cases.count >= 5, "shared lyric regression corpus is available in Swift tests")
+            for testCase in cases {
+                guard let id = testCase["id"] as? String,
+                      let lrc = testCase["lrc"] as? String,
+                      let expectedLines = testCase["expectedLines"] as? [[String: Any]] else {
+                    check(false, "shared lyric regression case has required fields")
+                    continue
+                }
+                let parsed = LyricsParserAndFetcher.parseLRC(lrc)
+                let timed = LyricsParserAndFetcher.synthesizeWordTimings(for: parsed)
+                check(parsed.count == expectedLines.count, "\(id) parser line count")
+                for (index, expected) in expectedLines.enumerated() where index < timed.count {
+                    guard let timeMs = expected["timeMs"] as? Int,
+                          let text = expected["text"] as? String,
+                          let minimumWords = expected["minimumWords"] as? Int else {
+                        check(false, "\(id) expected line has required fields")
+                        continue
+                    }
+                    let line = timed[index]
+                    check(Int((line.time * 1000).rounded()) == timeMs && line.mainText == text,
+                          "\(id) preserves line text and millisecond start")
+                    check(line.words.count >= minimumWords, "\(id) meets expected synthesized word count")
+                    let nextLineTime = index + 1 < timed.count ? timed[index + 1].time : .infinity
+                    var previousEnd = line.time
+                    var wordsStayInWindow = true
+                    for word in line.words {
+                        let end = word.time + word.duration
+                        if word.time < previousEnd - 1e-9 ||
+                            end > (line.endTime ?? nextLineTime) + 1e-9 ||
+                            end > nextLineTime + 1e-9 {
+                            wordsStayInWindow = false
+                        }
+                        previousEnd = end
+                    }
+                    check(wordsStayInWindow, "\(id) word timings stay ordered and within line bounds")
+                }
+            }
+        } else {
+            check(false, "shared lyric regression corpus loads in Swift tests")
+        }
+
+        let abiV2Json = """
+        {"title":"Track","artist":"Artist","lines":[{"start_ms":1000,"end_ms":2500,"text":"世界","romaji":"sekai","words":[{"text":"世","start_ms":1000,"duration_ms":500}],"main_words":[{"text":"世","start_ms":1000,"duration_ms":500}],"backing_text":"yeah","backing_start_ms":1700,"backing_end_ms":2200,"backing_is_suffix":true,"backing_words":[{"text":"yeah","start_ms":1700,"duration_ms":500}],"translation":null}]}
+        """
+        let abiV2Decoder = JSONDecoder()
+        abiV2Decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decodedV2 = try? abiV2Decoder.decode(LoadedTrackV2.self, from: Data(abiV2Json.utf8))
+        check(
+            decodedV2?.lines.first?.words.first?.text == "世" &&
+                decodedV2?.lines.first?.backingText == "yeah" &&
+                decodedV2?.lines.first?.backingIsSuffix == true,
+            "Rust ABI v2 JSON decodes word and backing timing"
+        )
+        let adaptedLegacy = LoadedTrackV2(legacy: LoadedTrack(
+            title: "Legacy",
+            artist: "Artist",
+            lines: [LoadedLyricLine(startMs: 1000, endMs: 2000, text: "old", romaji: "old")]
+        ))
+        check(
+            adaptedLegacy.lines.first?.text == "old" &&
+                adaptedLegacy.lines.first?.words.isEmpty == true,
+            "Rust ABI v1 lines safely adapt when v2 is unavailable"
+        )
+
         let stubLines = [LyricLine(time: 0, mainText: "Instrumental", backingText: nil)]
         let fullLines = (0..<12).map { LyricLine(time: Double($0) * 18.0, mainText: "Line \($0)", backingText: nil) }
         let stubScore = LyricsParserAndFetcher.scoreCandidate(

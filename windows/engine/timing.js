@@ -1,5 +1,7 @@
 'use strict';
 
+const { partitionParentheticalBackingWords } = require('./text');
+
 // Word-level timing synthesis for lines that only have line-level timestamps.
 // Ported from the Swift core (`synthesizeWordTimings`/`buildWeightedWords`) so
 // the Windows renderer can sweep karaoke per word instead of a rough line span:
@@ -13,26 +15,65 @@
 const PAUSE_CHARS = /[,;、]|\.\.\./;
 const FUNCTION_WORDS = new Set(['the', 'a', 'an', 'to', 'in', 'on', 'of', 'and', 'di', 'ke', 'yang', 'dan', 'ni', 'no', 'wa', 'ga', 'o', 'e']);
 
+function isCjkCharacter(ch) {
+  const cp = ch.codePointAt(0);
+  return (cp >= 0x3040 && cp <= 0x30ff) ||
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0x9fff) ||
+    (cp >= 0xf900 && cp <= 0xfaff) ||
+    (cp >= 0xac00 && cp <= 0xd7a3) ||
+    (cp >= 0x1100 && cp <= 0x11ff) ||
+    (cp >= 0x20000 && cp <= 0x323af);
+}
+
 function weightedUnits(text) {
   const str = String(text || '');
   let cjkCount = 0;
   for (const ch of str) {
-    const cp = ch.codePointAt(0);
-    if ((cp >= 0x3040 && cp <= 0x30ff) || (cp >= 0x4e00 && cp <= 0x9fff) || (cp >= 0xac00 && cp <= 0xd7a3)) cjkCount++;
+    if (isCjkCharacter(ch)) cjkCount++;
   }
   const latinCount = Math.max(0, [...str].length - cjkCount);
   return cjkCount * 1.9 + latinCount;
 }
 
+function tokenizeWords(text) {
+  const tokens = [];
+  let current = '';
+  const flush = () => {
+    if (current) tokens.push(current);
+    current = '';
+  };
+
+  for (const ch of Array.from(String(text || ''))) {
+    if (/\s/u.test(ch)) {
+      flush();
+      if (tokens.length) tokens[tokens.length - 1] += ch;
+      continue;
+    }
+    if (isCjkCharacter(ch)) {
+      flush();
+      tokens.push(ch);
+      continue;
+    }
+    if (/\p{M}/u.test(ch) && tokens.length && isCjkCharacter(Array.from(tokens[tokens.length - 1]).pop() || '')) {
+      tokens[tokens.length - 1] += ch;
+      continue;
+    }
+    if (/[\p{P}\p{S}]/u.test(ch) && !current && tokens.length &&
+        Array.from(tokens[tokens.length - 1]).some(isCjkCharacter)) {
+      tokens[tokens.length - 1] += ch;
+      continue;
+    }
+    current += ch;
+  }
+  flush();
+  return tokens;
+}
+
 function buildWeightedWords(text, start, duration) {
   const str = String(text || '');
   if (!str) return [];
-  const rawTokens = str.split(' ');
-  const tokens = [];
-  for (let i = 0; i < rawTokens.length; i++) {
-    const piece = rawTokens[i] + (i + 1 < rawTokens.length ? ' ' : '');
-    if (piece) tokens.push(piece);
-  }
+  const tokens = tokenizeWords(str);
   if (!tokens.length) return [];
 
   const weights = tokens.map((tok, idx) => {
@@ -95,14 +136,24 @@ function synthesizeWordTimings(lines) {
       ? Math.min(maxWindow + lineTime, Math.max(lineTime + 0.5, line.endTime))
       : lineTime + targetSpan;
 
-    const existingWords = Array.isArray(line.words) ? line.words : [];
-    const mainWords = existingWords.length
-      ? existingWords
+    const combinedWords = Array.isArray(line.words) ? line.words : [];
+    const explicitMainWords = Array.isArray(line.mainWords) ? line.mainWords : [];
+    let existingMainWords = explicitMainWords.length ? explicitMainWords : combinedWords;
+    let existingBackingWords = Array.isArray(line.backingWords) ? line.backingWords : [];
+    if (!explicitMainWords.length && line.backingText && combinedWords.length) {
+      const partitioned = partitionParentheticalBackingWords(combinedWords);
+      if (partitioned.backing.length) {
+        existingMainWords = partitioned.main;
+        if (!existingBackingWords.length) existingBackingWords = partitioned.backing;
+      }
+    }
+    const mainWords = existingMainWords.length
+      ? existingMainWords
       : buildWeightedWords(line.mainText, lineTime, Math.max(0.5, computedMainEnd - lineTime));
 
     let backStart = line.backingTime;
     let backEnd = line.backingEndTime;
-    let backWords = Array.isArray(line.backingWords) ? line.backingWords : [];
+    let backWords = existingBackingWords;
 
     if (line.backingText) {
       const bgUnits = weightedUnits(line.backingText);
@@ -141,5 +192,6 @@ function synthesizeWordTimings(lines) {
 module.exports = {
   synthesizeWordTimings,
   buildWeightedWords,
-  weightedUnits
+  weightedUnits,
+  tokenizeWords
 };

@@ -56,4 +56,4 @@ xcrun swiftc \
   "$ROOT/NotchGeometry.swift" \
   "$ROOT/NotchLyricsWindowController.swift"
 
-"$BUILD_DIR/core-tests"
+NOTCHLYRICS_REPO_ROOT="$ROOT" "$BUILD_DIR/core-tests"

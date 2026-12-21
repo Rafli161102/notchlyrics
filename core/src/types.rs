@@ -2,7 +2,7 @@
 
 use std::os::raw::c_char;
 
-/// A single line of lyrics with timestamps.
+/// Stable version-1 C ABI line. Do not add fields: callers allocate this type.
 #[repr(C)]
 pub struct LyricLine {
     /// Start time in milliseconds.
@@ -15,7 +15,7 @@ pub struct LyricLine {
     pub romaji: *const c_char,
 }
 
-/// Result of a lyrics search/fetch operation.
+/// Stable version-1 C ABI result. Do not add fields: callers allocate this type.
 #[repr(C)]
 pub struct TrackResult {
     /// Track title.
@@ -28,14 +28,83 @@ pub struct TrackResult {
     pub line_count: i32,
 }
 
-/// A fetched track normalized across sources: (start_ms, text, romaji) triples.
+/// Version-2 C ABI result containing an owned JSON payload.
+///
+/// The caller initializes `struct_size` to `sizeof(TrackResultV2)` before
+/// calling `fetch_lyrics_v2`. The JSON string is released by
+/// `free_track_result_v2`.
+#[repr(C)]
+pub struct TrackResultV2 {
+    pub struct_size: u32,
+    pub abi_version: u32,
+    pub json: *const c_char,
+    pub status: i32,
+}
+
+/// A timed word in the version-2 safe API. All timestamps are milliseconds.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct CoreWordV2 {
+    pub text: String,
+    pub start_ms: i64,
+    pub duration_ms: i64,
+}
+
+/// An enriched line for the version-2 Rust API and cache format.
+///
+/// The legacy [`CoreLine`] remains unchanged so existing Rust callers that
+/// construct it with a struct literal continue to compile.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct CoreLineV2 {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+    pub romaji: String,
+    pub words: Vec<CoreWordV2>,
+    pub main_words: Vec<CoreWordV2>,
+    pub backing_text: Option<String>,
+    pub backing_start_ms: Option<i64>,
+    pub backing_end_ms: Option<i64>,
+    pub backing_is_suffix: bool,
+    pub backing_words: Vec<CoreWordV2>,
+    pub translation: Option<String>,
+}
+
+impl CoreLineV2 {
+    pub(crate) fn new(start_ms: i64, text: String, romaji: String) -> Self {
+        Self {
+            start_ms,
+            end_ms: start_ms.saturating_add(4000),
+            text,
+            romaji,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn set_main_words(&mut self, words: Vec<CoreWordV2>) {
+        self.words = words.clone();
+        self.main_words = words;
+    }
+}
+
+/// A fetched track normalized across sources for the version-2 API.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct CoreTrackV2 {
+    pub title: String,
+    pub artist: String,
+    pub lines: Vec<CoreLineV2>,
+}
+
+/// Internal representation used by the fetcher and cache.
 pub(crate) struct ParsedTrack {
     pub(crate) title: String,
     pub(crate) artist: String,
-    pub(crate) lines: Vec<(i64, String, String)>,
+    pub(crate) lines: Vec<CoreLineV2>,
 }
 
-/// One lyric line in the safe public API.
+/// Stable version-1 safe API line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoreLine {
     pub start_ms: i64,
@@ -44,7 +113,7 @@ pub struct CoreLine {
     pub romaji: String,
 }
 
-/// A fetched track in the safe public API.
+/// Stable version-1 safe API track.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CoreTrack {
     pub title: String,
@@ -52,27 +121,39 @@ pub struct CoreTrack {
     pub lines: Vec<CoreLine>,
 }
 
-/// Convert an internal fetched track into the safe public shape.
-pub(crate) fn track_from_parsed(parsed: ParsedTrack) -> CoreTrack {
-    let lines = parsed
-        .lines
-        .iter()
-        .enumerate()
-        .map(|(i, (ms, text, romaji))| CoreLine {
-            start_ms: *ms,
-            end_ms: parsed.lines.get(i + 1).map(|(next, _, _)| *next).unwrap_or(*ms + 4000),
-            text: text.clone(),
-            romaji: romaji.clone(),
-        })
-        .collect();
-    CoreTrack { title: parsed.title, artist: parsed.artist, lines }
+pub(crate) fn track_v2_from_parsed(mut parsed: ParsedTrack) -> CoreTrackV2 {
+    parsed.lines.sort_by_key(|line| line.start_ms);
+    let starts: Vec<i64> = parsed.lines.iter().map(|line| line.start_ms).collect();
+    for index in 0..parsed.lines.len() {
+        let line = &mut parsed.lines[index];
+        let next_start = starts
+            .get(index + 1)
+            .copied()
+            .unwrap_or_else(|| line.start_ms.saturating_add(4000));
+        if line.end_ms <= line.start_ms || line.end_ms > next_start {
+            line.end_ms = next_start.max(line.start_ms.saturating_add(1));
+        }
+    }
+    CoreTrackV2 {
+        title: parsed.title,
+        artist: parsed.artist,
+        lines: parsed.lines,
+    }
 }
 
-/// Convert a safe public track back into the internal fetched shape.
-pub(crate) fn parsed_from_track(track: &CoreTrack) -> ParsedTrack {
-    ParsedTrack {
-        title: track.title.clone(),
-        artist: track.artist.clone(),
-        lines: track.lines.iter().map(|l| (l.start_ms, l.text.clone(), l.romaji.clone())).collect(),
+pub(crate) fn track_v1_from_v2(track: CoreTrackV2) -> CoreTrack {
+    CoreTrack {
+        title: track.title,
+        artist: track.artist,
+        lines: track
+            .lines
+            .into_iter()
+            .map(|line| CoreLine {
+                start_ms: line.start_ms,
+                end_ms: line.end_ms,
+                text: line.text,
+                romaji: line.romaji,
+            })
+            .collect(),
     }
 }

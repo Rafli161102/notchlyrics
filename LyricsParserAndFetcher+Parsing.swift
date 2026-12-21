@@ -368,9 +368,7 @@ extension LyricsParserAndFetcher {
         guard !lines.isEmpty else { return lines }
 
         func weightedUnits(_ text: String) -> (units: Double, count: Int) {
-            let cjkCount = text.unicodeScalars.filter {
-                (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) || (0xAC00...0xD7A3).contains($0.value)
-            }.count
+            let cjkCount = text.unicodeScalars.filter { Self.isCJKCodePoint($0.value) }.count
             let latinCount = max(0, text.count - cjkCount)
             return (Double(cjkCount) * 1.9 + Double(latinCount), text.count)
         }
@@ -456,12 +454,7 @@ extension LyricsParserAndFetcher {
 
     private static func buildWeightedWords(text: String, start: TimeInterval, duration: TimeInterval) -> [LyricWord] {
         guard !text.isEmpty else { return [] }
-        let rawTokens = text.split(separator: " ", omittingEmptySubsequences: false)
-        var tokens: [String] = []
-        for (tIdx, tok) in rawTokens.enumerated() {
-            let piece = String(tok) + (tIdx + 1 < rawTokens.count ? " " : "")
-            if !piece.isEmpty { tokens.append(piece) }
-        }
+        let tokens = tokenizeWordTimingText(text)
         guard !tokens.isEmpty else { return [] }
 
         let weights: [Double] = tokens.enumerated().map { idx, tok in
@@ -493,6 +486,53 @@ extension LyricsParserAndFetcher {
             cursor += dur + pauseSlots[wIdx]
         }
         return wordTimings
+    }
+
+    private static func isCJKCodePoint(_ value: UInt32) -> Bool {
+        (0x3040...0x30FF).contains(value) ||
+            (0x3400...0x4DBF).contains(value) ||
+            (0x4E00...0x9FFF).contains(value) ||
+            (0xF900...0xFAFF).contains(value) ||
+            (0xAC00...0xD7A3).contains(value) ||
+            (0x1100...0x11FF).contains(value) ||
+            (0x20000...0x323AF).contains(value)
+    }
+
+    private static func tokenizeWordTimingText(_ text: String) -> [String] {
+        let whitespace = CharacterSet.whitespacesAndNewlines
+        let punctuationAndSymbols = CharacterSet.punctuationCharacters.union(.symbols)
+        var tokens: [String] = []
+        var current = ""
+
+        func flushCurrent() {
+            guard !current.isEmpty else { return }
+            tokens.append(current)
+            current = ""
+        }
+
+        for character in text {
+            let scalars = character.unicodeScalars
+            if scalars.allSatisfy({ whitespace.contains($0) }) {
+                flushCurrent()
+                if !tokens.isEmpty { tokens[tokens.count - 1].append(character) }
+                continue
+            }
+            if let first = scalars.first, Self.isCJKCodePoint(first.value) {
+                flushCurrent()
+                tokens.append(String(character))
+                continue
+            }
+            if current.isEmpty,
+               !tokens.isEmpty,
+               scalars.allSatisfy({ punctuationAndSymbols.contains($0) }),
+               tokens[tokens.count - 1].unicodeScalars.contains(where: { Self.isCJKCodePoint($0.value) }) {
+                tokens[tokens.count - 1].append(character)
+                continue
+            }
+            current.append(character)
+        }
+        flushCurrent()
+        return tokens
     }
 
     static func distributePlainLyrics(_ plain: String, duration: TimeInterval) -> [LyricLine] {

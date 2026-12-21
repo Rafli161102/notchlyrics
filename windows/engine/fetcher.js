@@ -11,6 +11,47 @@ const { fetchKuwoForCandidate } = require('./kuwo');
 const { DiskLyricsCache, buildTrackCacheKeys } = require('./cache');
 const { synthesizeWordTimings } = require('./timing');
 
+function lineHasMainWordTimings(line) {
+  if (!line || typeof line !== 'object') return false;
+  return Boolean(
+    (Array.isArray(line.mainWords) && line.mainWords.length) ||
+    (Array.isArray(line.words) && line.words.length)
+  );
+}
+
+function lineHasAnyWordTimings(line) {
+  if (!line || typeof line !== 'object') return false;
+  return Boolean(lineHasMainWordTimings(line) ||
+    (Array.isArray(line.backingWords) && line.backingWords.length));
+}
+
+function prepareLyricsResult(result) {
+  if (!result || !Array.isArray(result.lines)) return result;
+
+  const needsSynthesis = result.lines.some((line) => {
+    if (!line || typeof line !== 'object') return false;
+    const hasMainText = String(line.mainText || '').trim().length > 0;
+    const hasBackingText = String(line.backingText || '').trim().length > 0;
+    const hasExplicitMainWords = Array.isArray(line.mainWords) && line.mainWords.length > 0;
+    const hasBackingWords = Array.isArray(line.backingWords) && line.backingWords.length > 0;
+    const hasCombinedWords = Array.isArray(line.words) && line.words.length > 0;
+    return (hasMainText && !lineHasMainWordTimings(line)) ||
+      (hasBackingText && !hasBackingWords && !hasCombinedWords) ||
+      (hasBackingText && hasCombinedWords && !hasExplicitMainWords);
+  });
+  const lines = needsSynthesis ? synthesizeWordTimings(result.lines) : result.lines;
+  const hasWordTimings = lines.some(lineHasAnyWordTimings);
+  return { ...result, lines, hasWordTimings };
+}
+
+function prepareCacheHit(diskCache, cached, cacheKey, fuzzyKey) {
+  const prepared = prepareLyricsResult(cached);
+  if (prepared.lines !== cached.lines || prepared.hasWordTimings !== cached.hasWordTimings) {
+    diskCache.save(prepared, cacheKey, fuzzyKey);
+  }
+  return prepared;
+}
+
 async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, forceRefresh = false }) {
   const { cacheKey, fuzzyKey, resolved } = buildTrackCacheKeys(title, artist, duration);
   const diskCache = cacheDir ? new DiskLyricsCache(cacheDir) : null;
@@ -19,7 +60,7 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
       diskCache.remove(cacheKey, fuzzyKey);
     } else {
       const hit = diskCache.load(cacheKey, fuzzyKey, duration);
-      if (hit) return hit;
+      if (hit) return prepareCacheHit(diskCache, hit, cacheKey, fuzzyKey);
     }
   }
 
@@ -244,11 +285,8 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
     }
   }
 
-  // Word-level sync: fill per-word timings when the source is line-level only,
-  // so the karaoke sweep follows the singer word by word instead of a rough span.
-  if (picked.lines.length && !picked.hasWordTimings) {
-    picked = { ...picked, lines: synthesizeWordTimings(picked.lines) };
-  }
+  // Synthesize missing line timings and keep track metadata in sync with actual words.
+  picked = prepareLyricsResult(picked);
 
   if (picked.lines.length && diskCache) {
     diskCache.save(picked, cacheKey, fuzzyKey);
@@ -257,5 +295,7 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
 }
 
 module.exports = {
-  fetchLyrics
+  fetchLyrics,
+  prepareLyricsResult,
+  prepareCacheHit
 };
