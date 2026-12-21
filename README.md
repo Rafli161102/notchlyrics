@@ -1,16 +1,18 @@
-<p align="center">
+﻿<p align="center">
   <img src="assets/notchlyrics-banner.svg" alt="NotchLyrics Logo" width="560">
 </p>
 
 # NotchLyrics
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Platform: macOS 14.2+ | Windows 10/11 | Linux](https://img.shields.io/badge/Platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20%7C%20Linux-black)
+![Platform: macOS 14.2+ | Windows 10/11 | Linux | Android (pre-release)](https://img.shields.io/badge/Platform-macOS%2014.2%2B%20%7C%20Windows%2010%2F11%20%7C%20Linux%20%7C%20Android%20(pre-release)-black)
 [![Website](https://img.shields.io/badge/Website-notchlyrics.mrr.my.id-F4D06F)](https://notchlyrics.mrr.my.id)
 
 Official Website & Downloads: **[https://notchlyrics.mrr.my.id](https://notchlyrics.mrr.my.id)**
 
-Real-time synchronized karaoke lyrics for the **macOS Touch Bar**, **macOS Top-Center Notch Overlay**, **Windows 10/11 Desktop Notch Overlay**, **Linux Desktop (MPRIS2)**, and **Chromium/Edge/Brave Browser Extension**.
+Project requirements and release gates are documented in [PRD.md](PRD.md).
+
+Real-time synchronized karaoke lyrics for the **macOS Touch Bar**, **macOS Top-Center Notch Overlay**, **Windows 10/11 Desktop Notch Overlay**, **Linux Desktop (MPRIS2)**, **Chromium/Edge/Brave Browser Extension**, and an **Android pre-release scaffold**.
 
 Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure OLED `#000000` black surfaces**, **album-matched adaptive text colors**, **multi-line zero-truncation Notch rendering**, and **real-time vocal intonation & BPM audio auto-sync**.
 
@@ -24,6 +26,7 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 - **Windows 10 / 11 Desktop App (`windows/`)**: Frameless, transparent always-on-top Electron overlay powered by event-driven IPC + `rAF` 60 FPS sweep and built-in Windows WinRT `GlobalSystemMediaTransportControls` (`win_smtc.ps1`), reading Spotify, YouTube Music, Chrome, Edge, Brave, Firefox, Apple Music, and VLC system-wide without extra native drivers.
 - **Linux Desktop App (`windows/mpris_bridge.js`)**: Frameless transparent X11/Wayland Electron overlay with zero external runtime dependencies, reading `org.mpris.MediaPlayer2.*` via `playerctl --follow` (with automatic `gdbus` / `dbus-send` fallback) across Spotify, Chrome, Firefox, VLC, Rhythmbox, and mpv.
 - **Zero-Build Browser Extension (`windows/browser-extension/`)**: Manifest V3 extension for Chrome, Edge, and Brave adding an OLED Golden Ratio lyrics notch on YouTube, YouTube Music, Spotify Web, SoundCloud, and Apple Music.
+- **Android App (pre-release, not shipped)**: Kotlin/Jetpack Compose source includes MediaSession/Notification Listener Now Playing, floating/in-app lyrics overlay, LRCLIB, local cache, and "Lirik Saya" import. Build and device validation remain open; see `PRD.md` section 20.
 
 ### Real-Time Lyrics & Vocal Synchronization
 - **Fast Progressive Multi-Source Search**: Queries **LRCLIB** (`/api/get`, `/api/search`, full-text `?q=`), **NetEase Cloud Music** (`YRC` word-level & `LRC`), **Kugou Music** (`LRC`), and **Kuwo Music** (`LRC`) concurrently with immediate early display, stale request cancellation, **iTunes + Deezer Search API** metadata normalization for Romanized tracks, and **Lyrics.ovh** plain-text fallback. Line-level sources get syllable-weighted word timings synthesized from a song-wide cadence estimate so the karaoke sweep follows the singer word by word.
@@ -87,7 +90,9 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 ├── assets/                          # Vector SVG app icon & GitHub banner assets
 ├── site/                            # Vercel-ready landing & download website (notchlyrics.mrr.my.id)
 ├── windows/                         # Windows & Linux Electron app (i18n/<lang>.js, engine/* lyrics modules, app/* main-process helpers), WinRT SMTC, MPRIS2, Tauri shell & MV3 extension
-└── web/                             # Reusable standalone browser notch UI
+├── web/                             # Reusable standalone browser notch UI
+��� android/                         # Android track (A1-A4 scaffold, WIP; see PRD section 20)
+��� docs/                            # Docs index & maintenance guides
 ```
 
 ---
@@ -102,6 +107,19 @@ Download the latest release directly from **[notchlyrics.mrr.my.id](https://notc
 - **Linux (`x64`):** `.AppImage` and `.deb` packages
 
 ---
+
+## Android (Pre-release)
+
+An Android implementation scaffold exists, but it is **not shipped** and has not been verified on a device. The track is documented in `PRD.md` (section 20, rev 1.2):
+
+- **Target**: Android 10 (API 29)+, Kotlin + Jetpack Compose.
+- **Now Playing**: MediaSession/Notification Listener (with explicit permission UX; no notification scraping outside media).
+- **Lyrics UX**: floating overlay / in-app panel / ongoing notification fallback; line+word sync via the same `LyricsBundle` contract.
+- **Data**: local cache + "Lirik Saya" local override; optional reuse of `notchlyrics-core` via JNI/NDK when parity is ready.
+- **Privacy**: no audio recording/upload, no non-media notification content access, secrets in encrypted storage.
+- **Milestones**: A0 research/design → A1 MVP read-only → A2 sync/UX → A3 community parity → A4 release hardening.
+
+Status: A1-A4 source scaffold exists locally. It is not part of the published desktop release; Android build, emulator/device testing, permissions review, and signing remain outstanding.
 
 ## Installation & Usage
 

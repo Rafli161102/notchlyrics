@@ -3,7 +3,14 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **Android platform roadmap (docs, PRD rev 1.2)**: added a dedicated Android track plan in `PRD.md` (section 20, `AND-*` requirements, milestones A0–A4, privacy/permission constraints) and updated `README.md` to list Android as planned (not shipped). Non-goals clarified so Android is a separate track outside the `v3.0.0` gate (iOS remains out of scope).
+- **Android A1-A4 scaffold (local source, unverified build)**: added `android/` Kotlin+Jetpack Compose project (MediaSession/NotificationListener Now Playing, LRCLIB fetch + LRC/word-tag parser, local cache, "Lirik Saya" LRC import, offset manual, overlay+notification fallback, community API client for resolve/submit/report, encrypted settings storage, adaptive polling) and `.github/workflows/android-build.yml`. Build not verified in this environment (no Android SDK/Gradle/Java).
+
 ### Fixed
+- **Word-timing milestone (SYNC-01..05)**: CJK lyrics now synthesize character-level timing units in the Windows and Swift engines; legacy Windows cache entries are normalized and re-saved with consistent `hasWordTimings`; combined parenthetical backing words are partitioned into main/backing windows. Added a shared JP/KO/ZH/ID/EN parser/timing regression fixture, JS/Rust tests, a Swift test for macOS CI, and a Rust core CI job.
+- **Android responsive UI and LRCLIB fallback**: wrapped controls and scrollable layout for smaller displays; malformed/non-success LRCLIB responses now fall through safely, with HTTP connections disconnected on all outcomes. Added local-server regression tests.
+- **Release verification**: added a version consistency gate to the Windows engine test command, switched Windows CI packaging to `npm ci`, and made the macOS release workflow run Swift and Rust core tests before packaging.
 - Windows lyrics engine: word-level timing synthesis (`windows/engine/timing.js`, ported from the Swift core) now fills per-word timings for line-level sources (LRCLIB/Kugou/Kuwo/plain LRC), calibrating a song-wide singing cadence, leaving breath margins before long gaps and pauses after punctuation, and synthesizing an independent backing-vocal window. Sources that already provide word timings (NetEase YRC) are left untouched. Also fixed a latent `const` reassignment in the fetcher's NetEase romaji supplement path.
 
 ## [2.4.1] - 2026-12-17

@@ -1,9 +1,9 @@
-# Product Requirements Document (PRD) — NotchLyrics & NotchLyrics Community
+﻿# Product Requirements Document (PRD) — NotchLyrics & NotchLyrics Community
 
 | Field | Value |
 |---|---|
-| Status | **FINAL v1.1** (revisi aditif kompetitif; v1.0 tetap baseline eksekusi) |
-| Tanggal | 2026-12-19 |
+| Status | **FINAL v1.2** (revisi aditif kompetitif + rencana Android; v1.0 tetap baseline eksekusi) |
+| Tanggal | 2026-12-19 (rev 1.2: 2026-12-21) |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
 | Baseline repo | `main` @ `a619dee` (merge PR #20); rilis terakhir `v2.4.1` (7 aset) |
 | Target rilis | `v2.4.2` (stabilisasi sync), `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
@@ -12,6 +12,8 @@
 > Dokumen ini adalah sumber kebenaran produk. Semua pekerjaan implementasi wajib merujuk ID requirement (`SYNC-*`, `EDIT-*`, `API-*`, dst.) dan fase (`P0`–`P6`). Jika kode dan PRD bertentangan, PRD menang sampai PRD direvisi lewat PR terpisah.
 >
 > **Revisi 1.1 (aditif):** menambahkan requirement `EDGE-*` (§7.11) dan analisis kompetitif + rekomendasi prioritas (§19, sumber publik per 2026-12-19). Tidak menurunkan requirement MUST, tidak mengubah target rilis, dan tidak mengklaim fitur `EDGE-*` sudah diimplementasikan.
+>
+> **Revisi 1.2 (aditif):** menambahkan rencana platform Android (bagian 20) sebagai track terpisah di luar gate `v3.0.0`. Tidak menurunkan requirement MUST yang ada, tidak mengubah target rilis `v2.4.2`-`v3.0.0`, dan tidak mengklaim implementasi Android sudah ada.
 
 ---
 
@@ -40,8 +42,8 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | Area | Kondisi sekarang | Celah yang ditangani PRD |
 |---|---|---|
 | macOS Swift | Rilis universal, Rust core via `RustBridge.swift` | Runtime tak bisa diuji di mesin Windows; FFI belum membawa word timing/backing; perlu kontrak & test lintas parser |
-| Windows/Linux Electron | Rilis utama, engine JS di `windows/engine/*`, 7 suite test Node lulus | CJK satu kata; cache hit melewati sintesis; `hasWordTimings` tidak diperbarui; tidak ada auto-align audio; belum ada lirik komunitas/lokal |
-| Rust core | `core/src/*`, FFI `include/notchlyrics_core.h`, 34 unit test + 1 doctest lulus (4 ignored), cache, romanizer, 4 sumber | Tipe `CoreLine` hanya `start_ms/end_ms/text/romaji`; belum ada word timing, backing vocal, atau sumber komunitas; belum ada ABI v2 |
+| Windows/Linux Electron | Rilis utama, engine JS di `windows/engine/*`, 7 suite test Node lulus; SYNC-01..04 sudah diimplementasikan dan diuji; fixture regresi bersama tersedia | Akurasi timing sumber masih bervariasi; auto-align, lirik komunitas, dan lirik lokal belum diverifikasi/diimplementasikan |
+| Rust core | `core/src/*`, FFI `include/notchlyrics_core.h`, 35 unit tests pass + 4 ignored + 1 doctest, cache, romanizer, 4 sources | Shared parser fixture is tested; `CoreLine` still has line timing only, without word timing, backing vocals, community source, or ABI v2 |
 | Tauri shell | `windows/src-tauri/`, 15 unit test lulus, command terbatas | Belum ada audio reactivity, customization window, updater, autostart, ikon final, bundling rilis, MPRIS Linux; belum ada build bundle di CI |
 | Browser extension & web widget | MV3 mandiri, tanpa test | Tidak berbagi engine; belum mendukung sumber komunitas |
 | Situs `site/` | Landing statis + link rilis | Belum ada tautan/komunitas; belum ada halaman eksplorasi lirik |
@@ -70,7 +72,7 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 - Transkripsi otomatis audio→lirik (ASR) atau pemaksaan ground-truth timing dari audio pengguna.
 - Fitur jejaring sosial umum (chat, DM, feed pribadi, following) di luar diskusi/kurasi lirik.
 - Monetisasi, langganan berbayar, iklan, atau marketplace.
-- Aplikasi mobile native (iOS/Android); web komunitas harus responsif.
+- Aplikasi mobile native iOS; web komunitas harus responsif. (Android direncanakan sebagai track terpisah, lihat bagian 20; di luar gate `v3.0.0`.)
 - Menghapus atau menggantikan sumber pihak ketiga (LRCLIB/NetEase/Kugou/Kuwo); komunitas adalah sumber tambahan dan fallback tetap berjalan.
 - Menyimpan password lokal; autentikasi sepenuhnya didelegasikan ke penyedia auth terkelola.
 
@@ -828,7 +830,7 @@ Sebuah task dinyatakan selesai hanya jika:
 - Menghapus vokal (vocal separation), ASR/transkripsi otomatis paksa, atau upload audio pengguna.
 - Scraping endpoint tertutup atau menyalin lirik dari kompetitor tanpa lisensi; mengabaikan alur takedown.
 - API publik berbayar atau rate limit yang menghalangi klien komunitas; API baca publik tetap tanpa API key dengan batas wajar.
-- Jejaring sosial umum (feed pribadi, DM), aplikasi mobile native, iklan/monetisasi.
+- Jejaring sosial umum (feed pribadi, DM), aplikasi mobile native iOS, iklan/monetisasi. (Android: roadmap bagian 20, bukan bagian rilis `v3.0.0`.)
 - Mengunci "Lirik Saya" di balik akun; override lokal harus tetap bekerja tanpa login.
 - Mengklaim paritas macOS/Tauri/Linux tanpa verifikasi runtime sesuai §15.
 
@@ -838,9 +840,88 @@ Revisi 1.1 adalah **perubahan dokumen saja**: belum ada implementasi `EDGE-*`, b
 
 ---
 
-## 20. Lampiran
 
-### 20.1 Glosarium
+## 20. Rencana Platform Android (Usulan, track terpisah)
+
+> Status: **DRAFT rencana** (belum diimplementasikan). Track ini tidak masuk gate 3.0.0 dan tidak mengubah requirement MUST SYNC/EDIT/API/MOD/WEB/CLIENT/OPS yang sudah ada.
+
+### 20.1 Tujuan & prinsip
+
+- **AND-GOAL-01**: Menghadirkan pengalaman lirik sinkron NotchLyrics di Android dengan prioritas akurasi timing, keterbacaan, dan privasi.
+- **AND-GOAL-02**: Menggunakan kontrak data lirik yang sama (/api/v1/*, LyricsBundle) agar perilaku lintas platform konsisten.
+- **AND-GOAL-03**: Local-first: cache lokal, override/"Lirik Saya" lokal, dan aplikasi tetap berguna tanpa akun.
+- **AND-GOAL-04**: Hormati batasan platform Android (izin, baterai, background execution, kebijakan Play Store).
+
+### 20.2 Target platform & bentuk produk
+
+| Item | Target awal (usulan) |
+|---|---|
+| OS minimum | Android 10 (API 29)+; target SDK mengikuti release Android stabil terbaru saat implementasi |
+| Bahasa/stack | Kotlin, Android Studio/Gradle, Jetpack (Compose untuk UI), Coroutines/Flow |
+| Form factor | Aplikasi Android (phone) dengan overlay lirik + panel in-app; tablet sebagai bonus kompatibilitas |
+| Distribusi | APK (GitHub Releases) dulu; Play Store setelah kepatuhan izin/kebijakan diverifikasi |
+
+### 20.3 Sumber Now Playing & integrasi sistem
+
+| ID | Requirement (usulan) | Prioritas |
+|---|---|---|
+| AND-01 | Baca metadata/posisi playback dari MediaSession/Notification Listener yang diizinkan pengguna (Spotify, YouTube Music, Apple Music, pemutar lokal yang mengekspos session) | MUST (track Android) |
+| AND-02 | Tampilkan status permission dengan jelas; tanpa permission, aplikasi tidak crash dan menampilkan panduan setup | MUST |
+| AND-03 | Kontrol dasar playback (play/pause/next/prev/seek) hanya jika session mengizinkan; gagal dengan aman bila tidak didukung | SHOULD |
+| AND-04 | Tidak menggunakan aksesibilitas/overlay tersembunyi untuk mem-bypass izin; tidak mengumpulkan notifikasi di luar kebutuhan media | MUST |
+
+### 20.4 Pengalaman lirik & UI
+
+| ID | Requirement (usulan) | Prioritas |
+|---|---|---|
+| AND-10 | Overlay lirik mengambang (floating) yang bisa diposisikan/diubah ukuran, dengan opsi tampil di atas aplikasi musik/video sesuai izin overlay Android | MUST |
+| AND-11 | Mode tampilan: overlay mengambang, panel in-app, dan notifikasi ongoing (fallback saat overlay tidak diizinkan) | SHOULD |
+| AND-12 | Render lirik line/word-level memakai kontrak LyricsBundle; tampilkan label sumber (community/provider) seperti klien lain | MUST |
+| AND-13 | Dukungan offset manual per track, romanisasi/terjemahan (bila tersedia), dan tema gelap/OLED | SHOULD |
+| AND-14 | Hormati setting animasi sistem/reduce motion; hemat baterai (tanpa polling agresif saat pause) | MUST |
+
+### 20.5 Data, cache, & integrasi core
+
+| ID | Requirement (usulan) | Prioritas |
+|---|---|---|
+| AND-20 | Gunakan API komunitas read (GET /api/v1/lyrics/resolve, search, track detail) dengan deadline/timeout yang tidak memblokir UI | MUST |
+| AND-21 | Cache lirik + metadata di storage lokal (Room/SQLite atau file cache) dengan TTL dan invalidasi versi | MUST |
+| AND-22 | "Lirik Saya" lokal (impor LRC/YRC/JSON, edit offset/timing dasar, override per track) tanpa login | SHOULD |
+| AND-23 | Evaluasi reuse 
+otchlyrics-core Rust via JNI/NDK (cdylib) untuk parser/normalisasi; bila belum siap, gunakan engine Kotlin dengan kontrak yang sama dan fixture parity | SHOULD |
+| AND-24 | Submit/publish ke komunitas memakai auth/token yang sama dengan klien lain; tidak menyimpan secret di log | SHOULD |
+
+### 20.6 Privasi, keamanan, & kepatuhan
+
+- Hanya minta izin yang diperlukan (Notification Listener / akses media / Overlay) dengan penjelasan in-app.
+- Tidak merekam audio, tidak mengunggah audio, tidak membaca konten notifikasi non-media.
+- Secret/token disimpan di Android Keystore/encrypted storage; log redaksi PII.
+- Patuh kebijakan Play Store terkait izin sensitif (terutama Notification Listener) sebelum distribusi Play Store.
+
+### 20.7 Milestone usulan (di luar gate v3.0.0)
+
+| Fase | Target | Hasil |
+|---|---|---|
+| A0 | Riset & desain | Spike MediaSession/Notification Listener, UX overlay, keputusan engine (Rust JNI vs Kotlin) |
+| A1 | MVP read-only | Deteksi Now Playing + fetch/resolve lirik + render line-level + cache |
+| A2 | Sync & UX | Word-level/karaoke, offset manual, tema, notifikasi fallback, "Lirik Saya" lokal |
+| A3 | Paritas komunitas | Login/token, submit/edit, pelaporan, parity fixture dengan desktop/web |
+| A4 | Rilis | Hardening, uji baterai/performa, kepatuhan izin, beta APK, lalu evaluasi Play Store |
+
+### 20.8 Non-Goals Android (awal)
+
+- Tidak ada scraping notifikasi untuk konten pribadi; hanya metadata media.
+- Tidak ada ASR/transkripsi audio, vocal separation, atau upload audio.
+- Tidak ada fitur sosial umum/DM/feed; fokus lirik.
+- Tidak menjanjikan dukungan semua pemutar; dukungan bergantung pada eksposur MediaSession.
+- iOS native tetap di luar scope sampai ada keputusan produk terpisah.
+
+### 20.9 Kriteria "siap dikerjakan" (Definition of Ready)
+
+Track Android boleh masuk implementasi ketika: (1) kontrak LyricsBundle v1 stabil, (2) endpoint read komunitas stabil, (3) keputusan engine (Rust JNI/Kotlin) terdokumentasi, (4) desain izin/UX overlay disetujui, (5) fixture parity lirik siap dipakai sebagai acceptance test.
+## 21. Lampiran
+
+### 21.1 Glosarium
 - **Word timing**: timestamp mulai + durasi per kata/frasa di dalam baris lirik.
 - **Backing vocal**: lirik/echo latar; memiliki window waktu sendiri (suffix/unison).
 - **Pre-moderation**: konten harus disetujui sebelum tampil publik.

@@ -1,7 +1,7 @@
 # NotchLyrics Milestones
 
 > Status reflects locally verified work in this checkout. “Local production” means
-> a real `electron-builder` `v2.4.0` x64 artifact was built; it does not mean an
+> a real `electron-builder` `v2.4.1` x64 NSIS artifact was built; it does not mean an
 > official GitHub Release was published.
 
 ## Milestone 1 — Renderer clarity
@@ -14,9 +14,11 @@
 **Remaining:** not every extremely long + backing + artwork combination screenshot; no dynamic notch height; `MIN_FIT_PX` + auto-scroll fallback rather than unlimited expansion.
 
 ## Milestone 2 — Synchronization
-**Status:** implemented + tested; exact per kana→rendered-word mapping added for Kuroshiro-generated Japanese rendered words; broader source scaling remains.
+**Status:** JS timing fixes for SYNC-01..04 are implemented and tested; shared SYNC-05 corpus is passing in JS and Rust parser tests. Swift fixture tests are wired into macOS CI but cannot be run in this Windows checkout.
 - `computeLineProgress`, `computeRenderedLineProgress`, `computeBackingLineProgress`, `renderedLineProgress`, `backingRenderedLineProgress`
 - raw Japanese per kana `words`, `mainWords`, `backingWords`, rendered words
+- CJK character-unit synthesis in JS and Swift; old cache entries are synthesized and their `hasWordTimings` metadata is corrected/persisted; combined parenthetical word arrays split into main/backing timings
+- `ENGINE_CONTRACT.md`, `tests/fixtures/lyrics-regression.json`; corpus assertions in Windows, Swift, and Rust parser tests
 - `renderedWords` output builder uses incremental Kuroshiro prefix rendering + `formatRomajiSpacing`; recovers `motte ki ta`→`mottekita`, `matte i ta`→`matteita`, simple + verbal cases when rendered output comes from Kuroshiro
 - `wordSpeedScale`, `endTime`, breaks, `playingLead`, `manualOffset`, `backingOffsetSeconds`, seek, pause/resume, loop, track change, duration sticky
 - `tests/handle-media-state`, `tests/lyrics-timing`, `tests/lyrics-engine`
@@ -55,14 +57,17 @@
 **Not implemented:** perfect vocal isolation; perfect pitch/syllable/vocal onset; real vocal verification; actual `manualOffset`, `wordSpeedScale`, `backingOffset` auto-calibration; macOS CoreAudio pitch-scaled lift; `bpm` scaling; stable crowded test; per-platform audio test; CPU full benchmark. `vocalAutoSyncMode` currently changes reactive rendering sensitivity, not proven lyric-to-vocal offset correction.
 
 ## Milestone 6 — Release hygiene + production packaging + QA
-**Status:** local production `x64` NSIS + portable + `win-unpacked` `v2.4.0` built; packaged renderer smoke + runtime checks. Not published official release; clean installer test pending/unverified.
+**Status:** built a `v2.4.1` x64 NSIS package into an isolated temporary output; installed and uninstalled it silently in a temporary directory, verified the packaged ASAR contains the updated engine, and smoke-launched the installed app for 8 seconds with isolated user data. Existing tracked `v2.4.0` artifacts were not overwritten. No official release.
 - `electron-builder` `x64`; NSIS + portable; `dist/NotchLyrics Setup 2.4.0.exe`; `dist/NotchLyrics-2.4.0-x64-portable.exe`; `dist/win-unpacked`
 - `package.json build.files`, `extraResources`, `version`, `productName`, `appId`, `native`, `renderer`, `preload`, Kuroshiro; version `2.4.0`
 - `win_smtc.ps1`, `audio-analysis`, `romaji-formatter`, `renderer/customize`, `preload-customize`, `native/wasapi-loopback.exe`, `native/wasapi-loopback.cpp`, `native/build-wasapi-loopback.ps1`
 - full unit tests; syntax; PowerShell native; renderer; customization; no scratch `_*`; UTF-8 no `\uFFFD`; `README`; `CHANGELOG`; `MILESTONES`
 - `windows/Launch-NotchLyrics.vbs`, original `Launch-NotchLyrics`, source vs packaged launch checks
 
-**Remaining:** official `v2.4.0` GitHub Release / `v2.4.0` tag not published; published observed `v2.3.0`; no code signing; no ARM64; no clean Windows profile full test if not run; no all-platform test; no screenshot model; no secrets checks beyond repo scan. Known M1/M2/M3/M5 limitations above.
+**Remaining:** no ARM64 package/runtime test, Linux/macOS runtime test, code signing, or official release. No clean Windows profile full test; no screenshot model; no secrets checks beyond repo scan. Known M1/M2/M3/M5 limitations above.
+
+## Phase 1 — Sync + engine contract (v2.4.2)
+**Local status:** SYNC-01..04 implemented; JS suites and the shared Rust parser fixture pass. `ENGINE_CONTRACT.md` and the JP/KO/ZH/ID/EN corpus are added; Swift fixture tests and Rust core tests are wired into CI. The v2.4.1 x64 installer was locally built, installed, smoke-launched, and uninstalled. Swift cannot be executed in this Windows environment, so Phase 1 cross-platform acceptance and the v2.4.2 release gate remain open.
 
 ---
 

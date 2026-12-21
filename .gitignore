@@ -45,6 +45,11 @@ logs/
 .vscode/
 .idea/
 
+# Accidental root Node artifacts (Windows/Electron project lives in windows/)
+/node_modules/
+/package-lock.json
+
+
 # Windows Electron install artifacts (release binaries are tracked via Git LFS)
 windows/node_modules/
 

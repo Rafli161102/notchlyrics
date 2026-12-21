@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">NotchLyrics</string>
+    <string name="notification_access_title">Akses Notifikasi / Media</string>
+    <string name="notification_access_desc">Aktifkan akses notifikasi agar NotchLyrics bisa membaca lagu yang sedang diputar (MediaSession). NotchLyrics tidak membaca isi notifikasi non-media.</string>
+    <string name="overlay_access_title">Izin Overlay</string>
+    <string name="overlay_access_desc">Izinkan tampil di atas aplikasi lain untuk menampilkan overlay lirik.</string>
+    <string name="no_track">Belum ada lagu terdeteksi</string>
+    <string name="no_lyrics">Lirik belum ditemukan</string>
+    <string name="source_label">Sumber</string>
+    <string name="refresh">Refresh</string>
+    <string name="open_notification_access">Buka Akses Notifikasi</string>
+    <string name="open_overlay_access">Buka Izin Overlay</string>
+    <string name="start_overlay">Mulai Overlay</string>
+    <string name="stop_overlay">Hentikan Overlay</string>
+</resources>
