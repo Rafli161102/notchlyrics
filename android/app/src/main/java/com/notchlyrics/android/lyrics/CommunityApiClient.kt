@@ -11,7 +11,7 @@ import java.net.URLEncoder
 import java.net.URL
 
 /**
- * Client-side integration for planned NotchLyrics Community API (PRD v1.2, /api/v1/*).
+ * Client-side integration for the planned NotchLyrics Community API under `/api/v1`.
  * Server may not exist yet; callers must handle null/failure gracefully.
  */
 class CommunityApiClient(

@@ -1,6 +1,7 @@
 package com.notchlyrics.android.lyrics
 
 import android.content.Context
+import com.notchlyrics.android.data.LyricLine
 import com.notchlyrics.android.data.LocalSettings
 import com.notchlyrics.android.data.LyricsCache
 import com.notchlyrics.android.data.LyricsResult
