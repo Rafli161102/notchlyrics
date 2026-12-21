@@ -2,18 +2,20 @@
 
 | Field | Value |
 |---|---|
-| Status | **FINAL v1.2** (revisi aditif kompetitif + rencana Android; v1.0 tetap baseline eksekusi) |
-| Tanggal | 2026-12-19 (rev 1.2: 2026-12-21) |
+| Status | **FINAL v1.3** (revisi aditif status rilis; v1.0 tetap baseline eksekusi) |
+| Tanggal | 2026-12-19 (rev 1.3: 2026-12-21) |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
-| Baseline repo | `main` @ `a619dee` (merge PR #20); rilis terakhir `v2.4.1` (7 aset) |
-| Target rilis | `v2.4.2` (stabilisasi sync), `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
+| Baseline repo | `main`; rilis patch `v2.4.2` (desktop assets + Android preview APK) |
+| Target rilis | `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
 | Dokumen terkait | `README.md`, `CHANGELOG.md`, `MILESTONE_RUST_PORTING.md`, `windows/MILESTONES.md`, `windows/README.md`, `web/README.md` |
 
 > Dokumen ini adalah sumber kebenaran produk. Semua pekerjaan implementasi wajib merujuk ID requirement (`SYNC-*`, `EDIT-*`, `API-*`, dst.) dan fase (`P0`–`P6`). Jika kode dan PRD bertentangan, PRD menang sampai PRD direvisi lewat PR terpisah.
 >
 > **Revisi 1.1 (aditif):** menambahkan requirement `EDGE-*` (§7.11) dan analisis kompetitif + rekomendasi prioritas (§19, sumber publik per 2026-12-19). Tidak menurunkan requirement MUST, tidak mengubah target rilis, dan tidak mengklaim fitur `EDGE-*` sudah diimplementasikan.
 >
-> **Revisi 1.2 (aditif):** menambahkan rencana platform Android (bagian 20) sebagai track terpisah di luar gate `v3.0.0`. Tidak menurunkan requirement MUST yang ada, tidak mengubah target rilis `v2.4.2`-`v3.0.0`, dan tidak mengklaim implementasi Android sudah ada.
+> **Revisi 1.2 (aditif):** menambahkan rencana platform Android (bagian 20) sebagai track terpisah di luar gate `v3.0.0`; catatan tersebut menggambarkan status saat revisi dibuat.
+>
+> **Revisi 1.3 (aditif):** mencatat rilis patch `v2.4.2` dan status APK Android preview yang dibangun serta diuji di CI. Ini tidak mengubah requirement MUST komunitas atau mengklaim Android sudah lolos uji perangkat, audit izin, signing produksi, maupun kepatuhan Play Store.
 
 ---
 
@@ -47,9 +49,9 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | Tauri shell | `windows/src-tauri/`, 15 unit test lulus, command terbatas | Belum ada audio reactivity, customization window, updater, autostart, ikon final, bundling rilis, MPRIS Linux; belum ada build bundle di CI |
 | Browser extension & web widget | MV3 mandiri, tanpa test | Tidak berbagi engine; belum mendukung sumber komunitas |
 | Situs `site/` | Landing statis + link rilis | Belum ada tautan/komunitas; belum ada halaman eksplorasi lirik |
-| CI | 5 job di `ci-build.yml`; 4 job di `release.yml`; main run #72 sukses | Belum ada job komunitas; job macOS rilis tidak menjalankan test Swift/Rust; tidak ada smoke test runtime |
+| CI | Cross-platform CI + Android build/unit tests; release workflow builds macOS, Windows, Linux, and Android assets | Belum ada job komunitas; tidak ada smoke test runtime pada release |
 | Dokumen | `MILESTONE_RUST_PORTING.md` mengklaim "v2.5.0 complete" dan M5 selesai; `windows/MILESTONES.md` masih v2.4.0 | Drift dokumentasi; PR draft #15 menumpuk pekerjaan yang sudah merged + kontribusi korpus lintas parser yang layak di-salvage |
-| Rilis | `v2.4.1` tidak memuat PR #18 (hover) dan #19 (word timing) | Perlu rilis lanjutan setelah stabilisasi |
+| Rilis | `v2.4.2` mencakup timing/ABI Rust, perbaikan CI lintas platform, dan Android preview APK | Device testing/signing Android dan milestone komunitas tetap di luar patch ini |
 | Lain-lain | 22 remote branch, hanya `fix/p0-stabilization` belum merged; Kuwo kadang 301; endpoint word-level eksternal belum dipakai | Kebersihan repo, fallback sumber, prioritas pengembangan |
 
 ---
@@ -916,9 +918,9 @@ otchlyrics-core Rust via JNI/NDK (cdylib) untuk parser/normalisasi; bila belum s
 - Tidak menjanjikan dukungan semua pemutar; dukungan bergantung pada eksposur MediaSession.
 - iOS native tetap di luar scope sampai ada keputusan produk terpisah.
 
-### 20.9 Kriteria "siap dikerjakan" (Definition of Ready)
+### 20.9 Kriteria kesiapan integrasi produksi (Definition of Ready)
 
-Track Android boleh masuk implementasi ketika: (1) kontrak LyricsBundle v1 stabil, (2) endpoint read komunitas stabil, (3) keputusan engine (Rust JNI/Kotlin) terdokumentasi, (4) desain izin/UX overlay disetujui, (5) fixture parity lirik siap dipakai sebagai acceptance test.
+Android A1-A4 tersedia sebagai sumber dan debug APK CI; hal tersebut belum memenuhi gate rilis produksi. Untuk mempromosikan track ke rilis produksi atau integrasi komunitas, kontrak LyricsBundle dan endpoint komunitas harus stabil, keputusan engine terdokumentasi, desain izin/UX disetujui, fixture parity tersedia, dan uji perangkat, audit, signing, serta kepatuhan Play Store harus dipenuhi.
 ## 21. Lampiran
 
 ### 21.1 Glosarium

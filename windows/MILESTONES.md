@@ -67,7 +67,7 @@
 **Remaining:** no ARM64 package/runtime test, Linux/macOS runtime test, code signing, or official release. No clean Windows profile full test; no screenshot model; no secrets checks beyond repo scan. Known M1/M2/M3/M5 limitations above.
 
 ## Phase 1 — Sync + engine contract (v2.4.2)
-**Local status:** SYNC-01..04 implemented; JS suites and the shared Rust parser fixture pass. `ENGINE_CONTRACT.md` and the JP/KO/ZH/ID/EN corpus are added; Swift fixture tests and Rust core tests are wired into CI. The v2.4.1 x64 installer was locally built, installed, smoke-launched, and uninstalled. Swift cannot be executed in this Windows environment, so Phase 1 cross-platform acceptance and the v2.4.2 release gate remain open.
+**Release status:** Phase 1 changes are included in v2.4.2. The latest macOS, Windows, Linux, Rust, Swift, and Tauri CI jobs passed; the v2.4.1 x64 installer verification remains a historical local check.
 
 ---
 

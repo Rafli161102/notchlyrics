@@ -1,6 +1,6 @@
 # Rust Porting Milestones
 
-**Baseline:** repository `main`, version 2.4.1 (reviewed 2026-12-21).
+**Baseline:** repository `main`, version 2.4.2 (reviewed 2026-12-21).
 **Status:** The macOS app bundles the Rust core via Swift RustBridge. Windows/Linux Electron still use the JS engine; Tauri remains an unshipped parity layer.
 
 ## Phase 3 — Rust lyric timing and ABI v2
@@ -74,7 +74,7 @@
 - **Romanizers**: Japanese simplified; Korean basic RR; Mandarin tone-less via the `pinyin` crate
 - **macOS**: `RustBridge.swift` dlopen loader wired into the fetcher race with Swift fallback
 - **Windows/Linux**: cdylib can be built (`build:rust` script / build.sh section); no runtime integration yet
-- **Not yet**: no v2.5.0 — `VERSION` is 2.4.1; the version bump release is 2.4.1
+- **Not yet**: no v2.5.0 — v2.4.2 is the current patch release; community-dependent milestones remain pending
 
 ---
 

@@ -22,7 +22,7 @@ cd windows
 npm install
 npm run dist:win
 ```
-Produces dual-arch NSIS installer (`NotchLyrics Setup 2.4.1.exe`), architecture-specific portables (`NotchLyrics-2.4.1-x64-portable.exe`, `NotchLyrics-2.4.1-arm64-portable.exe`), and dual-arch portable inside `windows/dist/`.
+Produces dual-arch NSIS installer (`NotchLyrics Setup 2.4.2.exe`), architecture-specific portables (`NotchLyrics-2.4.2-x64-portable.exe`, `NotchLyrics-2.4.2-arm64-portable.exe`), and dual-arch portable inside `windows/dist/`.
 
 ### Build Linux `.AppImage` & `.deb` (`x64`)
 ```sh

@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#000000">
   <title>NotchLyrics: Synchronized Karaoke Lyrics for macOS, Windows &amp; Linux</title>
-  <meta name="description" content="Real-time synchronized karaoke lyrics for the macOS Touch Bar, Top-Center Notch, Windows 10/11, Linux MPRIS2 desktop overlay, and Chromium browser extension.">
+  <meta name="description" content="Real-time synchronized karaoke lyrics for macOS, Windows, Linux, Android preview, and Chromium browser extension.">
   <link rel="canonical" href="https://notchlyrics.mrr.my.id/">
   <link rel="icon" type="image/svg+xml" href="/assets/notchlyrics-icon.svg">
 
@@ -105,7 +105,7 @@
       <a class="brand" href="#top" aria-label="NotchLyrics home">
         <img src="/assets/notchlyrics-icon.svg" alt="" width="34" height="34">
         <span class="brand-name">NotchLyrics</span>
-        <span class="brand-version">v2.4.1</span>
+        <span class="brand-version">v2.4.2</span>
       </a>
 
       <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav">
@@ -132,10 +132,10 @@
       <p class="hero-side-label" aria-hidden="true">Karaoke sync &middot; 60 fps &middot; 1 : 1.618</p>
       <div class="container hero-grid">
         <div class="hero-copy">
-          <p class="hero-anno" aria-hidden="true"><span>NotchLyrics &mdash; System 2.4.1</span><span>OLED &middot; 60 fps sweep</span></p>
+          <p class="hero-anno" aria-hidden="true"><span>NotchLyrics &mdash; System 2.4.2</span><span>OLED &middot; 60 fps sweep</span></p>
           <p class="eyebrow">
             <span class="eyebrow-dot" aria-hidden="true"></span>
-            v2.4.1 release &middot; macOS, Windows, Linux
+            v2.4.2 release &middot; macOS, Windows, Linux
           </p>
 
           <h1 class="hero-title">
@@ -149,7 +149,7 @@
           </p>
 
           <div class="download-panel" aria-labelledby="download-heading">
-            <h2 id="download-heading" class="sr-only">Download NotchLyrics v2.4.1</h2>
+            <h2 id="download-heading" class="sr-only">Download NotchLyrics v2.4.2</h2>
 
             <div class="os-switcher" role="group" aria-label="Select operating system for download">
               <button type="button" class="os-chip" data-os="macos" aria-pressed="false">
@@ -164,12 +164,16 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg>
                 Linux
               </button>
+              <button type="button" class="os-chip" data-os="android" aria-pressed="false">
+                <svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg>
+                Android
+              </button>
             </div>
 
             <div class="cta-row">
               <a id="primary-download-btn" class="btn btn-primary" href="https://github.com/Rafli161102/notchlyrics/releases/latest">
                 <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
-                <span id="primary-download-label">Download v2.4.1</span>
+                <span id="primary-download-label">Download v2.4.2</span>
               </a>
               <a class="btn btn-ghost" href="#install">
                 Setup steps
@@ -180,7 +184,7 @@
             <p id="download-meta" class="download-meta">Detecting your operating system...</p>
 
             <div id="release-status" class="release-status" aria-live="polite">
-              <span id="release-status-text">Checking GitHub Releases for v2.4.1 assets...</span>
+              <span id="release-status-text">Checking GitHub Releases for v2.4.2 assets...</span>
             </div>
           </div>
 
@@ -502,7 +506,7 @@
         <div class="section-head">
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Install</p>
           <h2>Pick your <em class="serif-accent">platform.</em></h2>
-          <p class="section-lead">Artifacts below are the ones attached to the latest GitHub release. Builds are unsigned, so expect a first-launch warning on macOS and Windows.</p>
+          <p class="section-lead">Artifacts below are the ones attached to the latest GitHub release. Builds are unsigned, so expect a first-launch warning on macOS and Windows. The Android APK is a debug-signed preview, not a Play Store build.</p>
         </div>
 
         <div class="tablist" role="tablist" aria-label="Platform installation guides">
@@ -515,6 +519,9 @@
           <button type="button" role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">
             <svg class="icon" aria-hidden="true"><use href="#i-terminal"></use></svg> Linux
           </button>
+          <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="false" tabindex="-1">
+            <svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg> Android
+          </button>
           <button type="button" role="tab" id="tab-extension" aria-controls="panel-extension" aria-selected="false" tabindex="-1">
             <svg class="icon" aria-hidden="true"><use href="#i-app-window"></use></svg> Extension
           </button>
@@ -526,7 +533,7 @@
               <div class="panel-main">
                 <h3>macOS 14.2+ (Apple Silicon &amp; Intel)</h3>
                 <p>
-                  Download <code>TouchBarLyrics-2.4.1-macOS.zip</code> from GitHub Releases, extract
+                  Download <code>TouchBarLyrics-2.4.2-macOS.zip</code> from GitHub Releases, extract
                   <code>TouchBarLyrics.app</code>, and drag it into <code>/Applications</code>.
                 </p>
                 <ol class="steps-list">
@@ -562,7 +569,7 @@
               <aside class="panel-aside">
                 <h4>Included artifact</h4>
                 <ul>
-                  <li><code>TouchBarLyrics-2.4.1-macOS.zip</code> (universal <code>arm64</code> + <code>x86_64</code>)</li>
+                  <li><code>TouchBarLyrics-2.4.2-macOS.zip</code> (universal <code>arm64</code> + <code>x86_64</code>)</li>
                 </ul>
                 <h4>Supported modes</h4>
                 <ul>
@@ -584,7 +591,7 @@
                 </p>
                 <ol class="steps-list">
                   <li>
-                    <strong>Install or run portable:</strong> launch <code>NotchLyrics Setup 2.4.1.exe</code> for both
+                    <strong>Install or run portable:</strong> launch <code>NotchLyrics Setup 2.4.2.exe</code> for both
                     architectures, or run the matching portable executable.
                   </li>
                   <li>
@@ -606,9 +613,9 @@
               <aside class="panel-aside">
                 <h4>Included artifacts</h4>
                 <ul>
-                  <li><code>NotchLyrics Setup 2.4.1.exe</code> (<code>x64</code> + <code>ARM64</code>)</li>
-                  <li><code>NotchLyrics-2.4.1-x64-portable.exe</code></li>
-                  <li><code>NotchLyrics-2.4.1-arm64-portable.exe</code></li>
+                  <li><code>NotchLyrics Setup 2.4.2.exe</code> (<code>x64</code> + <code>ARM64</code>)</li>
+                  <li><code>NotchLyrics-2.4.2-x64-portable.exe</code></li>
+                  <li><code>NotchLyrics-2.4.2-arm64-portable.exe</code></li>
                 </ul>
                 <h4>Compatible players</h4>
                 <ul>
@@ -648,10 +655,10 @@ sudo dnf install playerctl</code></pre>
                   <li><strong>Run the AppImage or install the deb package:</strong></li>
                 </ol>
                 <div class="code-box">
-                  <pre><code>chmod +x NotchLyrics-2.4.1.AppImage &amp;&amp; ./NotchLyrics-2.4.1.AppImage
+                  <pre><code>chmod +x NotchLyrics-2.4.2.AppImage &amp;&amp; ./NotchLyrics-2.4.2.AppImage
 # or on Debian / Ubuntu:
-sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb</code></pre>
-                  <button type="button" class="copy-btn" data-copy="chmod +x NotchLyrics-2.4.1.AppImage &amp;&amp; ./NotchLyrics-2.4.1.AppImage">
+sudo apt install ./notchlyrics-windows_2.4.2_amd64.deb</code></pre>
+                  <button type="button" class="copy-btn" data-copy="chmod +x NotchLyrics-2.4.2.AppImage &amp;&amp; ./NotchLyrics-2.4.2.AppImage">
                     <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
                     <span class="copy-label">Copy</span>
                   </button>
@@ -667,6 +674,25 @@ sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb</code></pre>
                 <ul>
                   <li><code>cd windows &amp;&amp; npm run dist:linux</code></li>
                   <li>Settings and cache live in <code>~/.config/NotchLyrics</code></li>
+                </ul>
+              </aside>
+            </div>
+          </section>
+
+          <section id="panel-android" class="tab-panel" role="tabpanel" aria-labelledby="tab-android" hidden>
+            <div class="panel-layout">
+              <div class="panel-main">
+                <h3>Android 10+ preview</h3>
+                <p>
+                  Select Android in the download options above to get the debug-signed APK from the latest GitHub
+                  release. This preview is not a production Play Store package.
+                </p>
+              </div>
+              <aside class="panel-aside">
+                <h4>Preview status</h4>
+                <ul>
+                  <li>CI build and unit tests pass</li>
+                  <li>Physical-device testing and production signing are pending</li>
                 </ul>
               </aside>
             </div>
@@ -706,7 +732,7 @@ sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb</code></pre>
         <div class="closing-disc" aria-hidden="true"></div>
         <div>
           <h2>Install the <em class="serif-accent">release</em> build.</h2>
-          <p>Portable, installer, AppImage, deb, and the universal macOS archive are attached to v2.4.1.</p>
+          <p>Portable, installer, AppImage, deb, the universal macOS archive, and Android preview APK are attached to v2.4.2.</p>
         </div>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/Rafli161102/notchlyrics/releases/latest">
@@ -726,7 +752,7 @@ sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb</code></pre>
     <div class="container footer-inner">
       <div class="footer-brand">
         <img src="/assets/notchlyrics-icon.svg" alt="" width="26" height="26">
-        <span>NotchLyrics v2.4.1</span>
+        <span>NotchLyrics v2.4.2</span>
         <span class="footer-sep" aria-hidden="true">/</span>
         <span>MIT License</span>
       </div>

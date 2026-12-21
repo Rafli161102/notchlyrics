@@ -7,27 +7,38 @@
   const PLATFORM_INFO = {
     macos: {
       tabId: 'tab-macos',
+      displayName: 'macOS',
       cta: 'Download for macOS (Universal .zip)',
-      summary: 'macOS 14.2+ Universal (Apple Silicon + Intel) · TouchBarLyrics-2.4.1-macOS.zip',
+      summary: 'macOS 14.2+ Universal (Apple Silicon + Intel) · TouchBarLyrics-2.4.2-macOS.zip',
       matchAsset: (name) => name.endsWith('.zip') && name.toLowerCase().includes('macos')
     },
     windows: {
       tabId: 'tab-windows',
+      displayName: 'Windows',
       cta: 'Download for Windows (x64 / ARM64)',
-      summary: 'Windows 10/11 Installer & Portable (.exe) · NotchLyrics Setup 2.4.1.exe',
+      summary: 'Windows 10/11 Installer & Portable (.exe) · NotchLyrics Setup 2.4.2.exe',
       matchAsset: (name) => name.endsWith('.exe') && name.toLowerCase().includes('setup')
     },
     linux: {
       tabId: 'tab-linux',
+      displayName: 'Linux',
       cta: 'Download for Linux (.AppImage / .deb)',
       summary: 'Linux x64 (X11 / Wayland MPRIS2) · .AppImage & .deb packages',
       matchAsset: (name) => name.endsWith('.AppImage') || name.endsWith('.deb')
+    },
+    android: {
+      tabId: 'tab-android',
+      displayName: 'Android',
+      cta: 'Download Android preview APK',
+      summary: 'Android 10+ · Debug-signed preview APK',
+      matchAsset: (name) => name.toLowerCase().endsWith('.apk') && name.toLowerCase().includes('android')
     }
   };
 
   function detectClientOS() {
     const uaDataPlatform = (navigator.userAgentData && navigator.userAgentData.platform) || '';
     const raw = `${uaDataPlatform} ${navigator.platform || ''} ${navigator.userAgent || ''}`.toLowerCase();
+    if (raw.includes('android')) return 'android';
     if (raw.includes('mac')) return 'macos';
     if (raw.includes('win')) return 'windows';
     if (raw.includes('linux') && !raw.includes('android')) return 'linux';
@@ -42,7 +53,7 @@
 
   let selectedOS = detectClientOS();
   let resolvedAssets = [];
-  let releaseTag = 'v2.4.1';
+  let releaseTag = 'v2.4.2';
 
   function setPrimaryLabel(text, iconId) {
     if (primaryLabel) primaryLabel.textContent = text;
@@ -76,8 +87,8 @@
     }
     if (resolvedAssets.length > 0 && releaseStatusText) {
       releaseStatusText.textContent = matched
-        ? `Latest GitHub release ${releaseTag} includes a ${selectedOS} package.`
-        : `Latest release ${releaseTag} does not contain a ${selectedOS} package yet.`;
+        ? `Latest GitHub release ${releaseTag} includes downloadable assets for ${info.displayName}.`
+        : `Latest release ${releaseTag} has no downloadable assets for ${info.displayName} yet.`;
     }
   }
 
@@ -100,8 +111,8 @@
         updateDownloadPanel(selectedOS);
         const hasSelectedAsset = resolvedAssets.some((asset) => PLATFORM_INFO[selectedOS].matchAsset(asset.name));
         releaseStatusText.textContent = hasSelectedAsset
-          ? `Latest GitHub release ${releaseTag} resolved (${resolvedAssets.length} downloadable assets).`
-          : `Latest release ${releaseTag} does not contain a ${selectedOS} package yet.`;
+          ? `Latest GitHub release ${releaseTag} resolved (${resolvedAssets.length} downloadable assets for ${PLATFORM_INFO[selectedOS].displayName}).`
+          : `Latest release ${releaseTag} has no downloadable assets for ${PLATFORM_INFO[selectedOS].displayName} yet.`;
       } else {
         releaseStatusText.textContent = 'No downloadable assets are available in the latest GitHub release yet.';
       }

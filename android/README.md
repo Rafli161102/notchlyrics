@@ -1,6 +1,6 @@
 # NotchLyrics Android (Milestone A4 - Rilis / Hardening)
 
-Status: **A4 hardening foundation implemented (local source, belum diverifikasi build di mesin ini)**. This folder is the Android track from `../PRD.md` section 20 (track terpisah, di luar gate `v3.0.0`).
+Status: **A1-A4 preview source builds and unit tests pass in GitHub CI; physical-device validation remains pending**. This folder is the Android track from `../PRD.md` section 20 (track terpisah, di luar gate `v3.0.0`).
 
 ## A0 - Keputusan desain (ringkas)
 
@@ -29,13 +29,13 @@ Status: **A4 hardening foundation implemented (local source, belum diverifikasi 
 
 ## Belum selesai / verifikasi
 
-- **Belum dibuild di mesin ini** (Android SDK/Gradle/Java tidak terdeteksi di PATH).
+- **Belum dibuild secara lokal** (Android SDK/Gradle/Java tidak terdeteksi di PATH); the debug APK build and unit tests pass in GitHub CI.
 - Backend komunitas (`/api/v1/*`) belum ada di repo ini; client A3 baru siap integrasi dan akan gagal gracefully bila server belum dikonfigurasi/tersedia.
 - Token disimpan via `EncryptedSharedPreferences` (dengan fallback) — masih perlu audit security/backup policy untuk rilis produksi.
 - Word-level masih dasar (dari tag LRC enhanced; belum ada synthesis timing seperti engine desktop).
 - "Lirik Saya" baru import LRC lokal (belum editor timing penuh / export / metadata manager).
 - Belum ada Room, tema kustom penuh, uji baterai/performa di device nyata, atau Play Store compliance review final.
-- CI Android ditambahkan (`android-build.yml`) tetapi belum pernah dijalankan/ diverifikasi di runner repo ini.
+- CI validates the Android debug build and unit tests in `.github/workflows/ci-build.yml`; release automation attaches the preview APK via `.github/workflows/release.yml`.
 
 ## Cara build (ketika SDK tersedia)
 
@@ -96,7 +96,7 @@ android/
 - [x] Token/setting sensitif disimpan via EncryptedSharedPreferences (fallback aman)
 - [x] Polling adaptif untuk hemat baterai (500ms saat playing, lebih lambat saat pause/no track)
 - [x] Layout responsif: kontrol membungkus pada layar sempit dan konten dapat digulir pada layar pendek
-- [x] Workflow CI Android (`.github/workflows/android-build.yml`) untuk build + unit test
+- [x] Android debug build + unit tests pass in GitHub CI
 - [ ] Verifikasi build APK debug/release di device/emulator nyata
 - [ ] Uji baterai/performa/background behavior di device nyata
 - [ ] Review kepatuhan izin (Notification Listener / Overlay / Play Store policy)

@@ -91,26 +91,27 @@ Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure O
 ├── site/                            # Vercel-ready landing & download website (notchlyrics.mrr.my.id)
 ├── windows/                         # Windows & Linux Electron app (i18n/<lang>.js, engine/* lyrics modules, app/* main-process helpers), WinRT SMTC, MPRIS2, Tauri shell & MV3 extension
 ├── web/                             # Reusable standalone browser notch UI
-��� android/                         # Android track (A1-A4 scaffold, WIP; see PRD section 20)
+android/                            # Android preview APK (CI-tested; device validation pending; see PRD section 20)
 ��� docs/                            # Docs index & maintenance guides
 ```
 
 ---
 
-## Prebuilt Releases (macOS, Windows & Linux)
+## Prebuilt Releases (macOS, Windows, Linux & Android preview)
 
 Download the latest release directly from **[notchlyrics.mrr.my.id](https://notchlyrics.mrr.my.id)** or the [**GitHub Releases**](https://github.com/Rafli161102/notchlyrics/releases) page (built automatically by [.github/workflows/release.yml](.github/workflows/release.yml) on every `v*` tag):
 
-- **macOS (`14.2+` Universal `arm64` + `x86_64`):** `TouchBarLyrics-2.4.1-macOS.zip`
-- **Windows (`10 / 11` Installer `x64` + `ARM64`):** `NotchLyrics Setup 2.4.1.exe`
-- **Windows Portable:** `NotchLyrics-2.4.1-x64-portable.exe` (`x64`), `NotchLyrics-2.4.1-arm64-portable.exe` (`ARM64`), and `NotchLyrics-2.4.1-portable.exe` (dual-arch)
+- **macOS (`14.2+` Universal `arm64` + `x86_64`):** `TouchBarLyrics-2.4.2-macOS.zip`
+- **Windows (`10 / 11` Installer `x64` + `ARM64`):** `NotchLyrics Setup 2.4.2.exe`
+- **Windows Portable:** `NotchLyrics-2.4.2-x64-portable.exe` (`x64`), `NotchLyrics-2.4.2-arm64-portable.exe` (`ARM64`), and `NotchLyrics-2.4.2-portable.exe` (dual-arch)
 - **Linux (`x64`):** `.AppImage` and `.deb` packages
+- **Android preview:** debug APK is attached to the release; see the Android notes below.
 
 ---
 
 ## Android (Pre-release)
 
-An Android implementation scaffold exists, but it is **not shipped** and has not been verified on a device. The track is documented in `PRD.md` (section 20, rev 1.2):
+An Android preview APK is attached to the latest release. It is a debug-signed build, not a production Play Store package, and has not been validated on a physical device. The track is documented in `PRD.md` (section 20, rev 1.2):
 
 - **Target**: Android 10 (API 29)+, Kotlin + Jetpack Compose.
 - **Now Playing**: MediaSession/Notification Listener (with explicit permission UX; no notification scraping outside media).
@@ -119,7 +120,7 @@ An Android implementation scaffold exists, but it is **not shipped** and has not
 - **Privacy**: no audio recording/upload, no non-media notification content access, secrets in encrypted storage.
 - **Milestones**: A0 research/design → A1 MVP read-only → A2 sync/UX → A3 community parity → A4 release hardening.
 
-Status: A1-A4 source scaffold exists locally. It is not part of the published desktop release; Android build, emulator/device testing, permissions review, and signing remain outstanding.
+Status: A1-A4 preview source is included. The CI debug build and unit tests pass; device/emulator testing, permissions review, production signing, and Play Store compliance remain outstanding. The release asset is `NotchLyrics-Android-0.1.0-a1-debug.apk`.
 
 ## Installation & Usage
 
@@ -169,10 +170,10 @@ Package Windows installers & portable executables (`x64` and `ARM64`) inside `wi
 npm run dist:win
 ```
 This outputs:
-- `NotchLyrics Setup 2.4.1.exe` (dual-arch NSIS installer for `x64` + `ARM64`)
-- `NotchLyrics-2.4.1-x64-portable.exe` (`x64` portable)
-- `NotchLyrics-2.4.1-arm64-portable.exe` (`ARM64` portable)
-- `NotchLyrics-2.4.1-portable.exe` (dual-arch portable)
+- `NotchLyrics Setup 2.4.2.exe` (dual-arch NSIS installer for `x64` + `ARM64`)
+- `NotchLyrics-2.4.2-x64-portable.exe` (`x64` portable)
+- `NotchLyrics-2.4.2-arm64-portable.exe` (`ARM64` portable)
+- `NotchLyrics-2.4.2-portable.exe` (dual-arch portable)
 
 ### Linux (`X11 / Wayland`)
 
@@ -192,11 +193,11 @@ sudo dnf install playerctl
 #### Install from Release Artifacts (`.AppImage` / `.deb`)
 ```sh
 # AppImage
-chmod +x NotchLyrics-2.4.1.AppImage
-./NotchLyrics-2.4.1.AppImage
+chmod +x NotchLyrics-2.4.2.AppImage
+./NotchLyrics-2.4.2.AppImage
 
 # Debian / Ubuntu (.deb)
-sudo apt install ./notchlyrics-windows_2.4.1_amd64.deb
+sudo apt install ./notchlyrics-windows_2.4.2_amd64.deb
 ```
 
 #### Run or Package from Source
