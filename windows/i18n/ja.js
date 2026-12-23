@@ -25,6 +25,8 @@ module.exports = {
     offsetReset: 'オフセットをリセット (0.0s)',
     customizationMenu: 'カスタマイズ…',
     languageMenu: '設定言語',
+    communityLyrics: 'NotchLyrics コミュニティの歌詞',
+    communityLyricsNote: '現在の曲のタイトル、アーティスト、アルバム、長さのみをコミュニティ歌詞 API に送信します。個人データは送信されません。',
     aboutMenu: 'NotchLyrics について...',
     aboutDetail: 'Windows 10/11 向けのリアルタイム同期カラオケ歌詞オーバーレイ (OLED ノッチ + WinRT SMTC)。\n\n歌詞ソース: LRCLIB, NetEase (YRC/LRC), Kugou, Kuwo, Deezer, iTunes\nライセンス: MIT License\nリポジトリ: github.com/Rafli161102/notchlyrics',
     aboutDetailLinux: 'Linux 向けのリアルタイム同期カラオケ歌詞オーバーレイ (OLED ノッチ + MPRIS2)。\n\n歌詞ソース: LRCLIB, NetEase (YRC/LRC), Kugou, Kuwo, Deezer, iTunes\nライセンス: MIT License\nリポジトリ: github.com/Rafli161102/notchlyrics',

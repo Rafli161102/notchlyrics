@@ -1,4 +1,4 @@
-﻿# Product Requirements Document (PRD) — NotchLyrics & NotchLyrics Community
+# Product Requirements Document (PRD) — NotchLyrics & NotchLyrics Community
 
 | Field | Value |
 |---|---|
@@ -116,7 +116,7 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 
 | ID | Keputusan |
 |---|---|
-| D-01 | **Lokasi komunitas**: aplikasi web terpisah `community/` (Next.js App Router + TypeScript) di subdomain `community.notchlyrics.mrr.my.id`; situs utama `site/` menautkan ke sana. URL dasar dapat dikonfigurasi lewat env untuk staging/local. |
+| D-01 | **Lokasi komunitas**: aplikasi web terpisah `community/` (Next.js App Router + TypeScript) di path `https://notchlyrics.mrr.my.id/community` (`basePath: /community`); situs utama `site/` menautkan ke sana. URL dasar dapat dikonfigurasi lewat env untuk staging/local. |
 | D-02 | **Stack final**: Next.js + TypeScript di Vercel; Supabase untuk Postgres, Auth, dan RLS. API publik di route handler `/api/v1/*`. Tidak ada server yang di-host manual pada MVP. |
 | D-03 | **Format lirik kanonik**: `LyricsDocument v1` berbasis JSON dengan timestamp **milidetik (integer)**. Klien yang memakai detik (engine JS) mengonversi eksplisit di adapter. Ekspor/impor LRC, Enhanced LRC, dan YRC. |
 | D-04 | **Identitas track**: track = kombinasi ternormalisasi `artist + title + variant` dengan `durationMs`; pencocokan durasi toleransi ±3000 ms. Duplikat di-merge moderator (track lama diarahkan ke `merged_into_id`). Varian (live, cover, remix, acoustic) wajib memakai field `variant`. |
@@ -389,7 +389,7 @@ Aturan validasi (server & klien):
 
 ## 9. API v1 — Ringkasan Kontrak
 
-Semua respons JSON UTF-8. Base URL produksi: `https://community.notchlyrics.mrr.my.id`. Auth web: cookie sesi Supabase (httpOnly). Auth mesin: `Authorization: Bearer nlc_...`.
+Semua respons JSON UTF-8. Base URL produksi: `https://notchlyrics.mrr.my.id/community`. Auth web: cookie sesi Supabase (httpOnly). Auth mesin: `Authorization: Bearer nlc_...`.
 
 ### 9.1 Endpoint
 
@@ -437,7 +437,7 @@ Semua respons JSON UTF-8. Base URL produksi: `https://community.notchlyrics.mrr.
     "translations": [ { "lyricId": "…", "language": "en", "lines": [] } ],
     "source": "community",
     "license": "CC-BY-SA-4.0 (annotations); lyrics © respective rights holders",
-    "webUrl": "https://community.notchlyrics.mrr.my.id/tracks/artist-title",
+    "webUrl": "https://notchlyrics.mrr.my.id/community/tracks/artist-title",
     "updatedAt": "2026-12-19T10:00:00Z"
   },
   "candidates": []
@@ -549,7 +549,7 @@ Desktop app (Electron JS / Rust core / Tauri)
 
 ### 11.4 Ketergantungan eksternal (aksi owner, bukan pekerjaan kode)
 1. Proyek Supabase (staging + produksi) dan kunci API; koneksi DB untuk migrasi.
-2. Proyek Vercel untuk `community/` + DNS subdomain `community.notchlyrics.mrr.my.id` (atau URL lain yang dipilih; klien memakai env default).
+2. Proyek Vercel untuk `community/` melayani path `https://notchlyrics.mrr.my.id/community` (rewrite domain utama ke deployment community atau reverse proxy; klien memakai env default).
 3. OAuth app GitHub & Google (client ID/secret) dan pengaturan redirect URL Supabase.
 4. Pengiriman email magic link (Supabase SMTP default atau penyedia lain) dan uji deliverability.
 5. Peninjauan legal owner atas Terms/Privacy/DMCA/License sebelum launch.

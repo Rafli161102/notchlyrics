@@ -27,6 +27,18 @@ const { parseKuwoSearchResponse, mapKuwoLrcList } = require('./engine/kuwo');
 const { synthesizeWordTimings } = require('./engine/timing');
 const { DiskLyricsCache, buildTrackCacheKeys, clearTrackCache } = require('./engine/cache');
 const { fetchLyrics } = require('./engine/fetcher');
+const {
+  DEFAULT_COMMUNITY_BASE_URL,
+  COMMUNITY_SOURCE_NAME,
+  COMMUNITY_TIMEOUT_MS,
+  COMMUNITY_TTL_MS,
+  normalizeBaseUrl,
+  buildLookupUrl,
+  validateLyricsDocument,
+  documentToResult,
+  fetchCommunityLyrics,
+  isCommunityCacheStale
+} = require('./engine/community');
 
 module.exports = {
   normalizeDashSeparators,
@@ -49,6 +61,16 @@ module.exports = {
   buildTrackCacheKeys,
   clearTrackCache,
   fetchLyrics,
+  DEFAULT_COMMUNITY_BASE_URL,
+  COMMUNITY_SOURCE_NAME,
+  COMMUNITY_TIMEOUT_MS,
+  COMMUNITY_TTL_MS,
+  normalizeBaseUrl,
+  buildLookupUrl,
+  validateLyricsDocument,
+  documentToResult,
+  fetchCommunityLyrics,
+  isCommunityCacheStale,
   findActiveLineIndex,
   computeLineProgress,
   computeFrameState

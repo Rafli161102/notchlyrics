@@ -25,6 +25,8 @@ module.exports = {
     offsetReset: 'Reset Offset (0.0s)',
     customizationMenu: 'Kostumisasi…',
     languageMenu: 'Bahasa Pengaturan',
+    communityLyrics: 'Lirik NotchLyrics Community',
+    communityLyricsNote: 'Hanya mengirim judul lagu, artis, album, dan durasi saat ini ke API lirik komunitas. Tidak ada data pribadi yang dikirim.',
     aboutMenu: 'Tentang NotchLyrics...',
     aboutDetail: 'Lirik karaoke tersinkronisasi real-time untuk Windows 10/11 (Golden Ratio OLED Notch + WinRT SMTC).\n\nSumber: LRCLIB, NetEase (YRC/LRC), Kugou, Kuwo, Deezer, iTunes\nLisensi: MIT License\nRepositori: github.com/Rafli161102/notchlyrics',
     aboutDetailLinux: 'Lirik karaoke tersinkronisasi real-time untuk Linux (Golden Ratio OLED Notch + MPRIS2).\n\nSumber: LRCLIB, NetEase (YRC/LRC), Kugou, Kuwo, Deezer, iTunes\nLisensi: MIT License\nRepositori: github.com/Rafli161102/notchlyrics',

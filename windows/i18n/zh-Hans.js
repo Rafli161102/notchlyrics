@@ -25,6 +25,8 @@ module.exports = {
     offsetReset: '重置偏移 (0.0s)',
     customizationMenu: '自定义…',
     languageMenu: '设置语言',
+    communityLyrics: 'NotchLyrics 社区歌词',
+    communityLyricsNote: '仅将当前歌曲的标题、歌手、专辑和时长发送到社区歌词 API，不会发送任何个人数据。',
     aboutMenu: '关于 NotchLyrics...',
     aboutDetail: '面向 Windows 10/11 的实时同步卡拉OK歌词悬浮窗 (OLED 刘海屏 + WinRT SMTC)。\n\n歌词来源: LRCLIB、网易云 (YRC/LRC)、酷狗、酷我、Deezer、iTunes\n开源协议: MIT License\n代码仓库: github.com/Rafli161102/notchlyrics',
     aboutDetailLinux: '面向 Linux 的实时同步卡拉OK歌词悬浮窗 (OLED 刘海屏 + MPRIS2)。\n\n歌词来源: LRCLIB、网易云 (YRC/LRC)、酷狗、酷我、Deezer、iTunes\n开源协议: MIT License\n代码仓库: github.com/Rafli161102/notchlyrics',

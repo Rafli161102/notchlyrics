@@ -1,7 +1,8 @@
 //! Fetcher orchestration: cache-through multi-source fallback chain.
 //!
-//! Order: LRCLIB -> NetEase -> Kugou -> Kuwo.
+//! Order: NotchLyrics Community (1500 ms deadline) -> LRCLIB -> NetEase -> Kugou -> Kuwo.
 
+mod community;
 mod kugou;
 mod kuwo;
 mod lrclib;
@@ -11,13 +12,20 @@ use crate::cache::{CacheEntryV2, CacheManager};
 use crate::timing::synthesize_word_timings;
 use crate::types::{track_v1_from_v2, track_v2_from_parsed, CoreTrack, CoreTrackV2};
 
+use self::community::{community_base_url, fetch_community, CommunityMeta, COMMUNITY_SOFT_TTL_MS};
 use self::kugou::fetch_kugou;
 use self::kuwo::fetch_kuwo;
 use self::lrclib::fetch_lrclib;
 use self::netease::fetch_netease;
 
-fn lookup_cache(cache: &CacheManager, artist: &str, title: &str) -> Option<CoreTrackV2> {
-    let mut entry = cache.get_v2(artist, title)?;
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn prepare_cached_entry(cache: &CacheManager, mut entry: CacheEntryV2) -> Option<CoreTrackV2> {
     if entry.lines.is_empty() {
         return None;
     }
@@ -37,25 +45,72 @@ fn lookup_cache(cache: &CacheManager, artist: &str, title: &str) -> Option<CoreT
     })
 }
 
-fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, track: &CoreTrackV2) {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or(0);
-    let make_entry = |artist: &str, title: &str| CacheEntryV2 {
-        title: title.to_string(),
-        artist: artist.to_string(),
+fn lookup_cache(cache: &CacheManager, artist: &str, title: &str) -> Option<CoreTrackV2> {
+    let entry = cache.get_v2(artist, title)?;
+    prepare_cached_entry(cache, entry)
+}
+
+fn is_community_entry(entry: &CacheEntryV2) -> bool {
+    entry.community_revision_id.is_some() || entry.community_fetched_at.is_some()
+}
+
+/// Returns `(fresh_track, stale_entry)` for a cached community result using
+/// the 7-day soft TTL (D-10). Non-community entries are left to `lookup_cache`.
+fn cached_community_state(
+    cache: &CacheManager,
+    artist: &str,
+    title: &str,
+    now: i64,
+) -> (Option<CoreTrackV2>, Option<CacheEntryV2>) {
+    let Some(entry) = cache.get_v2_any_age(artist, title) else {
+        return (None, None);
+    };
+    if entry.lines.is_empty() || !is_community_entry(&entry) {
+        return (None, None);
+    }
+    let fetched_at = entry.community_fetched_at.unwrap_or(entry.last_fetch);
+    if now.saturating_sub(fetched_at) <= COMMUNITY_SOFT_TTL_MS {
+        (prepare_cached_entry(cache, entry), None)
+    } else {
+        (None, Some(entry))
+    }
+}
+
+fn store_cache_with_meta(
+    cache: &CacheManager,
+    query_artist: &str,
+    query_title: &str,
+    track: &CoreTrackV2,
+    meta: Option<&CommunityMeta>,
+    now: i64,
+) {
+    // Store the canonical track under both the canonical key and the query key
+    // (matching the Windows disk cache), so alias lookups keep the canonical
+    // title/artist. The map key is artist|title, independent of entry fields.
+    let entry = CacheEntryV2 {
+        title: track.title.clone(),
+        artist: track.artist.clone(),
         lines: track.lines.clone(),
         bpm: 0.0,
         vocal_offset: 0.0,
         last_fetch: now,
+        community_revision_id: meta
+            .map(|m| m.revision_id.trim().to_string())
+            .filter(|id| !id.is_empty()),
+        community_fetched_at: meta.map(|_| now),
+        community_web_url: meta.and_then(|m| m.web_url.clone()),
+        ..CacheEntryV2::default()
     };
-    cache.save_v2(&make_entry(&track.artist, &track.title));
+    cache.save_v2(&entry);
     if CacheManager::cache_key(query_artist, query_title)
         != CacheManager::cache_key(&track.artist, &track.title)
     {
-        cache.save_v2(&make_entry(query_artist, query_title));
+        cache.save_v2_with_key(&entry, query_artist, query_title);
     }
+}
+
+fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, track: &CoreTrackV2) {
+    store_cache_with_meta(cache, query_artist, query_title, track, None, now_ms());
 }
 
 /// Fetch a track's lyrics through the multi-source fallback chain, preserving
@@ -80,14 +135,46 @@ pub fn fetch_track_v2(artist: &str, title: &str) -> Option<CoreTrackV2> {
 }
 
 /// Version-2 counterpart to [`fetch_track_with_cache_path`].
+///
+/// Cache flow:
+/// 1. Fresh community entry within the 7-day soft TTL (D-10) returns immediately.
+/// 2. Other fresh entries (24-hour TTL) return immediately.
+/// 3. The community lookup is tried first with a 1500 ms deadline.
+/// 4. If the refresh fails and a stale community entry exists, it is served.
+/// 5. Otherwise the legacy chain runs: LRCLIB -> NetEase -> Kugou -> Kuwo.
 pub fn fetch_track_with_cache_path_v2(
     artist: &str,
     title: &str,
     cache_path: &str,
 ) -> Option<CoreTrackV2> {
+    fetch_track_with_context(artist, title, cache_path, &community_base_url())
+}
+
+fn fetch_track_with_context(
+    artist: &str,
+    title: &str,
+    cache_path: &str,
+    community_base_url: &str,
+) -> Option<CoreTrackV2> {
     let cache = CacheManager::new(cache_path);
-    if let Some(cached) = lookup_cache(&cache, artist, title) {
-        return Some(cached);
+    let now = now_ms();
+    let (fresh_community, stale_community) = cached_community_state(&cache, artist, title, now);
+    if let Some(track) = fresh_community {
+        return Some(track);
+    }
+    if stale_community.is_none() {
+        if let Some(cached) = lookup_cache(&cache, artist, title) {
+            return Some(cached);
+        }
+    }
+    if let Some(found) = fetch_community(artist, title, community_base_url) {
+        let mut track = track_v2_from_parsed(found.parsed);
+        synthesize_word_timings(&mut track.lines);
+        store_cache_with_meta(&cache, artist, title, &track, Some(&found.meta), now);
+        return Some(track);
+    }
+    if let Some(stale) = stale_community {
+        return prepare_cached_entry(&cache, stale);
     }
     let client = reqwest::blocking::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
@@ -116,7 +203,8 @@ pub(crate) fn live_client() -> reqwest::blocking::Client {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::CoreLineV2;
+    use crate::fetcher::community::test_support::spawn_mock_server;
+    use crate::types::{CoreLineV2, CoreWordV2};
 
     fn test_line(start_ms: i64, text: &str) -> CoreLineV2 {
         CoreLineV2 {
@@ -202,5 +290,332 @@ mod tests {
         assert_eq!(line.text, "old");
         assert!(line.words.is_empty());
         assert!(line.backing_text.is_none());
+    }
+
+    fn unique_cache_file(label: &str) -> String {
+        static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        format!(
+            "test_community_{label}_{}_{}.json",
+            std::process::id(),
+            COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        )
+    }
+
+    fn closed_loopback_url() -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        format!("http://127.0.0.1:{port}")
+    }
+
+    fn community_meta(revision: &str) -> CommunityMeta {
+        CommunityMeta {
+            lyric_id: "lyr-1".into(),
+            revision_id: revision.into(),
+            language: "en".into(),
+            has_word_timings: true,
+            license: Some("CC-BY-SA-4.0".into()),
+            web_url: Some("https://notchlyrics.mrr.my.id/community/tracks/old".into()),
+            updated_at: None,
+        }
+    }
+
+    fn community_lookup_body(revision: &str) -> String {
+        serde_json::json!({
+            "match": {
+                "lyricId": "lyr-1",
+                "revisionId": revision,
+                "track": { "title": "Community Title", "artist": "Community Artist", "durationMs": 200000 },
+                "language": "en",
+                "kind": "original",
+                "hasWordTimings": true,
+                "document": {
+                    "schemaVersion": 1,
+                    "language": "en",
+                    "lines": [
+                        {
+                            "timeMs": 10000, "endTimeMs": 14000, "text": "line one",
+                            "words": [
+                                { "text": "line", "timeMs": 10000, "durationMs": 500 },
+                                { "text": "one", "timeMs": 10500, "durationMs": 400 }
+                            ],
+                            "mainWords": [
+                                { "text": "line", "timeMs": 10000, "durationMs": 500 },
+                                { "text": "one", "timeMs": 10500, "durationMs": 400 }
+                            ]
+                        },
+                        {
+                            "timeMs": 20000, "endTimeMs": 24000, "text": "line two",
+                            "words": [
+                                { "text": "line", "timeMs": 20000, "durationMs": 500 },
+                                { "text": "two", "timeMs": 20500, "durationMs": 400 }
+                            ]
+                        }
+                    ]
+                },
+                "license": "CC-BY-SA-4.0",
+                "webUrl": "https://notchlyrics.mrr.my.id/community/tracks/community-title-community-artist",
+                "updatedAt": "2026-12-19T10:00:00Z"
+            },
+            "candidates": []
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn community_cache_within_soft_ttl_is_served_past_24h() {
+        let cache_file = unique_cache_file("fresh");
+        let cache = CacheManager::new(&cache_file);
+        let now = now_ms();
+        let fetched_at = now - 3 * 24 * 60 * 60 * 1000;
+        let mut line = CoreLineV2::new(1000, "Hello".into(), "Hello".into());
+        line.set_main_words(vec![CoreWordV2 {
+            text: "Hello".into(),
+            start_ms: 1000,
+            duration_ms: 500,
+        }]);
+        let track = CoreTrackV2 {
+            title: "Community Title".into(),
+            artist: "Community Artist".into(),
+            lines: vec![line],
+        };
+        store_cache_with_meta(
+            &cache,
+            "Query Artist",
+            "Query Title",
+            &track,
+            Some(&community_meta("rev-fresh")),
+            fetched_at,
+        );
+        assert!(
+            cache.get_v2("Query Artist", "Query Title").is_none(),
+            "entry is older than the legacy 24h TTL"
+        );
+        let entry = cache
+            .get_v2_any_age("Query Artist", "Query Title")
+            .expect("entry exists regardless of age");
+        assert_eq!(entry.community_revision_id.as_deref(), Some("rev-fresh"));
+        assert_eq!(entry.community_fetched_at, Some(fetched_at));
+        assert_eq!(
+            entry.community_web_url.as_deref(),
+            Some("https://notchlyrics.mrr.my.id/community/tracks/old")
+        );
+
+        let fetched = fetch_track_with_context(
+            "Query Artist",
+            "Query Title",
+            &cache_file,
+            &closed_loopback_url(),
+        )
+        .expect("fresh community cache is served without network");
+        assert_eq!(fetched.title, "Community Title");
+        assert_eq!(fetched.lines[0].text, "Hello");
+        assert_eq!(fetched.lines[0].words[0].start_ms, 1000);
+        assert_eq!(fetched.lines[0].main_words[0].text, "Hello");
+    }
+
+    #[test]
+    fn stale_community_cache_refreshes_and_updates_metadata() {
+        let cache_file = unique_cache_file("refresh");
+        let cache = CacheManager::new(&cache_file);
+        let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
+        let old_track = CoreTrackV2 {
+            title: "Old Title".into(),
+            artist: "Old Artist".into(),
+            lines: vec![test_line(1000, "Old line")],
+        };
+        store_cache_with_meta(
+            &cache,
+            "Query Artist",
+            "Query Title",
+            &old_track,
+            Some(&community_meta("rev-old")),
+            old_time,
+        );
+
+        let mut server = spawn_mock_server("200 OK", community_lookup_body("rev-new"), 0);
+        let started = now_ms();
+        let fetched =
+            fetch_track_with_context("Query Artist", "Query Title", &cache_file, &server.base_url)
+                .expect("stale community cache is refreshed");
+        assert_eq!(fetched.title, "Community Title");
+        assert_eq!(fetched.artist, "Community Artist");
+        assert_eq!(fetched.lines.len(), 2);
+        assert_eq!(fetched.lines[0].start_ms, 10000);
+        assert_eq!(fetched.lines[0].words.len(), 2);
+        assert_eq!(fetched.lines[0].main_words.len(), 2);
+        assert_eq!(fetched.lines[1].start_ms, 20000);
+        let request_line = server
+            .request_line
+            .recv_timeout(std::time::Duration::from_secs(2))
+            .expect("mock server received the lookup request");
+        assert!(
+            request_line.starts_with(
+                "GET /api/v1/lyrics/lookup?title=Query%20Title&artist=Query%20Artist "
+            ),
+            "unexpected request line: {request_line}"
+        );
+        server.join();
+
+        let updated = cache
+            .get_v2_any_age("Query Artist", "Query Title")
+            .expect("updated query entry");
+        assert_eq!(updated.title, "Community Title");
+        assert_eq!(updated.community_revision_id.as_deref(), Some("rev-new"));
+        assert_eq!(
+            updated.community_web_url.as_deref(),
+            Some("https://notchlyrics.mrr.my.id/community/tracks/community-title-community-artist")
+        );
+        let new_fetched_at = updated.community_fetched_at.expect("fetched_at recorded");
+        assert!(new_fetched_at >= started, "fetched_at is refreshed to now");
+        assert!(updated.last_fetch >= started);
+        let canonical = cache
+            .get_v2("Community Artist", "Community Title")
+            .expect("canonical entry is stored as well");
+        assert_eq!(canonical.community_revision_id.as_deref(), Some("rev-new"));
+
+        // The refreshed entry is served from cache within the soft TTL window.
+        let mut aged = updated.clone();
+        aged.last_fetch = now_ms() - 3 * 24 * 60 * 60 * 1000;
+        aged.community_fetched_at = Some(aged.last_fetch);
+        cache.save_v2(&aged);
+        let cached_again = fetch_track_with_context(
+            "Query Artist",
+            "Query Title",
+            &cache_file,
+            &closed_loopback_url(),
+        )
+        .expect("refreshed entry is fresh within the soft TTL");
+        assert_eq!(cached_again.title, "Community Title");
+    }
+
+    #[test]
+    fn stale_community_cache_survives_api_outage() {
+        let cache_file = unique_cache_file("stale");
+        let cache = CacheManager::new(&cache_file);
+        let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
+        let old_track = CoreTrackV2 {
+            title: "Old Community Title".into(),
+            artist: "Old Community Artist".into(),
+            lines: vec![test_line(1000, "Old line"), test_line(5000, "Second line")],
+        };
+        store_cache_with_meta(
+            &cache,
+            "Old Community Artist",
+            "Old Community Title",
+            &old_track,
+            Some(&community_meta("rev-old")),
+            old_time,
+        );
+
+        let started = std::time::Instant::now();
+        let stale = fetch_track_with_context(
+            "Old Community Artist",
+            "Old Community Title",
+            &cache_file,
+            &closed_loopback_url(),
+        )
+        .expect("stale cache is served when the community API is unreachable");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(3),
+            "closed loopback port fails fast"
+        );
+        assert_eq!(stale.title, "Old Community Title");
+        assert_eq!(stale.lines.len(), 2);
+        assert_eq!(stale.lines[1].text, "Second line");
+        assert!(
+            !stale.lines[0].words.is_empty(),
+            "stale cache gets synthesized word timings"
+        );
+        let entry = cache
+            .get_v2_any_age("Old Community Artist", "Old Community Title")
+            .expect("stale entry remains on disk");
+        assert_eq!(
+            entry.community_revision_id.as_deref(),
+            Some("rev-old"),
+            "stale metadata is preserved"
+        );
+        let (fresh, still_stale) = cached_community_state(
+            &cache,
+            "Old Community Artist",
+            "Old Community Title",
+            now_ms(),
+        );
+        assert!(
+            fresh.is_none() && still_stale.is_some(),
+            "stale entries keep getting revalidated on the next lookup"
+        );
+    }
+
+    #[test]
+    fn stale_community_cache_survives_invalid_refresh_response() {
+        let cache_file = unique_cache_file("stale-500");
+        let cache = CacheManager::new(&cache_file);
+        let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
+        let old_track = CoreTrackV2 {
+            title: "Old Community Title".into(),
+            artist: "Old Community Artist".into(),
+            lines: vec![test_line(1000, "Old line")],
+        };
+        store_cache_with_meta(
+            &cache,
+            "Old Community Artist",
+            "Old Community Title",
+            &old_track,
+            Some(&community_meta("rev-old")),
+            old_time,
+        );
+        let mut server = spawn_mock_server(
+            "500 Internal Server Error",
+            "{\"error\":\"boom\"}".to_string(),
+            0,
+        );
+        let stale = fetch_track_with_context(
+            "Old Community Artist",
+            "Old Community Title",
+            &cache_file,
+            &server.base_url,
+        )
+        .expect("stale cache is served when refresh returns an error");
+        server.join();
+        assert_eq!(stale.title, "Old Community Title");
+        assert_eq!(stale.lines[0].text, "Old line");
+        assert_eq!(
+            cache
+                .get_v2_any_age("Old Community Artist", "Old Community Title")
+                .and_then(|entry| entry.community_revision_id),
+            Some("rev-old".to_string())
+        );
+    }
+
+    #[test]
+    fn expired_non_community_cache_falls_through_to_community_lookup() {
+        let cache_file = unique_cache_file("expired");
+        let cache = CacheManager::new(&cache_file);
+        let old_time = now_ms() - 25 * 60 * 60 * 1000;
+        cache.save_v2(&CacheEntryV2 {
+            title: "Query Title".into(),
+            artist: "Query Artist".into(),
+            lines: vec![test_line(1000, "Old LRC line")],
+            bpm: 0.0,
+            vocal_offset: 0.0,
+            last_fetch: old_time,
+            ..CacheEntryV2::default()
+        });
+        let mut server = spawn_mock_server("200 OK", community_lookup_body("rev-expired"), 0);
+        let fetched =
+            fetch_track_with_context("Query Artist", "Query Title", &cache_file, &server.base_url)
+                .expect("community lookup replaces an expired non-community cache");
+        server.join();
+        assert_eq!(fetched.title, "Community Title");
+        assert_eq!(fetched.artist, "Community Artist");
+        assert_eq!(fetched.lines[0].start_ms, 10000);
+        assert_eq!(fetched.lines[0].words[0].text, "line");
+        let entry = cache
+            .get_v2_any_age("Query Artist", "Query Title")
+            .expect("query entry updated");
+        assert_eq!(entry.community_revision_id.as_deref(), Some("rev-expired"));
+        assert_eq!(entry.title, "Community Title");
+        assert!(entry.last_fetch >= old_time);
     }
 }

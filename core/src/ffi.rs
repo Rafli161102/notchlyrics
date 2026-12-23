@@ -596,6 +596,7 @@ mod tests {
             bpm: 0.0,
             vocal_offset: 0.0,
             last_fetch: now,
+            ..CacheEntryV2::default()
         });
 
         let artist_c = CString::new(artist).unwrap();

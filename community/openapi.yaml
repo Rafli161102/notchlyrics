@@ -1,0 +1,697 @@
+openapi: 3.1.0
+info:
+  title: NotchLyrics Community API
+  version: 0.1.0
+  summary: Public read API for NotchLyrics Community lyrics.
+  description: |
+    Public v1 API for NotchLyrics clients and the community website.
+
+    Versioning policy (`API-11`): paths under `/api/v1` receive additive changes
+    only. Breaking changes are published under `/api/v2` and announced in the
+    changelog; old versions remain available during a documented deprecation
+    window.
+
+    Public GET endpoints allow cross-origin requests (`Access-Control-Allow-Origin: *`)
+    and are rate limited per client IP (120 requests per minute, `429` with
+    `Retry-After`). Responses larger than the rate limit or with validation
+    errors use the uniform `Error` envelope. Published lyric responses carry an
+    `ETag` based on the revision id and honor `If-None-Match` with `304`.
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+servers:
+  - url: https://notchlyrics.mrr.my.id/community
+    description: Production
+  - url: http://127.0.0.1:3000/community
+    description: Local development
+tags:
+  - name: health
+  - name: tracks
+  - name: lyrics
+paths:
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      tags: [health]
+      summary: Service and database health
+      responses:
+        '200':
+          description: Service is healthy and the database is reachable.
+          headers:
+            X-RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            X-RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: Database check failed; the service is degraded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/tracks/search:
+    get:
+      operationId: searchTracks
+      tags: [tracks]
+      summary: Search published tracks and lyrics
+      description: |
+        Searches published original lyrics by track metadata, aliases, lyric text
+        or romaji (case- and diacritic-insensitive). Results are ordered by
+        `publishedAt` descending and `lyricId` ascending; paginate with the
+        opaque `nextCursor` value as `cursor`.
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Free-text query matched against title, artist, album, aliases, lyric text and romaji.
+        - name: title
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Substring match on title or alias titles.
+        - name: artist
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+          description: Substring match on artist or alias artists.
+        - name: durationMs
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Track duration filter with +/-3000 ms tolerance.
+        - name: language
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$'
+          description: BCP-47 lyric language filter.
+        - name: hasWordTimings
+          in: query
+          schema:
+            type: boolean
+          description: Only include lyrics with (true) or without (false) word timing.
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: Opaque cursor returned as `nextCursor` by the previous page.
+      responses:
+        '200':
+          description: Matching published lyrics.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/lyrics/lookup:
+    get:
+      operationId: lookupLyrics
+      tags: [lyrics]
+      summary: Client lookup by track metadata
+      description: |
+        Primary NotchLyrics client endpoint. Matches published originals and
+        alias titles; results with a known duration more than 3000 ms away from
+        `durationMs` are ignored. When no candidate matches, `match` is `null`.
+      parameters:
+        - name: title
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: artist
+          in: query
+          schema:
+            type: string
+        - name: album
+          in: query
+          schema:
+            type: string
+        - name: durationMs
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+        - name: language
+          in: query
+          schema:
+            type: string
+            pattern: '^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$'
+      responses:
+        '200':
+          description: Best match plus up to five alternative valid candidates.
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisionEtag'
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/lyrics/{id}:
+    get:
+      operationId: getLyric
+      tags: [lyrics]
+      summary: Get a published lyric document
+      parameters:
+        - $ref: '#/components/parameters/LyricId'
+      responses:
+        '200':
+          description: Published lyric document and metadata.
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisionEtag'
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LyricResponse'
+        '304':
+          description: Not modified for the supplied `If-None-Match` revision ETag.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/lyrics/{id}/revisions:
+    get:
+      operationId: listLyricRevisions
+      tags: [lyrics]
+      summary: List public revisions of a published lyric
+      description: Returns published and superseded revisions, newest revision number first.
+      parameters:
+        - $ref: '#/components/parameters/LyricId'
+      responses:
+        '200':
+          description: Revision history without private user data.
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisionEtag'
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevisionsResponse'
+        '304':
+          description: Not modified for the supplied `If-None-Match` revision ETag.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/lyrics/{id}/export:
+    get:
+      operationId: exportLyric
+      tags: [lyrics]
+      summary: Export a published lyric
+      description: |
+        `json` returns the canonical `LyricsDocument v1`. `lrc` emits Enhanced
+        LRC when word timings exist. `yrc` emits word-level lines; line-level
+        sources become a single timed segment per line.
+      parameters:
+        - $ref: '#/components/parameters/LyricId'
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [lrc, yrc, json]
+      responses:
+        '200':
+          description: Exported lyric file.
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisionEtag'
+            Cache-Control:
+              $ref: '#/components/headers/PublicCache'
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment filename.
+          content:
+            text/plain:
+              schema:
+                type: string
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LyricsDocument'
+        '304':
+          description: Not modified for the supplied `If-None-Match` revision ETag.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    LyricId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  headers:
+    RevisionEtag:
+      description: Quoted revision id used for conditional requests.
+      schema:
+        type: string
+    PublicCache:
+      description: Public cache policy for published data.
+      schema:
+        type: string
+    RateLimitLimit:
+      schema:
+        type: integer
+    RateLimitRemaining:
+      schema:
+        type: integer
+  responses:
+    ValidationError:
+      description: Invalid query or path parameter.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found or not published.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Too many requests from this client IP.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds until the rate-limit window resets.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalError:
+      description: Sanitized internal error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    ErrorCode:
+      type: string
+      enum: [unauthorized, forbidden, not_found, validation_failed, rate_limited, conflict, internal]
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+            details:
+              description: Optional structured details.
+    Track:
+      type: object
+      required: [id, slug, title, artist, album, durationMs]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        artist:
+          type: string
+        album:
+          type: [string, 'null']
+        durationMs:
+          type: [integer, 'null']
+          minimum: 0
+    DocWord:
+      type: object
+      additionalProperties: false
+      required: [text, timeMs, durationMs]
+      properties:
+        text:
+          type: string
+        timeMs:
+          type: integer
+          minimum: 0
+        durationMs:
+          type: integer
+          minimum: 50
+    DocLine:
+      type: object
+      additionalProperties: false
+      required: [timeMs, text]
+      properties:
+        timeMs:
+          type: integer
+          minimum: 0
+        endTimeMs:
+          type: integer
+          minimum: 1
+        text:
+          type: string
+        romaji:
+          type: string
+        words:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocWord'
+        mainWords:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocWord'
+        backingText:
+          type: string
+        backingTimeMs:
+          type: integer
+          minimum: 0
+        backingEndTimeMs:
+          type: integer
+          minimum: 0
+        backingIsSuffix:
+          type: boolean
+        backingWords:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocWord'
+    LyricsDocument:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, language, lines]
+      properties:
+        schemaVersion:
+          const: 1
+        language:
+          type: string
+          pattern: '^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$'
+        lines:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/DocLine'
+    LookupTrack:
+      allOf:
+        - $ref: '#/components/schemas/Track'
+    LookupMatch:
+      type: object
+      required: [lyricId, revisionId, track, language, kind, hasWordTimings, document, translations, source, license, webUrl, updatedAt]
+      properties:
+        lyricId:
+          type: string
+          format: uuid
+        revisionId:
+          type: string
+          format: uuid
+        track:
+          $ref: '#/components/schemas/LookupTrack'
+        language:
+          type: string
+        kind:
+          type: string
+        hasWordTimings:
+          type: boolean
+        document:
+          $ref: '#/components/schemas/LyricsDocument'
+        translations:
+          type: array
+          maxItems: 0
+          items:
+            type: object
+        source:
+          const: community
+        license:
+          type: string
+        webUrl:
+          type: string
+          format: uri
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+    LookupCandidateSummary:
+      type: object
+      required: [lyricId, revisionId, track, language, kind, hasWordTimings, updatedAt]
+      properties:
+        lyricId:
+          type: string
+          format: uuid
+        revisionId:
+          type: string
+          format: uuid
+        track:
+          $ref: '#/components/schemas/Track'
+        language:
+          type: string
+        kind:
+          type: string
+        hasWordTimings:
+          type: boolean
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+    LookupResponse:
+      type: object
+      required: [match, candidates]
+      properties:
+        match:
+          oneOf:
+            - $ref: '#/components/schemas/LookupMatch'
+            - type: 'null'
+        candidates:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/LookupCandidateSummary'
+    SearchItem:
+      type: object
+      required: [lyricId, revisionId, track, language, kind, hasWordTimings, publishedAt, updatedAt, license, webUrl]
+      properties:
+        lyricId:
+          type: string
+          format: uuid
+        revisionId:
+          type: string
+          format: uuid
+        track:
+          $ref: '#/components/schemas/Track'
+        language:
+          type: string
+        kind:
+          type: string
+        hasWordTimings:
+          type: boolean
+        publishedAt:
+          type: [string, 'null']
+          format: date-time
+        updatedAt:
+          type: [string, 'null']
+          format: date-time
+        license:
+          type: string
+        webUrl:
+          type: string
+          format: uri
+    SearchResponse:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchItem'
+        nextCursor:
+          type: [string, 'null']
+    Revision:
+      type: object
+      required: [id, revisionNo, status, document, changeSummary, createdAt, reviewedAt, hasWordTimings]
+      properties:
+        id:
+          type: string
+          format: uuid
+        revisionNo:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum: [published, superseded]
+        document:
+          $ref: '#/components/schemas/LyricsDocument'
+        changeSummary:
+          type: [string, 'null']
+        createdAt:
+          type: [string, 'null']
+          format: date-time
+        reviewedAt:
+          type: [string, 'null']
+          format: date-time
+        hasWordTimings:
+          type: boolean
+    LyricDetail:
+      type: object
+      required: [id, language, kind, baseLyricId, status, createdAt, publishedAt, track, revision, hasWordTimings, license, webUrl, aliasTitles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        kind:
+          type: string
+          enum: [original, translation]
+        baseLyricId:
+          type: [string, 'null']
+          format: uuid
+        status:
+          const: published
+        createdAt:
+          type: [string, 'null']
+          format: date-time
+        publishedAt:
+          type: [string, 'null']
+          format: date-time
+        track:
+          $ref: '#/components/schemas/Track'
+        revision:
+          type: object
+          required: [id, revisionNo, status, document, changeSummary, createdAt, reviewedAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            revisionNo:
+              type: integer
+            status:
+              type: string
+            document:
+              $ref: '#/components/schemas/LyricsDocument'
+            changeSummary:
+              type: [string, 'null']
+            createdAt:
+              type: [string, 'null']
+              format: date-time
+            reviewedAt:
+              type: [string, 'null']
+              format: date-time
+        hasWordTimings:
+          type: boolean
+        license:
+          type: string
+        webUrl:
+          type: string
+          format: uri
+        aliasTitles:
+          type: array
+          items:
+            type: string
+    LyricResponse:
+      type: object
+      required: [lyric]
+      properties:
+        lyric:
+          $ref: '#/components/schemas/LyricDetail'
+    RevisionsResponse:
+      type: object
+      required: [lyric, revisions]
+      properties:
+        lyric:
+          type: object
+          required: [id, language, kind, baseLyricId, status, publishedAt, track, license, webUrl]
+          properties:
+            id:
+              type: string
+              format: uuid
+            language:
+              type: string
+            kind:
+              type: string
+            baseLyricId:
+              type: [string, 'null']
+              format: uuid
+            status:
+              const: published
+            publishedAt:
+              type: [string, 'null']
+              format: date-time
+            track:
+              $ref: '#/components/schemas/Track'
+            license:
+              type: string
+            webUrl:
+              type: string
+              format: uri
+        revisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Revision'
+    HealthResponse:
+      type: object
+      required: [status, service, apiVersion, version, db, supabaseConfigured, time]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        service:
+          const: notchlyrics-community
+        apiVersion:
+          const: v1
+        version:
+          type: string
+        db:
+          type: object
+          required: [ok]
+          properties:
+            ok:
+              type: boolean
+        supabaseConfigured:
+          type: boolean
+        time:
+          type: string
+          format: date-time

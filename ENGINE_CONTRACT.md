@@ -14,6 +14,31 @@ corpus.
   dividing by 1000; seconds to milliseconds by rounding to the nearest integer.
 - Never infer units from the magnitude of a timestamp.
 
+## Community source (contract-first)
+
+- The Windows/Linux JS engine (`windows/engine/community.js`) and the Rust core
+  (`core/src/fetcher/community.rs`) consume `GET /api/v1/lyrics/lookup` and
+  validate the canonical `LyricsDocument v1` (PRD section 8.3) before use:
+  schema version 1, BCP-47 language, strictly increasing line starts, bounds for
+  lines/words/backing windows, and a 512 KB document limit. Unknown document,
+  line or word fields are rejected; additive envelope fields are ignored.
+- The JS client converts to seconds and attaches `sourceName:
+  "NotchLyrics Community"` plus `communityRevisionId`, `communityFetchedAt`
+  and `community` metadata. The Rust client converts to `CoreLineV2`
+  (`start_ms`/`end_ms`, `words`, `main_words`, `backing_text`,
+  `backing_start_ms`/`backing_end_ms`, `backing_is_suffix`, `backing_words`)
+  and stores community metadata on the cache entry.
+- Both clients use a 1500 ms deadline, treat every failure as no result, and
+  never block the other lyric sources. Community cache entries use a 7-day soft
+  TTL; stale entries are refreshed on the next lookup and served if the lookup
+  fails. Base URL is configurable (`communityBaseUrl` /
+  `NOTCHLYRICS_COMMUNITY_BASE_URL`; Rust also accepts `COMMUNITY_API_BASE`).
+- The community backend lives in `community/` (Next.js on Supabase, see
+  `community/README.md`). It is connected to Supabase locally but not deployed
+  to a public URL yet; client contracts are verified with mocked transports and
+  loopback HTTP mock servers, and the Next.js lookup route was verified live
+  against the Supabase project.
+
 ## Line shape
 
 - `time` / `start_ms` is a non-negative line start.

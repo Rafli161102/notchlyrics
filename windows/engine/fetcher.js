@@ -1,7 +1,7 @@
 'use strict';
 
-// Multi-source lyrics fetcher: LRCLIB + NetEase + Kugou + Kuwo racing,
-// canonical metadata fallback and cache read/write.
+// Multi-source lyrics fetcher: LRCLIB + NetEase + Kugou + Kuwo + NotchLyrics
+// Community racing, canonical metadata fallback and cache read/write.
 
 const { buildQueryCandidates, cleanTitle, cleanArtist } = require('./text');
 const { parseLRC, parseYRC } = require('./parsers');
@@ -10,6 +10,11 @@ const { fetchJson } = require('./http');
 const { fetchKuwoForCandidate } = require('./kuwo');
 const { DiskLyricsCache, buildTrackCacheKeys } = require('./cache');
 const { synthesizeWordTimings } = require('./timing');
+const {
+  fetchCommunityLyrics,
+  isCommunityCacheStale,
+  COMMUNITY_SOURCE_NAME
+} = require('./community');
 
 function lineHasMainWordTimings(line) {
   if (!line || typeof line !== 'object') return false;
@@ -52,17 +57,67 @@ function prepareCacheHit(diskCache, cached, cacheKey, fuzzyKey) {
   return prepared;
 }
 
-async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, forceRefresh = false }) {
+function pushCommunityCandidate(pool, communityResult, { title, resolved, duration }) {
+  if (!communityResult || !Array.isArray(communityResult.lines) || !communityResult.lines.length) return;
+  // Score with only the word timing present in the document (before synthesis),
+  // so community line-level stays below native word-level sources (D-09). The
+  // flag is persisted because stale cache hits already went through synthesis.
+  const nativeWordTimings = typeof communityResult.communityNativeWordTimings === 'boolean'
+    ? communityResult.communityNativeWordTimings
+    : communityResult.lines.some(lineHasAnyWordTimings);
+  const meta = communityResult.community || {};
+  const sc = scoreCandidate({
+    trackName: meta.title || resolved.title,
+    artistName: meta.artist || resolved.artist,
+    rawInputTitle: title,
+    expectedTitle: resolved.title,
+    expectedArtist: resolved.artist,
+    refDuration: communityResult.referenceDuration || duration,
+    targetDuration: duration,
+    hasSynced: true,
+    hasWordTimings: nativeWordTimings,
+    parsedLines: communityResult.lines,
+    isCommunity: true
+  });
+  pool.push({ ...communityResult, matchScore: sc });
+}
+
+async function fetchLyrics({
+  title, artist, album = '', duration = 0, cacheDir, forceRefresh = false,
+  communityLyrics = true, communityBaseUrl = '', communityTransport,
+  communityTimeoutMs, now = Date.now
+}) {
   const { cacheKey, fuzzyKey, resolved } = buildTrackCacheKeys(title, artist, duration);
   const diskCache = cacheDir ? new DiskLyricsCache(cacheDir) : null;
+  let staleCommunityHit = null;
   if (diskCache) {
     if (forceRefresh) {
       diskCache.remove(cacheKey, fuzzyKey);
     } else {
       const hit = diskCache.load(cacheKey, fuzzyKey, duration);
-      if (hit) return prepareCacheHit(diskCache, hit, cacheKey, fuzzyKey);
+      if (hit) {
+        const prepared = prepareCacheHit(diskCache, hit, cacheKey, fuzzyKey);
+        // Soft TTL (D-10): fresh cache returns immediately; a stale community
+        // entry is refreshed below and only served again if nothing better
+        // arrives. With the community setting OFF no request is made at all,
+        // so the local cache is served as-is.
+        if (!communityLyrics || !isCommunityCacheStale(prepared, now())) return prepared;
+        staleCommunityHit = prepared;
+      }
     }
   }
+
+  // Community lookup races the other sources with a 1500 ms deadline. When the
+  // communityLyrics setting is OFF no request is made at all (CLIENT-03).
+  const communityPromise = communityLyrics
+    ? fetchCommunityLyrics({
+        title, artist, album, duration,
+        baseUrl: communityBaseUrl,
+        transport: communityTransport,
+        timeoutMs: communityTimeoutMs,
+        now
+      }).catch(() => null)
+    : Promise.resolve(null);
 
   const candidates = buildQueryCandidates(title, artist);
   const first = candidates[0] || { track: resolved.title, artist: resolved.artist };
@@ -198,7 +253,10 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
       pool.push(...hits);
     })();
 
-    await Promise.all([nePromise, kgPromise, kwPromise]);
+    const [, , , communityResult] = await Promise.all([nePromise, kgPromise, kwPromise, communityPromise]);
+    pushCommunityCandidate(pool, communityResult || staleCommunityHit, { title, resolved, duration });
+  } else {
+    pushCommunityCandidate(pool, (await communityPromise) || staleCommunityHit, { title, resolved, duration });
   }
 
   let validSynced = pool.filter((p) => !p.isEstimated && p.matchScore >= 65);
@@ -241,9 +299,15 @@ async function fetchLyrics({ title, artist, album = '', duration = 0, cacheDir, 
   }
 
   validSynced.sort((a, b) => b.matchScore - a.matchScore);
+  if (!validSynced[0] && staleCommunityHit) {
+    // Stale community cache (soft TTL elapsed) and the refresh yielded nothing
+    // (API down / offline): keep serving the previous community lyrics (D-10).
+    return prepareLyricsResult(staleCommunityHit);
+  }
   let picked = validSynced[0] || { lines: [], sourceName: 'None', isEstimated: false, hasWordTimings: false, referenceDuration: duration };
   // Supplement: if picked lyrics contain JP/CJK but no romaji, attach NetEase romalrc when available.
-  if (picked.lines.length && qStr) {
+  // Community documents carry their own romaji and keep the exact community label.
+  if (picked.lines.length && qStr && picked.sourceName !== COMMUNITY_SOURCE_NAME) {
     const hasJP = picked.lines.some((l) => /[\u3040-\u30FF\u3400-\u9FFF]/.test(String(l.mainText || '')));
     const hasRoma = picked.lines.some((l) => String(l.romaText || '').trim());
     if (hasJP && !hasRoma) {

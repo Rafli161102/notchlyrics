@@ -45,7 +45,7 @@ function scriptConsistencyScore({ lines, trackName, artistName, rawInputTitle, e
   return 0;
 }
 
-function scoreCandidate({ trackName, artistName, rawInputTitle, expectedTitle, expectedArtist, refDuration, targetDuration, hasSynced, hasWordTimings, parsedLines }) {
+function scoreCandidate({ trackName, artistName, rawInputTitle, expectedTitle, expectedArtist, refDuration, targetDuration, hasSynced, hasWordTimings, parsedLines, isCommunity = false }) {
   let score = hasSynced ? 100 : 20;
   if (hasWordTimings) score += 26;
 
@@ -99,6 +99,16 @@ function scoreCandidate({ trackName, artistName, rawInputTitle, expectedTitle, e
     } else if (normExpArtist) {
       score -= (expTokCount <= 2) ? 105 : 78;
     }
+  }
+
+  // D-09 / CLIENT-02: community lyrics win ties. An exact-match community
+  // word-level result outranks native NetEase YRC word timing (+26, plus up to
+  // +8 romaji in the fetcher); an exact community line-level result stays below
+  // native word-level sources but above other line-level sources.
+  if (isCommunity) {
+    const exactTitle = Boolean(normExpTitle) && normTrack === normExpTitle;
+    const exactArtist = Boolean(normExpArtist) && normArtist === normExpArtist;
+    if (exactTitle && exactArtist) score += hasWordTimings ? 14 : 6;
   }
 
   const variantTags = ['remix', 'live', 'cover', 'karaoke', 'instrumental', '(inst', 'inst)', 'off vocal', 'sped up', 'spedup', 'slowed', 'nightcore', 'acoustic', '8d', 'lofi', 'lo-fi', 'tribute', 'english ver', 'english version', 'eng ver', 'english cover', 'indonesian ver', 'tv size', 'short ver'];

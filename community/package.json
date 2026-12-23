@@ -1,0 +1,36 @@
+{
+  "name": "notchlyrics-community",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql",
+    "db:seed": "node scripts/db-apply.mjs supabase/seed.sql",
+    "db:setup": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql supabase/seed.sql"
+  },
+  "dependencies": {
+    "@supabase/server": "^1.10.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "next": "16.5.3",
+    "pg": "^8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.15.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

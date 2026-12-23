@@ -84,6 +84,8 @@ let isExpanded = false;
 let romanizeEnabled = true;
 let appLanguage = 'en';
 let manualOffsetSeconds = 0;
+let communityLyrics = true;
+let communityBaseUrl = '';
 
 // ---------------------------------------------------------------------------
 // Customization (Studio-style settings, matching macOS options on Windows)
@@ -167,6 +169,9 @@ function customizationSnapshot() {
     vocalIntonation: audioAnalysisState.vocalIntonation ?? 0.5,
     style: currentStyle,
     romanize: romanizeEnabled,
+    communityLyrics,
+    communityLyricsLabel: t(appLanguage, 'communityLyrics'),
+    communityLyricsNote: t(appLanguage, 'communityLyricsNote'),
     language: appLanguage,
     manualOffsetSeconds: clampManualOffset(manualOffsetSeconds),
     maxOffsetSeconds: 5.0,
@@ -204,6 +209,7 @@ function applyCustomizationPatch(patch) {
   if (patch.style && STYLE_DIMENSIONS[patch.style]) currentStyle = patch.style;
   const romanizeChanged = patch.romanize !== undefined && Boolean(patch.romanize) !== romanizeEnabled;
   if (patch.romanize !== undefined) romanizeEnabled = Boolean(patch.romanize);
+  if (patch.communityLyrics !== undefined) communityLyrics = Boolean(patch.communityLyrics);
   if (patch.language && LANGUAGES.some((l) => l.code === patch.language)) appLanguage = patch.language;
   if (!playback.title) lyricsStatus = idleLabel();
   if (patch.manualOffsetSeconds !== undefined) manualOffsetSeconds = clampManualOffset(patch.manualOffsetSeconds);
@@ -236,6 +242,7 @@ function resetCustomization() {
   vocalAutoSyncMode = 'off';
   currentStyle = 'attachedBezel';
   manualOffsetSeconds = 0;
+  communityLyrics = true;
   if (audioWasOn) stopAudioAnalysis();
   saveSettings();
   rebuildTrayMenu();
@@ -272,6 +279,8 @@ function loadSettings() {
     const raw = JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
     if (raw.style && STYLE_DIMENSIONS[raw.style]) currentStyle = raw.style;
     if (typeof raw.romanize === 'boolean') romanizeEnabled = raw.romanize;
+    if (typeof raw.communityLyrics === 'boolean') communityLyrics = raw.communityLyrics;
+    if (typeof raw.communityBaseUrl === 'string') communityBaseUrl = raw.communityBaseUrl.trim();
     if (raw.language && LANGUAGES.some((l) => l.code === raw.language)) appLanguage = raw.language;
     if (typeof raw.manualOffsetSeconds === 'number') {
       manualOffsetSeconds = clampManualOffset(raw.manualOffsetSeconds);
@@ -301,6 +310,8 @@ function saveSettings() {
     fs.writeFileSync(file, JSON.stringify({
       style: currentStyle,
       romanize: romanizeEnabled,
+      communityLyrics,
+      communityBaseUrl,
       language: appLanguage,
       manualOffsetSeconds,
       themeId,
@@ -653,9 +664,13 @@ async function loadTrackLyrics({ title, artist, album, duration, trackKey, force
   const cacheDir = path.join(app.getPath('userData'), 'LyricsCache');
   lyricsStatus = `${t(appLanguage, 'searchingLyrics')} ${cleanTitle(title)}...`;
   emitPlaybackSnapshot();
-  logEvent('lyrics:start', { title, artist, duration, forceRefresh });
+  logEvent('lyrics:start', { title, artist, duration, forceRefresh, communityLyrics });
 
-  const res = await fetchLyrics({ title, artist, album, duration, cacheDir, forceRefresh });
+  const res = await fetchLyrics({
+    title, artist, album, duration, cacheDir, forceRefresh,
+    communityLyrics,
+    communityBaseUrl
+  });
   if (currentTrackKey !== trackKey) {
     logEvent('lyrics:stale', { title, trackKey });
     return;
@@ -666,6 +681,7 @@ async function loadTrackLyrics({ title, artist, album, duration, trackKey, force
   logEvent('lyrics:ready', {
     title,
     source: res.sourceName,
+    communityRevisionId: res.communityRevisionId || null,
     lines: activeLyrics.length,
     sample: preparedLines.slice(0, 2).map((l) => l.mainText)
   });

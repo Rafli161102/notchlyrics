@@ -5,13 +5,13 @@
 
 ## Phase 3 — Rust lyric timing and ABI v2
 
-**Implementation status:** CORE-01/02 and CORE-03 are implemented locally. Windows GNU validation: 48 Rust tests passed, 4 network tests ignored, 1 doctest passed; the optimized DLL builds and exports the v2 symbols. Tauri's 15 tests pass. macOS Swift compilation/CI is still required before marking the ABI bridge release-verified.
+**Implementation status:** CORE-01/02, CORE-03 and CORE-04 are implemented locally. Windows GNU validation: 65 Rust tests passed, 4 network tests ignored, 1 doctest passed (community tests use loopback HTTP mock servers). The optimized DLL builds and exports the v2 symbols. Tauri's 15 tests pass. macOS Swift compilation/CI is still required before marking the ABI bridge release-verified.
 
 - The existing `CoreLine`, `CoreTrack`, and C ABI v1 layouts remain unchanged. Enriched callers use `CoreLineV2`/`CoreTrackV2` and the additive JSON-envelope ABI.
 - LRC/Enhanced LRC and NetEase YRC parsers retain source word timing and backing metadata. The Rust synthesizer handles CJK per-character tokenization and fills timings for line-level/cache lyrics.
-- Cache v2 reads both legacy multi-entry maps and legacy single-entry JSON, defaulting new fields for older line records.
+- Cache v2 reads both legacy multi-entry maps and legacy single-entry JSON, defaulting new fields for older line records. Community entries add optional `community_revision_id`, `community_fetched_at` and `community_web_url` fields with a 7-day soft TTL and stale fallback.
 - `fetch_lyrics_v2` reports an explicit numeric ABI version and validates the caller-provided struct size. `RustBridge.swift` uses v2 when available and adapts v1 results when loading an older dylib.
-- CORE-04/05 remain blocked until the community API foundation in P2.4 is implemented; no production endpoint is assumed.
+- CORE-04 is implemented against the PRD contract (loopback mock tests only; the real community backend from P2.4 does not exist in this repository yet). CORE-05 remains pending, and end-to-end verification against a live community backend is still required.
 
 ---
 

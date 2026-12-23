@@ -26,6 +26,9 @@
     animationCurve: $('animationCurve'),
     vocalAutoSyncMode: $('vocalAutoSyncMode'),
     romanize: $('romanize'),
+    communityLyrics: $('communityLyrics'),
+    communityLyricsLabel: $('communityLyricsLabel'),
+    communityLyricsNote: $('communityLyricsNote'),
     language: $('language'),
     closeBtn: $('closeBtn'),
     doneBtn: $('doneBtn'),
@@ -91,6 +94,9 @@
       el.animationCurve.value = s.animationCurve || 'smooth';
       el.vocalAutoSyncMode.value = s.vocalAutoSyncMode || 'off';
       el.romanize.checked = s.romanize !== false;
+      el.communityLyrics.checked = s.communityLyrics !== false;
+      if (s.communityLyricsLabel) el.communityLyricsLabel.textContent = s.communityLyricsLabel;
+      if (s.communityLyricsNote) el.communityLyricsNote.textContent = s.communityLyricsNote;
 
       el.language.innerHTML = '';
       const langs = s.languages || [{ code: 'en', name: 'English' }];
@@ -130,6 +136,7 @@
       animationCurve: el.animationCurve.value,
       vocalAutoSyncMode: el.vocalAutoSyncMode.value,
       romanize: el.romanize.checked,
+      communityLyrics: el.communityLyrics.checked,
       language: el.language.value
     };
   }
@@ -161,6 +168,7 @@
   el.animationCurve.addEventListener('change', () => push({ animationCurve: el.animationCurve.value }));
   el.vocalAutoSyncMode.addEventListener('change', () => push({ vocalAutoSyncMode: el.vocalAutoSyncMode.value }));
   el.romanize.addEventListener('change', () => push({ romanize: el.romanize.checked }));
+  el.communityLyrics.addEventListener('change', () => push({ communityLyrics: el.communityLyrics.checked }));
   el.language.addEventListener('change', () => push({ language: el.language.value }));
 
   el.fontScale.addEventListener('input', () => {

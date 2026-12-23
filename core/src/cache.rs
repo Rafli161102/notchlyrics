@@ -43,6 +43,14 @@ pub(crate) struct CacheEntryV2 {
     pub(crate) bpm: f64,
     pub(crate) vocal_offset: f64,
     pub(crate) last_fetch: i64,
+    /// Community metadata (D-10). `None` for entries from other sources and for
+    /// legacy cache files written before the community client existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) community_revision_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) community_fetched_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) community_web_url: Option<String>,
 }
 
 impl Default for CacheEntryV2 {
@@ -54,6 +62,9 @@ impl Default for CacheEntryV2 {
             bpm: 0.0,
             vocal_offset: 0.0,
             last_fetch: 0,
+            community_revision_id: None,
+            community_fetched_at: None,
+            community_web_url: None,
         }
     }
 }
@@ -178,6 +189,16 @@ impl CacheManager {
         }
     }
 
+    /// Get a cached entry for the given artist and title regardless of its age.
+    ///
+    /// The fetcher uses this for the 7-day community soft TTL and stale
+    /// fallback (D-10); other sources keep the 24-hour TTL in [`Self::get_v2`].
+    pub(crate) fn get_v2_any_age(&self, artist: &str, title: &str) -> Option<CacheEntryV2> {
+        self.load_map()
+            .get(&Self::cache_key(artist, title))
+            .cloned()
+    }
+
     /// Save a cache entry to disk, keyed by its artist/title.
     pub fn save(&self, entry: &CacheEntry) {
         self.save_v2(&CacheEntryV2 {
@@ -197,12 +218,19 @@ impl CacheManager {
             bpm: entry.bpm,
             vocal_offset: entry.vocal_offset,
             last_fetch: entry.last_fetch,
+            ..CacheEntryV2::default()
         });
     }
 
     pub(crate) fn save_v2(&self, entry: &CacheEntryV2) {
+        self.save_v2_with_key(entry, &entry.artist, &entry.title);
+    }
+
+    /// Save an entry under an explicit lookup key while keeping the canonical
+    /// title/artist fields inside the stored value.
+    pub(crate) fn save_v2_with_key(&self, entry: &CacheEntryV2, artist: &str, title: &str) {
         let mut map = self.load_map();
-        map.insert(Self::cache_key(&entry.artist, &entry.title), entry.clone());
+        map.insert(Self::cache_key(artist, title), entry.clone());
         self.write_map(&map);
     }
 

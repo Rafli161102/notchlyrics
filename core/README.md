@@ -8,10 +8,16 @@ Rust cdylib/rlib untuk logika inti lirik (fetch/parse/romanize/cache) yang dipak
 - `src/lib.rs` — crate root
 - `src/types.rs` — tipe data
 - `src/lrc.rs` — parser LRC
-- `src/fetcher/` — sumber lirik (LRCLIB/NetEase/Kugou/Kuwo)
-- `src/romanizer.rs` + `src/kamus/` — romanisasi
-- `src/cache.rs` — cache JSON
-- `src/ffi.rs` — C ABI exports
+- `src/fetcher/` - sumber lirik (NotchLyrics Community, LRCLIB, NetEase, Kugou, Kuwo); `community.rs` memakai `GET /api/v1/lyrics/lookup` dengan timeout 1500 ms, validasi `LyricsDocument v1`, TTL lunak cache 7 hari, dan fallback
+- `src/romanizer.rs` + `src/kamus/` - romanisasi
+- `src/cache.rs` - cache JSON
+- `src/ffi.rs` - C ABI exports
+
+## Konfigurasi komunitas
+
+- Basis URL default: `https://notchlyrics.mrr.my.id/community`; dapat dioverride lewat env `NOTCHLYRICS_COMMUNITY_BASE_URL` atau `COMMUNITY_API_BASE`.
+- Backend komunitas ada di `community/` (Next.js + Supabase, lihat `community/README.md`) dan sudah terhubung ke Supabase secara lokal, tetapi belum di-deploy ke URL produksi. Modul komunitas Rust diuji dengan server mock loopback; semua kegagalan lookup diperlakukan sebagai tidak ada hasil sehingga rantai fallback tetap berjalan.
+- Catatan kontrak: API core saat ini hanya menerima `artist` dan `title`, sehingga request lookup Rust tidak mengirim `album`/`durationMs`.
 
 ## Build & test
 
