@@ -45,6 +45,15 @@ interface ProfileRow {
   display_name: string | null;
 }
 
+interface RecommendedTrackRow {
+  id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  duration_ms: number | string | null;
+  language_original: string | null;
+}
+
 export interface CommunityFeedEntry {
   id: string;
   status: FeedStatus;
@@ -57,9 +66,19 @@ export interface CommunityFeedEntry {
   revision: { number: number; summary: string | null } | null;
 }
 
+export interface RecommendedTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  durationMs: number | null;
+  languageOriginal: string | null;
+}
+
 export interface CommunityFeedData {
   recentPublished: CommunityFeedEntry[];
   mySubmissions: CommunityFeedEntry[];
+  recommendedTracks: RecommendedTrack[];
 }
 
 function isFeedStatus(value: string): value is FeedStatus {
@@ -146,7 +165,7 @@ export async function loadCommunityFeed(): Promise<CommunityFeedData | null> {
   const supabase = getServerSupabaseClient();
   if (!supabase) return null;
 
-  const [mineResult, recentResult] = await Promise.all([
+  const [mineResult, recentResult, recommendationsResult] = await Promise.all([
     supabase
       .from('lyrics')
       .select('id, track_id, language, kind, status, current_revision_id, current_published_revision_id, created_by, created_at, published_at')
@@ -158,9 +177,10 @@ export async function loadCommunityFeed(): Promise<CommunityFeedData | null> {
       .select('id, track_id, language, kind, status, current_revision_id, current_published_revision_id, created_by, created_at, published_at')
       .eq('status', 'published')
       .order('published_at', { ascending: false })
-      .limit(FEED_LIMIT)
+      .limit(FEED_LIMIT),
+    supabase.rpc('recommend_tracks_without_lyrics', { p_limit: FEED_LIMIT })
   ]);
-  if (mineResult.error || recentResult.error) {
+  if (mineResult.error || recentResult.error || recommendationsResult.error) {
     throw new Error('Could not load community feed');
   }
 
@@ -170,5 +190,14 @@ export async function loadCommunityFeed(): Promise<CommunityFeedData | null> {
     hydrateLyrics(userId, myRows),
     hydrateLyrics(userId, recentRows)
   ]);
-  return { mySubmissions, recentPublished };
+  const recommendedTracks = ((recommendationsResult.data ?? []) as RecommendedTrackRow[])
+    .map((track) => ({
+      id: track.id,
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.duration_ms === null ? null : Number(track.duration_ms),
+      languageOriginal: track.language_original
+    }));
+  return { mySubmissions, recentPublished, recommendedTracks };
 }

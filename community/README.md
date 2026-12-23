@@ -13,9 +13,9 @@ the `/api/v1/*` contract in [`../PRD.md`](../PRD.md) section 9.
     -> `{ match, candidates }` (`match: null` when nothing matches).
 - Email/password and Google/GitHub sign-in flows are available at `/login`
   (OAuth providers must also be enabled in Supabase). After signing in, members
-  land on `/feed` to see recent published lyrics and their own submission
-  statuses. Staff accounts get a GitHub-inspired moderation dashboard at
-  `/admin`.
+  land on `/feed` to see recommended tracks without published lyrics or active
+  submissions, recent publications and their own submission statuses. Staff
+  accounts get a GitHub-inspired moderation dashboard at `/admin`.
 - Optional first-admin bootstrap: set `INITIAL_ADMIN_EMAIL` and
   `INITIAL_ADMIN_USERNAME` as server-only variables. A matching account is
   promoted to admin after its email is confirmed and it successfully signs in.
@@ -28,8 +28,9 @@ the `/api/v1/*` contract in [`../PRD.md`](../PRD.md) section 9.
   `npm run db:migrate` before using the CMS.
 - Row Level Security is enabled on every table; anon/auth can only read the
   published/visible rows listed below.
-- The lookup RPC is executable only by `service_role` (the server uses
-  `SUPABASE_SECRET_KEY`); calling it with the publishable key returns 403.
+- The lookup and recommendation RPCs are executable only by `service_role`
+  (the server uses `SUPABASE_SECRET_KEY`); calling them with the publishable
+  key returns 403.
 - For a **single Vercel project** serving both the existing landing page and
   this app, set the `notchlyrics-site` project's Root Directory to `community`
   and deploy with the Next.js framework defaults. `community/vercel.json`
@@ -50,7 +51,7 @@ the `/api/v1/*` contract in [`../PRD.md`](../PRD.md) section 9.
 cd community
 npm install
 Copy-Item .env.example .env.local   # then fill in values from Supabase dashboard
-npm run db:setup                    # schema + RPC + idempotent seed
+npm run db:setup                    # schema + RPCs + idempotent seed
 npm run dev                         # http://127.0.0.1:3000
 ```
 
@@ -61,7 +62,7 @@ values:
 |---|---|
 | `SUPABASE_URL` | Project URL (`https://<ref>.supabase.co`) |
 | `SUPABASE_PUBLISHABLE_KEY` | Public API key (auth endpoints) |
-| `SUPABASE_SECRET_KEY` | Server-only key; lookup RPC calls |
+| `SUPABASE_SECRET_KEY` | Server-only key; lookup and recommendation RPC calls |
 | `INITIAL_ADMIN_EMAIL` | Optional verified email for the first-admin bootstrap |
 | `INITIAL_ADMIN_USERNAME` | Required with the email; initial profile username |
 | `SUPABASE_JWKS_URL` | Auth JWT verification (future auth milestones) |
@@ -83,6 +84,7 @@ read from `.env.local` and never printed).
 | `202612230001_init.sql` | Tables (`profiles`, `tracks`, `track_aliases`, `lyrics`, `lyric_revisions`, reports/comments/feedback/tokens/notifications/audit/rate-limit), `pg_trgm` + full-text indexes, new-user trigger, RLS policies and grants |
 | `202612230002_lookup_rpc.sql` | `lookup_lyrics_candidates(title, artist, language)` definer function that resolves direct + alias titles and published revisions in one round trip; execute revoked from `public`/`anon`/`authenticated` |
 | `202612230003_moderation.sql` | Transactional staff decisions for pending revisions, publish/supersede behavior and immutable audit entries |
+| `202612230004_recommendations.sql` | Service-only query for unlocked tracks without published or active lyric submissions |
 | `supabase/seed.sql` | Idempotent seed track `君がひとり` / `Kimi ga Hitori` (edge-06 romaji alias) with word-level timings |
 
 RLS summary:

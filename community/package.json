@@ -9,9 +9,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "db:migrate": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql",
+    "db:migrate": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql supabase/migrations/202612230004_recommendations.sql",
     "db:seed": "node scripts/db-apply.mjs supabase/seed.sql",
-    "db:setup": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql supabase/seed.sql"
+    "db:setup": "node scripts/db-apply.mjs supabase/migrations/202612230001_init.sql supabase/migrations/202612230002_lookup_rpc.sql supabase/migrations/202612230003_moderation.sql supabase/migrations/202612230004_recommendations.sql supabase/seed.sql"
   },
   "dependencies": {
     "@supabase/server": "^1.10.0",

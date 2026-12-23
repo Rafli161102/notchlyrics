@@ -756,6 +756,62 @@ button:disabled {
   gap: 20px;
 }
 
+.feedRecommendationsPanel {
+  grid-column: 1 / -1;
+}
+
+.feedRecommendationList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  padding: 18px 22px 22px;
+}
+
+.feedRecommendationCard {
+  min-width: 0;
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgb(var(--accent-rgb) / 0.08), transparent 60%),
+    var(--bg-canvas);
+}
+
+.feedRecommendationBadge {
+  display: inline-flex;
+  padding: 3px 8px;
+  border: 1px solid rgb(var(--accent-rgb) / 0.24);
+  border-radius: var(--radius-pill);
+  color: var(--accent-gold-soft);
+  background: rgb(var(--accent-rgb) / 0.06);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.feedRecommendationCard h3 {
+  margin: 12px 0 3px;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.feedRecommendationCard p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.feedRecommendationCard small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .feedPanel {
   min-width: 0;
   overflow: hidden;
@@ -1433,6 +1489,15 @@ button:disabled {
   .feedDashboard {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+  }
+
+  .feedRecommendationsPanel {
+    grid-column: auto;
+  }
+
+  .feedRecommendationList {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 18px 18px;
   }
 
   .feedPanel {

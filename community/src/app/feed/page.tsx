@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getAuthUser } from '../../lib/auth-server';
 import { loadAccountProfile } from '../../lib/account';
-import { loadCommunityFeed, type CommunityFeedEntry, type FeedStatus } from '../../lib/community-feed';
+import {
+  loadCommunityFeed,
+  type CommunityFeedEntry,
+  type FeedStatus,
+  type RecommendedTrack
+} from '../../lib/community-feed';
 import { getProfileRole, isStaffRole } from '../../lib/staff';
 import { getServerSupabaseClient } from '../../lib/supabase-server';
 
@@ -18,6 +23,12 @@ const STATUS_LABELS: Record<FeedStatus, string> = {
 function formatDate(value: string | null): string {
   if (!value) return 'Date unavailable';
   return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value));
+}
+
+function formatDuration(value: number | null): string | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  const seconds = Math.floor(value / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function ActivityItem({
@@ -48,6 +59,21 @@ function ActivityItem({
           {entry.revision && ` · revision ${entry.revision.number}`}
         </small>
       </div>
+    </article>
+  );
+}
+
+function RecommendedTrackCard({ track }: { track: RecommendedTrack }) {
+  const duration = formatDuration(track.durationMs);
+  const metadata = [track.album, track.languageOriginal, duration].filter(Boolean);
+  return (
+    <article className="feedRecommendationCard">
+      <div>
+        <span className="feedRecommendationBadge">Needs lyrics</span>
+        <h3>{track.title}</h3>
+        <p>{track.artist}</p>
+      </div>
+      {metadata.length > 0 && <small>{metadata.join(' · ')}</small>}
     </article>
   );
 }
@@ -99,6 +125,25 @@ export default async function FeedPage() {
       </header>
 
       <div className="feedDashboard">
+        <section className="feedPanel feedRecommendationsPanel" aria-labelledby="feed-recommendations-title">
+          <header className="feedPanelHeader">
+            <div>
+              <h2 id="feed-recommendations-title">Songs looking for lyrics</h2>
+              <p>Tracks without published lyrics or an active submission, across all languages.</p>
+            </div>
+            <span className="feedPanelCount">{feed.recommendedTracks.length}</span>
+          </header>
+          {feed.recommendedTracks.length ? (
+            <div className="feedRecommendationList">
+              {feed.recommendedTracks.map((track) => (
+                <RecommendedTrackCard key={track.id} track={track} />
+              ))}
+            </div>
+          ) : (
+            <p className="feedEmpty">Every available track has lyrics or an active submission.</p>
+          )}
+        </section>
+
         <section className="feedPanel" aria-labelledby="feed-recent-title">
           <header className="feedPanelHeader">
             <div>
