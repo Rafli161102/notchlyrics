@@ -1,0 +1,47 @@
+{
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/assets/:path*",
+      "destination": "/community/assets/:path*"
+    },
+    {
+      "source": "/fonts/:path*",
+      "destination": "/community/fonts/:path*"
+    },
+    {
+      "source": "/app.js",
+      "destination": "/community/app.js"
+    },
+    {
+      "source": "/styles.css",
+      "destination": "/community/styles.css"
+    },
+    {
+      "source": "/fonts.css",
+      "destination": "/community/fonts.css"
+    },
+    {
+      "source": "/",
+      "destination": "/community/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    }
+  ]
+}

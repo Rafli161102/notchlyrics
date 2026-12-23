@@ -24,11 +24,16 @@ the `/api/v1/*` contract in [`../PRD.md`](../PRD.md) section 9.
   published/visible rows listed below.
 - The lookup RPC is executable only by `service_role` (the server uses
   `SUPABASE_SECRET_KEY`); calling it with the publishable key returns 403.
-- **Not deployed yet**: deploy the `community/` project and configure the main
-  site's Vercel rewrite/proxy so `/community/*` reaches this deployment. A
-  separate community subdomain is not required. Until then, run locally and
-  point `communityBaseUrl` / `NOTCHLYRICS_COMMUNITY_BASE_URL` at
-  `http://127.0.0.1:3000`.
+- For a **single Vercel project** serving both the existing landing page and
+  this app, set the `notchlyrics-site` project's Root Directory to `community`
+  and deploy with the Next.js framework defaults. `community/vercel.json`
+  routes `/` and its static assets to the bundled landing page while Next.js
+  serves the community under `/community`. No separate project or subdomain
+  is needed. The landing-page files in `public/` mirror `../site/` and should
+  be refreshed when the original landing page changes.
+- Until that Vercel project setting is changed and redeployed, the production
+  domain will continue to return 404 for `/community`. Locally, run
+  `npm run dev` from this directory and use `http://127.0.0.1:3000/community`.
 - The sign-in flow and first moderation CMS are implemented; lyric editing,
   reports, user/role administration, and the remaining Phase 2 milestones are
   still pending. The public read API and OpenAPI contract are implemented.

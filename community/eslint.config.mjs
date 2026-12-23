@@ -12,5 +12,5 @@ export default defineConfig([
       '@typescript-eslint/no-explicit-any': 'off'
     }
   },
-  globalIgnores(['.next/**', 'node_modules/**', 'next-env.d.ts', 'scripts/**'])
+  globalIgnores(['.next/**', 'node_modules/**', 'next-env.d.ts', 'scripts/**', 'public/**'])
 ]);
