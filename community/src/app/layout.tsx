@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SiteHeader } from '../components/SiteHeader';
 import { LanguageProvider } from '../components/LanguageProvider';
+import { getAuthUser } from '../lib/auth-server';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -9,12 +10,13 @@ export const metadata: Metadata = {
   description: 'Community-synced lyrics for NotchLyrics clients.'
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const user = await getAuthUser();
   return (
     <html lang="en">
       <body>
         <LanguageProvider>
-          <SiteHeader />
+          <SiteHeader isAuthenticated={Boolean(user)} />
           {children}
         </LanguageProvider>
       </body>

@@ -12,11 +12,17 @@ the `/api/v1/*` contract in [`../PRD.md`](../PRD.md) section 9.
   - `GET /api/v1/lyrics/lookup?title=&artist=&album=&durationMs=&language=`
     -> `{ match, candidates }` (`match: null` when nothing matches).
 - Email/password and Google/GitHub sign-in flows are available at `/login`
-  (OAuth providers must also be enabled in Supabase); staff accounts can review
-  pending submissions at `/admin`.
-- The first admin must be promoted manually after signing up, using the
-  Supabase SQL editor:
-  `update public.profiles set role = 'admin' where username = '<your_username>';`
+  (OAuth providers must also be enabled in Supabase). After signing in, members
+  land on `/feed` to see recent published lyrics and their own submission
+  statuses. Staff accounts get a GitHub-inspired moderation dashboard at
+  `/admin`.
+- Optional first-admin bootstrap: set `INITIAL_ADMIN_EMAIL` and
+  `INITIAL_ADMIN_USERNAME` as server-only variables. A matching account is
+  promoted to admin after its email is confirmed and it successfully signs in.
+  Username alone is never sufficient to grant admin access. For the initial
+  account, set the username to `alplikat`; then sign up with the configured
+  email, confirm it, and sign in. Remove both bootstrap variables after the
+  first successful promotion so a later manual role change stays effective.
 - Moderation decisions are applied transactionally by
   `moderate_pending_lyric` and recorded in `audit_log`. Apply migrations with
   `npm run db:migrate` before using the CMS.
@@ -56,6 +62,8 @@ values:
 | `SUPABASE_URL` | Project URL (`https://<ref>.supabase.co`) |
 | `SUPABASE_PUBLISHABLE_KEY` | Public API key (auth endpoints) |
 | `SUPABASE_SECRET_KEY` | Server-only key; lookup RPC calls |
+| `INITIAL_ADMIN_EMAIL` | Optional verified email for the first-admin bootstrap |
+| `INITIAL_ADMIN_USERNAME` | Required with the email; initial profile username |
 | `SUPABASE_JWKS_URL` | Auth JWT verification (future auth milestones) |
 | `COMMUNITY_PUBLIC_BASE_URL` | Base URL used in `match.webUrl` attribution |
 | `SUPABASE_DB_HOST/PORT/NAME/USER/PASSWORD` | Migration connection (`scripts/db-apply.mjs`), or `DATABASE_URL` |

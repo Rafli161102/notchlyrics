@@ -23,12 +23,12 @@ export default async function LoginPage({
 }) {
   const params = await searchParams;
   const user = await getAuthUser();
-  const nextPath = sanitizeNextPath(params.next);
+  const nextPath = sanitizeNextPath(params.next ?? '/feed');
   if (user) redirect(nextPath);
   const mode = params.mode === 'signup' ? 'signup' : 'login';
   const initialError = AUTH_ERRORS.find((error) => error === params.error);
   return (
-    <main className="pageShell">
+    <main className="pageShell authPageShell">
       <LoginForm mode={mode} nextPath={nextPath} initialError={initialError} />
     </main>
   );

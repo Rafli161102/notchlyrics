@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useI18n } from './LanguageProvider';
 import { LOCALES, LOCALE_LABELS, type Locale } from '../lib/i18n';
 
-export function SiteHeader() {
+export function SiteHeader({ isAuthenticated }: { isAuthenticated: boolean }) {
   const { locale, setLocale, t } = useI18n();
   return (
     <header className="siteHeader">
@@ -15,7 +15,14 @@ export function SiteHeader() {
         </Link>
         <nav className="mainNav" aria-label="Primary">
           <Link href="/">{t('navHome')}</Link>
-          <Link href="/login">{t('navLogin')}</Link>
+          {isAuthenticated ? (
+            <>
+              <Link href="/feed">{t('navFeed')}</Link>
+              <Link href="/account">{t('navAccount')}</Link>
+            </>
+          ) : (
+            <Link href="/login">{t('navLogin')}</Link>
+          )}
         </nav>
         <label className="localePicker">
           <span className="srOnly">{t('languageLabel')}</span>

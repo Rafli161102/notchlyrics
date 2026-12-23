@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { createAuthServerClient } from '../../lib/auth-server';
+import { promoteBootstrapAdmin } from '../../lib/admin-bootstrap';
 import {
   isValidEmail,
   mapAuthError,
@@ -49,16 +50,22 @@ export async function authenticate(
       }
     });
     if (error) return { error: mapAuthError(error.message, error.status) };
-    if (data.session) redirect(nextPath);
+    if (data.session) {
+      if (!data.user) throw new Error('Authenticated sign-up returned no user');
+      await promoteBootstrapAdmin(data.user);
+      redirect(nextPath);
+    }
     return { emailSent: true };
   }
 
   if (!isValidEmail(email.trim()) || !password) return { error: 'invalid_input' };
-  const { error } = await client.auth.signInWithPassword({
+  const { data, error } = await client.auth.signInWithPassword({
     email: email.trim().toLowerCase(),
     password
   });
   if (error) return { error: mapAuthError(error.message, error.status) };
+  if (!data.user) throw new Error('Successful sign-in returned no user');
+  await promoteBootstrapAdmin(data.user);
   redirect(nextPath);
 }
 
