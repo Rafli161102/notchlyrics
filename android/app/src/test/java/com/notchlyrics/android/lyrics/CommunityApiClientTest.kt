@@ -8,26 +8,34 @@ import org.junit.Test
 
 class CommunityApiClientTest {
     @Test
-    fun parseLyricsBundle_acceptsCommunityShape() {
+    fun parseLyricsBundle_acceptsCanonicalLyricsDocumentV1() {
         val json = JSONObject(
             """
             {
-              "data": {
-                "title": "Song",
-                "artist": "Artist",
+              "match": {
                 "source": "community",
-                "lines": [
-                  {
-                    "start_ms": 1000,
-                    "end_ms": 2000,
-                    "text": "Hello world",
-                    "words": [
-                      {"text":"Hello ","start_ms":1000,"end_ms":1500},
-                      {"text":"world","start_ms":1500,"end_ms":2000}
-                    ]
-                  }
-                ]
-              }
+                "track": {
+                  "title": "Song",
+                  "artist": "Artist",
+                  "durationMs": 210000
+                },
+                "document": {
+                  "schemaVersion": 1,
+                  "language": "en",
+                  "lines": [
+                    {
+                      "timeMs": 1000,
+                      "endTimeMs": 2000,
+                      "text": "Hello world",
+                      "words": [
+                        {"text":"Hello ","timeMs":1000,"durationMs":500},
+                        {"text":"world","timeMs":1500,"durationMs":500}
+                      ]
+                    }
+                  ]
+                }
+              },
+              "candidates": []
             }
             """.trimIndent()
         )
@@ -36,10 +44,12 @@ class CommunityApiClientTest {
         val result = client.parseLyricsBundle(json, TrackInfo(title = "Song", artist = "Artist"))
 
         assertNotNull(result)
-        assertEquals("Community:community", result!!.source)
+        assertEquals("NotchLyrics Community", result!!.source)
         assertEquals(1, result.lines.size)
         assertEquals("Hello world", result.lines[0].text)
         assertEquals(2, result.lines[0].words.size)
         assertEquals(1500L, result.lines[0].words[0].endMs)
+        assertEquals(2000L, result.lines[0].endMs)
+        assertEquals(210000L, result.track.durationMs)
     }
 }
