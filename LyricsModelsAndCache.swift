@@ -160,14 +160,20 @@ struct FetchedLyricsResult: Codable {
     let romanizedLines: [LyricLine]
     let sourceName: String
     let isEstimated: Bool
+    /// True when at least one line contains word-level timing after normalization.
     let hasWordTimings: Bool
+    /// True only when word timing came from the lyric provider rather than synthesis.
+    let hasNativeWordTimings: Bool
+    /// True when word timing was generated locally because the provider had none.
+    let hasEstimatedWordTimings: Bool
     let referenceDuration: TimeInterval
     var calibratedLeadOffset: TimeInterval
     var calibratedBackingOffset: TimeInterval
     var cachedBPM: Double
 
     enum CodingKeys: String, CodingKey {
-        case lines, romanizedLines, sourceName, isEstimated, hasWordTimings, referenceDuration
+        case lines, romanizedLines, sourceName, isEstimated, hasWordTimings
+        case hasNativeWordTimings, hasEstimatedWordTimings, referenceDuration
         case calibratedLeadOffset, calibratedBackingOffset, cachedBPM
     }
 
@@ -177,6 +183,8 @@ struct FetchedLyricsResult: Codable {
         sourceName: String,
         isEstimated: Bool,
         hasWordTimings: Bool = false,
+        hasNativeWordTimings: Bool? = nil,
+        hasEstimatedWordTimings: Bool? = nil,
         referenceDuration: TimeInterval,
         calibratedLeadOffset: TimeInterval = 0,
         calibratedBackingOffset: TimeInterval = 0,
@@ -186,7 +194,10 @@ struct FetchedLyricsResult: Codable {
         self.romanizedLines = romanizedLines ?? lines
         self.sourceName = sourceName
         self.isEstimated = isEstimated
-        self.hasWordTimings = hasWordTimings
+        let containsWordTimings = lines.contains { !$0.words.isEmpty || !$0.backingWords.isEmpty }
+        self.hasWordTimings = containsWordTimings
+        self.hasNativeWordTimings = hasNativeWordTimings ?? (hasWordTimings && containsWordTimings)
+        self.hasEstimatedWordTimings = hasEstimatedWordTimings ?? (!self.hasNativeWordTimings && containsWordTimings)
         self.referenceDuration = referenceDuration
         self.calibratedLeadOffset = calibratedLeadOffset
         self.calibratedBackingOffset = calibratedBackingOffset
@@ -199,7 +210,15 @@ struct FetchedLyricsResult: Codable {
         romanizedLines = try c.decodeIfPresent([LyricLine].self, forKey: .romanizedLines) ?? lines
         sourceName = try c.decode(String.self, forKey: .sourceName)
         isEstimated = try c.decode(Bool.self, forKey: .isEstimated)
-        hasWordTimings = try c.decodeIfPresent(Bool.self, forKey: .hasWordTimings) ?? false
+        let legacyHasWordTimings = try c.decodeIfPresent(Bool.self, forKey: .hasWordTimings) ?? false
+        let containsWordTimings = lines.contains { !$0.words.isEmpty || !$0.backingWords.isEmpty }
+        // The serialized flag in older caches described provider timing, not
+        // necessarily the final lines after local timing synthesis.
+        hasWordTimings = containsWordTimings
+        hasNativeWordTimings = try c.decodeIfPresent(Bool.self, forKey: .hasNativeWordTimings)
+            ?? (legacyHasWordTimings && containsWordTimings)
+        hasEstimatedWordTimings = try c.decodeIfPresent(Bool.self, forKey: .hasEstimatedWordTimings)
+            ?? (!legacyHasWordTimings && containsWordTimings)
         referenceDuration = try c.decode(TimeInterval.self, forKey: .referenceDuration)
         calibratedLeadOffset = try c.decodeIfPresent(TimeInterval.self, forKey: .calibratedLeadOffset) ?? 0
         calibratedBackingOffset = try c.decodeIfPresent(TimeInterval.self, forKey: .calibratedBackingOffset) ?? 0
@@ -250,6 +269,11 @@ final class DiskLyricsCache {
                   !decoded.lines.isEmpty else {
                 continue
             }
+            let rawMetadata = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let needsTimingMetadataMigration =
+                (rawMetadata?["hasWordTimings"] as? Bool) != decoded.hasWordTimings
+                || rawMetadata?["hasNativeWordTimings"] == nil
+                || rawMetadata?["hasEstimatedWordTimings"] == nil
             if targetDuration > 20 && decoded.referenceDuration > 20 && abs(decoded.referenceDuration - targetDuration) > 8.0 && candidateKey != cacheKey {
                 continue
             }
@@ -260,11 +284,16 @@ final class DiskLyricsCache {
                     sourceName: "\(decoded.sourceName) • Cache",
                     isEstimated: decoded.isEstimated,
                     hasWordTimings: decoded.hasWordTimings,
+                    hasNativeWordTimings: decoded.hasNativeWordTimings,
+                    hasEstimatedWordTimings: decoded.hasEstimatedWordTimings,
                     referenceDuration: decoded.referenceDuration,
                     calibratedLeadOffset: decoded.calibratedLeadOffset,
                     calibratedBackingOffset: decoded.calibratedBackingOffset,
                     cachedBPM: decoded.cachedBPM
                 )
+            }
+            if needsTimingMetadataMigration {
+                save(decoded, cacheKey: cacheKey, fuzzyKey: fuzzyKey)
             }
             return decoded
         }
@@ -282,6 +311,8 @@ final class DiskLyricsCache {
                 sourceName: String(result.sourceName.dropLast(" • Cache".count)),
                 isEstimated: result.isEstimated,
                 hasWordTimings: result.hasWordTimings,
+                hasNativeWordTimings: result.hasNativeWordTimings,
+                hasEstimatedWordTimings: result.hasEstimatedWordTimings,
                 referenceDuration: result.referenceDuration,
                 calibratedLeadOffset: result.calibratedLeadOffset,
                 calibratedBackingOffset: result.calibratedBackingOffset,
