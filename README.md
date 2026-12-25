@@ -14,6 +14,8 @@ Official Website & Downloads: **[https://notchlyrics.mrr.my.id](https://notchlyr
 
 Project requirements and release gates are documented in [PRD.md](PRD.md).
 
+The [Universal Lyrics Platform 25-day roadmap](ROADMAP_UNIVERSAL_PLATFORM_25D.md) defines the time-boxed route to a v3.0.0 Release Candidate. Repository agent work follows [AGENTS.md](AGENTS.md), [DESIGN.md](DESIGN.md), and the [anti-AI-slop policy](antislop.md).
+
 Real-time synchronized karaoke lyrics for the **macOS Touch Bar**, **macOS Top-Center Notch Overlay**, **Windows 10/11 Desktop Notch Overlay**, **Linux Desktop (MPRIS2)**, **Chromium/Edge/Brave Browser Extension**, and an **Android pre-release scaffold**.
 
 Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure OLED `#000000` black surfaces**, **album-matched adaptive text colors**, **multi-line zero-truncation Notch rendering**, and **real-time vocal intonation & BPM audio auto-sync**.
