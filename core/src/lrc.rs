@@ -240,7 +240,7 @@ fn enhanced_words(body: &str, line_end: i64) -> Vec<CoreWordV2> {
     result
 }
 
-fn partition_parenthetical_words(words: Vec<CoreWordV2>) -> (Vec<CoreWordV2>, Vec<CoreWordV2>) {
+pub(crate) fn partition_parenthetical_words(words: Vec<CoreWordV2>) -> (Vec<CoreWordV2>, Vec<CoreWordV2>) {
     let mut main = Vec::new();
     let mut backing = Vec::new();
     let mut in_backing = false;
