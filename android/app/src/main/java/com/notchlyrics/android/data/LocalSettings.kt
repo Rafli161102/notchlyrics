@@ -7,9 +7,11 @@ import androidx.security.crypto.MasterKey
 
 class LocalSettings(context: Context) {
     private val appContext = context.applicationContext
-    private val prefs: SharedPreferences = createPrefs(appContext)
+    private val securePrefs: SharedPreferences? = createSecurePrefs(appContext)
+    private val prefs: SharedPreferences = securePrefs
+        ?: appContext.getSharedPreferences("notchlyrics_settings", Context.MODE_PRIVATE)
 
-    private fun createPrefs(context: Context): SharedPreferences {
+    private fun createSecurePrefs(context: Context): SharedPreferences? {
         return try {
             val masterKey = MasterKey.Builder(context)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -22,10 +24,12 @@ class LocalSettings(context: Context) {
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         } catch (_: Exception) {
-            // Fallback for devices/environments where encrypted prefs are unavailable.
-            context.getSharedPreferences("notchlyrics_settings", Context.MODE_PRIVATE)
+            // Non-sensitive settings may use ordinary preferences. Secrets never do.
+            null
         }
     }
+
+    fun isSecureStorageAvailable(): Boolean = securePrefs != null
 
     fun getOffsetMs(trackKey: String): Long = prefs.getLong(offsetKey(trackKey), 0L)
 
@@ -39,8 +43,11 @@ class LocalSettings(context: Context) {
     fun getCommunityBaseUrl(): String = prefs.getString("community_base_url", "") ?: ""
     fun setCommunityBaseUrl(value: String) { prefs.edit().putString("community_base_url", value.trim()).apply() }
 
-    fun getCommunityToken(): String = prefs.getString("community_token", "") ?: ""
-    fun setCommunityToken(value: String) { prefs.edit().putString("community_token", value.trim()).apply() }
+    /** Fail closed: never read or write an API token in unencrypted preferences. */
+    fun getCommunityToken(): String = securePrefs?.getString("community_token", "") ?: ""
+    fun setCommunityToken(value: String) {
+        securePrefs?.edit()?.putString("community_token", value.trim())?.apply()
+    }
 
     private fun offsetKey(trackKey: String): String = "offset_" + trackKey.hashCode().toString()
 }
