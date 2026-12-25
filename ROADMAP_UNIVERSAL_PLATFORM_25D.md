@@ -163,7 +163,7 @@ A day-25 RC can be marked READY only when:
 9. Owner actions are explicit: production credentials, legal review, OAuth/email, DNS, production backup/monitoring, content rights and beta recruitment.
 10. RC readiness report provides PASS/BLOCKED per gate, links, SHAs, test evidence, platform limitations, and owner actions.
 
-**READY means Release Candidate**, not public launch. If legal approval, production credentials, a rights-cleared corpus, real Android test device, moderator capacity, or real beta participants are missing, the result is **BLOCKED — Owner Action**. No release tag, public release, or production deployment occurs without separate owner approval.
+**READY means Release Candidate**, not public launch. If legal approval, production credentials, a rights-cleared corpus, real Android test device, moderator capacity, or real beta participants are missing, the result is **BLOCKED — Owner Action**. After the release gate passes, the designated PR Gate/release workflow may automatically create the tag, publish the GitHub Release, and deploy the application to production without per-operation owner approval. This does not authorize sensitive infrastructure/configuration changes or the separately listed owner-action items.
 
 ## 8. Anti-AI-slop and design governance
 
