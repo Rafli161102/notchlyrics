@@ -238,6 +238,39 @@ mod tests {
     }
 
     #[test]
+    fn explicit_cache_path_is_used_by_v2_fetch_entrypoint() {
+        let path = std::env::temp_dir()
+            .join("NotchLyrics exact cache path")
+            .join(format!(
+                "cache-{}-{}.json",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+        let cache = CacheManager::from_path(path.clone());
+        let track = CoreTrackV2 {
+            title: "Explicit Path Title".to_string(),
+            artist: "Explicit Path Artist".to_string(),
+            lines: vec![test_line(1200, "Exact path cache hit")],
+        };
+        store_cache(&cache, "Explicit Path Artist", "Explicit Path Title", &track);
+
+        let fetched = fetch_track_with_cache_path_v2(
+            "Explicit Path Artist",
+            "Explicit Path Title",
+            path.to_str().expect("temporary path must be valid UTF-8"),
+        )
+        .expect("explicit path cache hit should avoid network requests");
+
+        assert_eq!(fetched.lines.len(), 1);
+        assert_eq!(fetched.lines[0].text, "Exact path cache hit");
+        assert!(path.is_file(), "cache must remain at the exact supplied path");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn test_fetch_track_uses_cache() {
         let cache = CacheManager::new("notchlyrics-cache.json");
         let track = CoreTrackV2 {
