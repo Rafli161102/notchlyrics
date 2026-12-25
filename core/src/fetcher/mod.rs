@@ -120,8 +120,8 @@ pub fn fetch_track(artist: &str, title: &str) -> Option<CoreTrack> {
     fetch_track_with_cache_path(artist, title, &path.to_string_lossy())
 }
 
-/// Same as [`fetch_track`], but stores/reads the on-disk cache at an
-/// explicit filename.
+/// Same as [`fetch_track`], but reads/writes the cache at the exact
+/// filesystem path supplied by the host.
 pub fn fetch_track_with_cache_path(
     artist: &str,
     title: &str,
