@@ -1,8 +1,8 @@
 # NotchLyrics Milestones
 
-> Status reflects locally verified work in this checkout. “Local production” means
-> a real `electron-builder` `v2.4.1` x64 NSIS artifact was built; it does not mean an
-> official GitHub Release was published.
+> Current repository baseline is `v2.4.2` (2026-12-25). The `v2.4.1` x64 NSIS build
+> described below is a historical local packaging check, not the current release and
+> not an official GitHub Release. CI packaging checks on `main` are recorded separately.
 
 ## Milestone 1 — Renderer clarity
 **Status:** implemented + tested; extremely long lines use shrink + inside-word last resort + internal karaoke scrolling.
@@ -57,7 +57,7 @@
 **Not implemented:** perfect vocal isolation; perfect pitch/syllable/vocal onset; real vocal verification; actual `manualOffset`, `wordSpeedScale`, `backingOffset` auto-calibration; macOS CoreAudio pitch-scaled lift; `bpm` scaling; stable crowded test; per-platform audio test; CPU full benchmark. `vocalAutoSyncMode` currently changes reactive rendering sensitivity, not proven lyric-to-vocal offset correction.
 
 ## Milestone 6 — Release hygiene + production packaging + QA
-**Status:** built a `v2.4.1` x64 NSIS package into an isolated temporary output; installed and uninstalled it silently in a temporary directory, verified the packaged ASAR contains the updated engine, and smoke-launched the installed app for 8 seconds with isolated user data. Existing tracked `v2.4.0` artifacts were not overwritten. No official release.
+**Historical local check (v2.4.1):** built a `v2.4.1` x64 NSIS package into an isolated temporary output; installed and uninstalled it silently in a temporary directory, verified the packaged ASAR contains the updated engine, and smoke-launched the installed app for 8 seconds with isolated user data. Existing tracked `v2.4.0` artifacts were not overwritten. No official release.
 - `electron-builder` `x64`; NSIS + portable; `dist/NotchLyrics Setup 2.4.0.exe`; `dist/NotchLyrics-2.4.0-x64-portable.exe`; `dist/win-unpacked`
 - `package.json build.files`, `extraResources`, `version`, `productName`, `appId`, `native`, `renderer`, `preload`, Kuroshiro; version `2.4.0`
 - `win_smtc.ps1`, `audio-analysis`, `romaji-formatter`, `renderer/customize`, `preload-customize`, `native/wasapi-loopback.exe`, `native/wasapi-loopback.cpp`, `native/build-wasapi-loopback.ps1`

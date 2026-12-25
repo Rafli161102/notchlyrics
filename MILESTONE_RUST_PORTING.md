@@ -1,7 +1,12 @@
 # Rust Porting Milestones
 
-**Baseline:** repository `main`, version 2.4.2 (reviewed 2026-12-21).
-**Status:** The macOS app bundles the Rust core via Swift RustBridge. Windows/Linux Electron still use the JS engine; Tauri remains an unshipped parity layer.
+**Baseline:** repository `main`, version 2.4.2 (reviewed 2026-12-25 at commit `c16b946`).
+
+> **Current verified status (2026-12-25):** `v2.4.2` is the latest product baseline. The current `main` CI run (`51758383064`) passed all seven jobs: macOS build/test, Windows engine tests, Rust core tests, Windows packaging, Linux packaging, Community checks, and Tauri checks. These CI results establish build/test success, not production readiness on every desktop or Android device.
+>
+> The Rust core is integrated into the macOS app through `RustBridge.swift`; Windows/Linux shipped Electron clients still use the JavaScript engine. Tauri remains an experimental parity layer, not a shipped replacement. Community backend and client lookup work exists, but the public Community product/editor and production deployment are not complete. `v2.5.0` and `v3.0.0` have not been released.
+
+The sections below preserve implementation history and outstanding work. Historical milestone labels and planning examples must not be read as evidence of a shipped release or completed platform migration.
 
 ## Phase 3 — Rust lyric timing and ABI v2
 
@@ -106,7 +111,7 @@
 
 ---
 
-## 🎯 M5: Tauri Migration — Complete Documentation
+## M5: Tauri migration planning documentation (not implementation completion)
 
 ### 🎯 Purpose
 Document the Tauri migration process for NotchLyrics to achieve 30-50% smaller binaries on Windows/Linux and lower RAM usage by replacing Electron with Tauri while maintaining all features.
@@ -254,12 +259,12 @@ Add Tauri adoption entry to CHANGELOG.md:
 | **RAM (active)** | 350 MB | 240 MB | ~31% smaller |
 | **Startup time** | 2.5s | 1.8s | ~28% faster |
 
-### M5 Deliverables (Completed in Documentation):
+### Planning-document deliverables (documentation only; Tauri product milestone remains incomplete):
 
 - ✅ Tauri migration process documented with 7 steps
 - ✅ Binary size comparison framework established
 - ✅ RAM usage comparison methodology documented
-- ✅ Migration guide for Electron → Tauri complete
+- ✅ Migration guide for Electron → Tauri documented; this does not mean the migration is complete
 - ✅ CHANGELOG update protocol defined
 - ✅ Expected benefits quantified (30-50% smaller, 30-40% less RAM)
 
