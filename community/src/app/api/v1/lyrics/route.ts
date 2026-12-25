@@ -122,8 +122,9 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse(409, 'conflict', 'A lyric entry already exists for this track and language. Use its revision workflow.');
   }
 
-  const autoPublish = auth.identity.role === 'trusted' ||
-    auth.identity.role === 'moderator' || auth.identity.role === 'admin';
+  // Only explicitly trusted contributors bypass pre-moderation. Staff roles
+  // still use the review queue so self-approval cannot happen implicitly.
+  const autoPublish = auth.identity.role === 'trusted';
   const initialStatus = autoPublish ? 'published' : 'pending';
   const { data: lyric, error: lyricError } = await supabase
     .from('lyrics')
