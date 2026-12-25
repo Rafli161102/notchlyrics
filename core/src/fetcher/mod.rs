@@ -329,11 +329,14 @@ mod tests {
 
     fn unique_cache_file(label: &str) -> String {
         static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        format!(
-            "test_community_{label}_{}_{}.json",
-            std::process::id(),
-            COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-        )
+        std::env::temp_dir()
+            .join(format!(
+                "test_community_{label}_{}_{}.json",
+                std::process::id(),
+                COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ))
+            .to_string_lossy()
+            .into_owned()
     }
 
     fn closed_loopback_url() -> String {
@@ -400,7 +403,7 @@ mod tests {
     #[test]
     fn community_cache_within_soft_ttl_is_served_past_24h() {
         let cache_file = unique_cache_file("fresh");
-        let cache = CacheManager::new(&cache_file);
+        let cache = CacheManager::from_path(&cache_file);
         let now = now_ms();
         let fetched_at = now - 3 * 24 * 60 * 60 * 1000;
         let mut line = CoreLineV2::new(1000, "Hello".into(), "Hello".into());
@@ -452,7 +455,7 @@ mod tests {
     #[test]
     fn stale_community_cache_refreshes_and_updates_metadata() {
         let cache_file = unique_cache_file("refresh");
-        let cache = CacheManager::new(&cache_file);
+        let cache = CacheManager::from_path(&cache_file);
         let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
         let old_track = CoreTrackV2 {
             title: "Old Title".into(),
@@ -527,7 +530,7 @@ mod tests {
     #[test]
     fn stale_community_cache_survives_api_outage() {
         let cache_file = unique_cache_file("stale");
-        let cache = CacheManager::new(&cache_file);
+        let cache = CacheManager::from_path(&cache_file);
         let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
         let old_track = CoreTrackV2 {
             title: "Old Community Title".into(),
@@ -585,7 +588,7 @@ mod tests {
     #[test]
     fn stale_community_cache_survives_invalid_refresh_response() {
         let cache_file = unique_cache_file("stale-500");
-        let cache = CacheManager::new(&cache_file);
+        let cache = CacheManager::from_path(&cache_file);
         let old_time = now_ms() - 8 * 24 * 60 * 60 * 1000;
         let old_track = CoreTrackV2 {
             title: "Old Community Title".into(),
@@ -626,7 +629,7 @@ mod tests {
     #[test]
     fn expired_non_community_cache_falls_through_to_community_lookup() {
         let cache_file = unique_cache_file("expired");
-        let cache = CacheManager::new(&cache_file);
+        let cache = CacheManager::from_path(&cache_file);
         let old_time = now_ms() - 25 * 60 * 60 * 1000;
         cache.save_v2(&CacheEntryV2 {
             title: "Query Title".into(),
