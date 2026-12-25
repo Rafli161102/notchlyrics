@@ -162,7 +162,7 @@ function partitionParentheticalBackingWords(words) {
     // A provider may put main + parenthetical backing + trailing main text in
     // one timed token. Split its original interval proportionally by visible
     // characters so no main-lane words overlap after partitioning.
-    const totalChars = segments.reduce((sum, segment) => sum + Array.from(segment.text).length, 0);
+    const totalChars = segments.reduce((sum, segment) => sum + Array.from(segment.text.trim()).length, 0);
     const originalStart = Number(word.time) || 0;
     const originalDuration = Math.max(0, Number(word.duration) || 0);
     let cursor = originalStart;
