@@ -6,10 +6,9 @@ export default function HomePage() {
       <p className="eyebrow">NotchLyrics Community</p>
       <h1>Community-synced lyrics, open by contract.</h1>
       <p className="lede">
-        Phase 2 foundation: the public lookup API is available at{' '}
-        <code>/api/v1/lyrics/lookup</code>. The web editor and moderation tools
-        follow in the next milestones.
+        Explore published lyrics, or sign in to contribute timestamped lyrics through the community editor.
       </p>
+      <p><Link href="/new">Contribute lyrics</Link></p>
       <ul>
         <li>
           <Link href="/api/v1/health">GET /api/v1/health</Link>
