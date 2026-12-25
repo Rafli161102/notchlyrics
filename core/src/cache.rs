@@ -302,7 +302,7 @@ mod tests {
         });
         std::fs::write(&path, serde_json::to_vec(&legacy).unwrap()).unwrap();
         let manager = CacheManager {
-            cache_path: path.to_string_lossy().to_string(),
+            cache_path: path.clone(),
         };
         let entry = manager
             .get("Artist", "Title")
