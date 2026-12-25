@@ -17,7 +17,7 @@
 >
 > **Revisi 1.3 (aditif):** mencatat rilis patch `v2.4.2` dan status APK Android preview yang dibangun serta diuji di CI. Ini tidak mengubah requirement MUST komunitas atau mengklaim Android sudah lolos uji perangkat, audit izin, signing produksi, maupun kepatuhan Play Store.
 >
-> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 04.08 WIB. Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
+> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 11.08 WIB (deadline owner-adjusted; laporan RC ditutup setelah buffer operasional 7 jam dari akhir hari kerja D25). Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
 
 ---
 
