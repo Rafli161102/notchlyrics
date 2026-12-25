@@ -322,6 +322,59 @@ mod tests {
     }
 
     #[test]
+
+ 
+    #[test]
+    fn shared_multilanguage_regression_corpus_is_stable() {
+        let corpus: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/lyrics-regression.json"
+        ))
+        .expect("shared regression corpus must be valid JSON");
+        let cases = corpus["cases"].as_array().expect("cases array");
+        assert!(cases.len() >= 5, "JP/KO/ZH/ID/EN cases are required");
+        for case in cases {
+            let id = case["id"].as_str().expect("case id");
+            let lrc = case["lrc"].as_str().expect("LRC fixture");
+            let expected = case["expectedLines"].as_array().expect("expected lines");
+            let mut lines = crate::lrc::parse_lrc_detailed(lrc);
+            assert_eq!(lines.len(), expected.len(), "{id}: line count");
+            synthesize_word_timings(&mut lines);
+            for (index, expected_line) in expected.iter().enumerate() {
+                let line = &lines[index];
+                assert_eq!(line.start_ms, expected_line["timeMs"].as_i64().unwrap(), "{id}: start");
+                assert_eq!(line.text, expected_line["text"].as_str().unwrap(), "{id}: text");
+                let minimum_words = expected_line["minimumWords"].as_u64().unwrap() as usize;
+                assert!(line.words.len() >= minimum_words, "{id}: word count");
+                let next_start = lines.get(index + 1).map(|next| next.start_ms).unwrap_or(i64::MAX);
+                let mut previous_end = line.start_ms;
+                for word in &line.words {
+                    let end = word.start_ms.saturating_add(word.duration_ms);
+                    assert!(word.start_ms >= previous_end, "{id}: words must not overlap");
+                    assert!(end > word.start_ms, "{id}: word duration must be positive");
+                    assert!(end <= line.end_ms, "{id}: word must fit line end");
+                    assert!(end <= next_start, "{id}: word must not cross next line");
+                    previous_end = end;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn partitions_inline_main_backing_and_trailing_main_without_overlap() {
+        let words = vec![CoreWordV2 {
+            text: "lead (echo) tail".into(),
+            start_ms: 1000,
+            duration_ms: 1200,
+        }];
+        let (main, backing) = crate::lrc::partition_parenthetical_words(words);
+        assert_eq!(main.iter().map(|word| word.text.as_str()).collect::<Vec<_>>(), vec!["lead", "tail"]);
+        assert_eq!(backing.iter().map(|word| word.text.as_str()).collect::<Vec<_>>(), vec!["echo"]);
+        assert!(main[0].start_ms + main[0].duration_ms <= main[1].start_ms);
+        assert!(backing[0].start_ms >= 1000);
+        assert!(backing[0].start_ms + backing[0].duration_ms <= 2200);
+    }
+
+    #[test]
     fn dense_cjk_timings_never_exceed_the_line_window() {
         let mut lines = vec![
             CoreLineV2 {
