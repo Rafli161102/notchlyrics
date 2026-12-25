@@ -158,9 +158,9 @@ const { partitionParentheticalBackingWords } = require('../engine/text');
 const combined = partitionParentheticalBackingWords([
   { time: 1, duration: 1.2, text: 'lead (echo) tail' }
 ]);
-check(combined.main.map((word) => word.text).join(' ') === 'lead tail',
+check(combined.main.map((word) => word.text).join('').trim() === 'lead tail',
   'combined source token preserves both main-text segments');
-check(combined.backing.map((word) => word.text).join(' ') === 'echo',
+check(combined.backing.map((word) => word.text).join('').trim() === 'echo',
   'combined source token isolates backing text');
 check(combined.main.length === 2 &&
   combined.main[0].time + combined.main[0].duration <= combined.main[1].time + 1e-9,
