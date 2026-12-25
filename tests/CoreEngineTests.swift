@@ -72,6 +72,62 @@ enum CoreEngineTests {
         let rom = TextRomanizer.romanizeLines(jpYrc, titleHint: "夜に駆ける", artistHint: "YOASOBI")
         check(!rom[0].words.isEmpty && rom[0].mainText.lowercased().contains("yoru"), "YRC words survive Japanese romanization")
 
+        let estimatedResult = fetcher.finalizeResult(
+            lines: LyricsParserAndFetcher.parseLRC("[00:00.00]Hello world\n[00:03.00]Again"),
+            sourceName: "LRCLIB",
+            isEstimated: false,
+            hasWordTimings: false,
+            referenceDuration: 5,
+            titleHint: "Track",
+            artistHint: "Artist"
+        )
+        check(estimatedResult.hasWordTimings, "synthesized word timing is reflected in result metadata")
+        check(estimatedResult.hasEstimatedWordTimings && !estimatedResult.hasNativeWordTimings, "synthesized timing is distinguished from native provider timing")
+        let nativeResult = fetcher.finalizeResult(
+            lines: jpYrc,
+            sourceName: "NetEase YRC",
+            isEstimated: false,
+            hasWordTimings: true,
+            referenceDuration: 248,
+            titleHint: "夜に駆ける",
+            artistHint: "YOASOBI"
+        )
+        check(nativeResult.hasWordTimings && nativeResult.hasNativeWordTimings && !nativeResult.hasEstimatedWordTimings, "native YRC timing remains identified as provider-supplied")
+
+        // Legacy cache metadata must be repaired from the serialized lyric words.
+        let legacyData = try! JSONEncoder().encode(estimatedResult)
+        var legacyObject = try! JSONSerialization.jsonObject(with: legacyData) as! [String: Any]
+        legacyObject["hasWordTimings"] = false
+        legacyObject.removeValue(forKey: "hasNativeWordTimings")
+        legacyObject.removeValue(forKey: "hasEstimatedWordTimings")
+        let repairedData = try! JSONSerialization.data(withJSONObject: legacyObject)
+        let repairedResult = try! JSONDecoder().decode(FetchedLyricsResult.self, from: repairedData)
+        check(repairedResult.hasWordTimings && repairedResult.hasEstimatedWordTimings, "legacy cache metadata is reconstructed from persisted word arrays")
+
+        func cacheHash(_ key: String) -> String {
+            var hash: UInt64 = 14695981039346656037
+            for byte in key.utf8 {
+                hash ^= UInt64(byte)
+                hash = hash &* 1099511628211
+            }
+            return String(format: "%016llx", hash)
+        }
+        let migrationDir = (NSTemporaryDirectory() as NSString).appendingPathComponent("notchlyrics_cache_migration_\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(atPath: migrationDir, withIntermediateDirectories: true)
+        let legacyCacheKey = "legacy-track|legacy-artist|5"
+        let legacyCacheURL = URL(fileURLWithPath: migrationDir).appendingPathComponent("\(cacheHash(legacyCacheKey)).json")
+        try! repairedData.write(to: legacyCacheURL, options: .atomic)
+        let migrationCache = DiskLyricsCache(directory: migrationDir)
+        let migratedCacheResult = migrationCache.load(cacheKey: legacyCacheKey, fuzzyKey: "", targetDuration: 5)
+        check(migratedCacheResult?.hasWordTimings == true && migratedCacheResult?.hasEstimatedWordTimings == true, "disk cache load normalizes legacy synthesized timing")
+        Thread.sleep(forTimeInterval: 0.15)
+        let persistedMetadata = (try? Data(contentsOf: legacyCacheURL))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        check(persistedMetadata?["hasWordTimings"] as? Bool == true
+            && persistedMetadata?["hasEstimatedWordTimings"] as? Bool == true,
+            "disk cache migration persists corrected timing metadata")
+        try? FileManager.default.removeItem(atPath: migrationDir)
+
         // 4. Cross-script & Line-Coverage Scoring Tests
         let crossScript = LyricsParserAndFetcher.scoreCandidate(
             trackName: "夜に駆ける",

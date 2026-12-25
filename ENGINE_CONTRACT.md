@@ -66,8 +66,11 @@ corpus.
 ## Timing metadata and adapters
 
 - `hasWordTimings` describes whether the selected result actually contains
-  word timing. It must be recomputed after synthesis and when normalizing a
-  legacy cache entry; a stale serialized flag is not authoritative.
+  word timing (native or estimated). It must be recomputed after synthesis and
+  when normalizing a legacy cache entry; a stale serialized flag is not authoritative.
+- Swift additionally tracks `hasNativeWordTimings` and
+  `hasEstimatedWordTimings`. UI that claims exact/provider-supplied timing must
+  use the native flag; the general renderer may use either kind of timing.
 - JS and Swift renderers consume seconds. Rust's legacy `CoreLine` and C ABI v1
   remain line-only for compatibility. `CoreLineV2`/`CoreTrackV2` and C ABI v2
   expose millisecond word/backing timing; the Swift bridge detects v2 and falls

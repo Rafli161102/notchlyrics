@@ -88,14 +88,20 @@ final class LyricsParserAndFetcher {
         titleHint: String,
         artistHint: String
     ) -> FetchedLyricsResult {
-        let withWords = hasWordTimings ? lines : Self.synthesizeWordTimings(for: lines)
+        let hasNativeTiming = hasWordTimings
+            && lines.contains { !$0.words.isEmpty || !$0.backingWords.isEmpty }
+        let withWords = hasNativeTiming ? lines : Self.synthesizeWordTimings(for: lines)
+        let hasAnyWordTiming = withWords.contains { !$0.words.isEmpty || !$0.backingWords.isEmpty }
+        let hasEstimatedTiming = !hasNativeTiming && hasAnyWordTiming
         let rom = TextRomanizer.romanizeLines(withWords, titleHint: titleHint, artistHint: artistHint)
         return FetchedLyricsResult(
             lines: withWords,
             romanizedLines: rom,
             sourceName: sourceName,
             isEstimated: isEstimated,
-            hasWordTimings: hasWordTimings,
+            hasWordTimings: hasAnyWordTiming,
+            hasNativeWordTimings: hasNativeTiming,
+            hasEstimatedWordTimings: hasEstimatedTiming,
             referenceDuration: referenceDuration
         )
     }
