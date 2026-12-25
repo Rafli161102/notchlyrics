@@ -327,7 +327,7 @@ extension AppDelegate {
                 self.applyLyricsPreference()
                 self.lyricsSourceName = result.sourceName
                 self.isEstimatedLyrics = result.isEstimated
-                self.hasExactWordTimings = result.hasWordTimings
+                self.hasExactWordTimings = result.hasNativeWordTimings
                 // Immediately restore persisted audio sync calibration for previously played songs (< 1ms!)
                 if !isUpgradeForSameTrack && !forceRefresh && (result.calibratedLeadOffset != 0 || result.calibratedBackingOffset != 0) {
                     self.autoVocalOffset = result.calibratedLeadOffset
