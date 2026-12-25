@@ -662,8 +662,8 @@ Setiap task = satu PR (boleh digabung bila saling bergantung dan kecil) dengan j
 
 ## 13.1 Universal Lyrics Platform — charter eksekusi 25 hari
 
-**Kickoff:** 26 Desember 2026, 11.08 WIB.
-**Hard deadline:** 20 Januari 2027, 11.08 WIB.
+**Kickoff:** 26 Desember 2026, 04.08 WIB.
+**Hard deadline:** 20 Januari 2027, 04.08 WIB.
 **Target akhir:** v3.0.0 Release Candidate dengan bukti acceptance lintas permukaan yang benar-benar tersedia. Ini bukan izin otomatis untuk membuat tag/release, deploy produksi, mengaktifkan kredensial produksi, atau menyatakan public launch. Public launch tetap tunduk pada owner actions §11.4 dan §16.
 
 Charter ini adalah urutan prioritas 25 hari di atas fase P0–P6; tidak menghapus requirement MUST, mengubah keputusan arsitektur, atau menganggap kode yang belum diuji sebagai selesai. Setiap hari adalah target alokasi, bukan alasan untuk melompati dependency atau quality gate. Bila dependency kritis terlambat, drop SHOULD/COULD lebih dahulu dan catat perubahan secara eksplisit.

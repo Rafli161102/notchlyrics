@@ -3,8 +3,8 @@
 **Owner:** Rafli161102
 **Repository:** Rafli161102/notchlyrics
 **Baseline:** main at kickoff; release baseline v2.4.2
-**Kickoff:** 26 December 2026, 11:08 WIB
-**Hard deadline:** 20 January 2027, 11:08 WIB
+**Kickoff:** 26 December 2026, 04:08 WIB
+**Hard deadline:** 20 January 2027, 04:08 WIB
 **Target:** v3.0.0 Release Candidate, not an automatic production launch
 
 > PRD.md remains the product source of truth. This document is the time-boxed execution order. If this roadmap and PRD acceptance criteria conflict, PRD wins until the owner approves a separate PRD revision.
