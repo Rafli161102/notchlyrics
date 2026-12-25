@@ -10,6 +10,8 @@
 
 Official Website & Downloads: **[https://notchlyrics.mrr.my.id](https://notchlyrics.mrr.my.id)**
 
+**Interactive Architecture Map:** [Explore NotchLyrics on GitDiagram](https://gitdiagram.com/rafli161102/notchlyrics) — inspect the system overview and follow diagram components to their source files in this repository. The diagram is a generated snapshot; regenerate it in GitDiagram after significant architecture changes. The code and [PRD.md](PRD.md) remain authoritative.
+
 Project requirements and release gates are documented in [PRD.md](PRD.md).
 
 Real-time synchronized karaoke lyrics for the **macOS Touch Bar**, **macOS Top-Center Notch Overlay**, **Windows 10/11 Desktop Notch Overlay**, **Linux Desktop (MPRIS2)**, **Chromium/Edge/Brave Browser Extension**, and an **Android pre-release scaffold**.
