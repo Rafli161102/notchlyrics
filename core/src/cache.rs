@@ -92,28 +92,32 @@ impl Default for CacheEntryV2 {
 /// let retrieved = cache.get("Yoasobi", "Yoru ni Kakeru");
 /// ```
 pub struct CacheManager {
-    /// Path to the cache file.
-    cache_path: String,
+    /// Exact path to the cache file.
+    cache_path: std::path::PathBuf,
 }
 
 impl CacheManager {
-    /// Create a new CacheManager with the given filename.
-    ///
-    /// The directory will be created if it doesn't exist.
+    /// Resolve the legacy application cache location for a filename.
+    pub(crate) fn default_path(filename: &str) -> std::path::PathBuf {
+        let base_dir = std::env::home_dir().unwrap_or_else(|| std::path::PathBuf::from("."));
+        base_dir.join(".notchlyrics_cache").join(filename)
+    }
+
+    /// Create a CacheManager with the legacy application cache filename.
     pub fn new(filename: &str) -> Self {
-        // Use platform-appropriate base directory
-        let base_dir = std::env::home_dir()
-            .map(|d| d.to_string_lossy().to_string())
-            .unwrap_or_else(|| ".".to_string());
+        Self::from_path(Self::default_path(filename))
+    }
 
-        let dir = format!("{}/.notchlyrics_cache", base_dir);
-
-        // Create directory if it doesn't exist (ignore error if exists)
-        let _ = std::fs::create_dir_all(&dir);
-
-        let path = format!("{}/{}", dir, filename);
-
-        CacheManager { cache_path: path }
+    /// Create a CacheManager that reads and writes exactly the supplied path.
+    ///
+    /// This is intended for hosts such as Tauri that own their application
+    /// data directory and pass an explicit cache file path.
+    pub fn from_path(path: impl Into<std::path::PathBuf>) -> Self {
+        let cache_path = path.into();
+        if let Some(parent) = cache_path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        CacheManager { cache_path }
     }
 
     pub(crate) fn cache_key(artist: &str, title: &str) -> String {
@@ -140,7 +144,7 @@ impl CacheManager {
     }
 
     fn write_map(&self, map: &std::collections::HashMap<String, CacheEntryV2>) {
-        if let Some(parent) = std::path::Path::new(&self.cache_path).parent() {
+        if let Some(parent) = self.cache_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
         if let Ok(content) = serde_json::to_string_pretty(map) {
