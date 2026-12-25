@@ -17,7 +17,9 @@
 >
 > **Revisi 1.3 (aditif):** mencatat rilis patch `v2.4.2` dan status APK Android preview yang dibangun serta diuji di CI. Ini tidak mengubah requirement MUST komunitas atau mengklaim Android sudah lolos uji perangkat, audit izin, signing produksi, maupun kepatuhan Play Store.
 >
-> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 11.08 WIB (deadline owner-adjusted; laporan RC ditutup setelah buffer operasional 7 jam dari akhir hari kerja D25). Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
+> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 04.08 WIB. Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
+>
+> **Revisi 1.5 (aditif):** mengonfirmasi penyesuaian deadline owner menjadi **20 Januari 2027 pukul 11.08 WIB**. Kickoff tetap 26 Desember 2026 pukul 04.08 WIB; tambahan tujuh jam merupakan buffer operasional untuk rekonsiliasi bukti dan penyusunan RC readiness report setelah 25 hari eksekusi, tanpa menambah scope atau menurunkan acceptance criteria.
 
 ---
 
@@ -691,7 +693,7 @@ Setiap task = satu PR (boleh digabung bila saling bergantung dan kecil) dengan j
 ## 13.1 Universal Lyrics Platform — charter eksekusi 25 hari
 
 **Kickoff:** 26 Desember 2026, 04.08 WIB.
-**Hard deadline:** 20 Januari 2027, 04.08 WIB.
+**Hard deadline:** 20 Januari 2027, 11.08 WIB (deadline owner-adjusted; buffer closeout 7 jam).
 **Target akhir:** v3.0.0 Release Candidate dengan bukti acceptance lintas permukaan yang benar-benar tersedia. Ini bukan izin otomatis untuk membuat tag/release, deploy produksi, mengaktifkan kredensial produksi, atau menyatakan public launch. Public launch tetap tunduk pada owner actions §11.4 dan §16.
 
 Charter ini adalah urutan prioritas 25 hari di atas fase P0–P6; tidak menghapus requirement MUST, mengubah keputusan arsitektur, atau menganggap kode yang belum diuji sebagai selesai. Setiap hari adalah target alokasi, bukan alasan untuk melompati dependency atau quality gate. Bila dependency kritis terlambat, drop SHOULD/COULD lebih dahulu dan catat perubahan secara eksplisit.
@@ -722,7 +724,7 @@ Charter ini adalah urutan prioritas 25 hari di atas fase P0–P6; tidak menghapu
 | D22 · 16 Jan | Explainable Quality Index | Documented score components and reasons based on completeness/evidence; no unsupported accuracy claims; test score stability and missing evidence |
 | D23 · 17 Jan | Hardening | Security review, accessibility, performance baselines, privacy review, backup/restore in non-production, dependency audit |
 | D24 · 18 Jan | Beta and corpus | Rights-cleared seed corpus across five target languages; real beta contributors and moderation rehearsal; never fabricate content/users |
-| D25 · 19 Jan | RC verification | Full release-gate CI, artifact inventory, rollback/feature-flag drill, known limitations, RC readiness report before hard deadline |
+| D25 · 19 Jan | RC verification | Full release-gate CI, artifact inventory, rollback/feature-flag drill, known limitations, RC readiness report finalized by the owner-adjusted hard deadline |
 
 ### Definisi Universal Platform
 
