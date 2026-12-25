@@ -119,6 +119,7 @@ export default async function FeedPage() {
           <p className="lede">Catch up on new lyrics and see how your contributions are going.</p>
         </div>
         <div className="feedWelcomeActions">
+          <Link className="feedAccountLink" href="/new">Contribute lyrics</Link>
           {isStaffRole(role) && <Link className="feedAdminLink" href="/admin">Open admin dashboard</Link>}
           <Link className="feedAccountLink" href="/account">Your account</Link>
         </div>
