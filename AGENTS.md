@@ -6,7 +6,7 @@
 - One implementation PR may be active at a time. Never create a second implementation branch/PR while another PR, review gate, CI run or preview is active.
 - Keep changes atomic, test-driven and scoped to requirement IDs. Update CHANGELOG.md and relevant docs.
 - Never fabricate test, benchmark, runtime, platform, device, user, corpus, legal, privacy or security evidence.
-- Do not force-push, delete data/branches, alter secrets, make destructive migrations, change production config, tag/release, or deploy production without explicit owner approval.
+- Do not force-push, delete data/branches, alter secrets, make destructive migrations, change sensitive production configuration, or change auth/RLS/copyright/legal/admin policy without explicit owner approval. After independent PR Gate approval and all required exact-SHA checks/evidence pass, PR Gate may merge; after release gates pass, the designated workflow may tag, publish a release, and deploy the application automatically.
 - Do not merge implementation PRs yourself; PR Gate owns merge after exact-SHA checks and review.
 - Preserve existing app behavior and architecture unless a measured defect or requirement calls for change.
 
