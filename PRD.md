@@ -21,6 +21,8 @@
 >
 > **Revisi 1.5 (aditif):** mengonfirmasi penyesuaian deadline owner menjadi **20 Januari 2027 pukul 11.08 WIB**. Kickoff tetap 26 Desember 2026 pukul 04.08 WIB; tambahan tujuh jam merupakan buffer operasional untuk rekonsiliasi bukti dan penyusunan RC readiness report setelah 25 hari eksekusi, tanpa menambah scope atau menurunkan acceptance criteria.
 
+> **Revisi 1.6 (aditif, owner override 26 Desember 2026):** menetapkan otorisasi otomasi repository setelah review independen PR Gate disetujui dan seluruh required checks/jobs serta Preview/evidence relevan sukses pada exact latest HEAD SHA. Roadmap Executor tetap single writer dan tidak self-approve/merge; PR Gate tetap satu-satunya reviewer independen dan merger. Setelah merge, main wajib diverifikasi pada exact merge SHA. Setelah release gate lulus, PR Gate/workflow yang ditunjuk boleh otomatis membuat tag, GitHub Release, dan production deploy aplikasi tanpa approval per-operasi. Otorisasi tidak mencakup force-push, penghapusan data/branch, secrets/credentials, DNS, destructive migration, auth/RLS/copyright/legal/admin policy, OAuth/email produksi, atau perubahan infrastruktur/production configuration sensitif; hal-hal tersebut tetap memerlukan approval owner eksplisit. RC tetap bukan klaim launch/production-ready tanpa bukti.
+
 ---
 
 ## 1. Ringkasan Eksekutif
