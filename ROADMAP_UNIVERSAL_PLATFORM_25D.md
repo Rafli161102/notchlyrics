@@ -4,7 +4,8 @@
 **Repository:** Rafli161102/notchlyrics
 **Baseline:** main at kickoff; release baseline v2.4.2
 **Kickoff:** 26 December 2026, 04:08 WIB
-**Hard deadline:** 20 January 2027, 04:08 WIB
+**Hard deadline:** 20 January 2027, 11:08 WIB (owner-adjusted)
+**Closeout buffer:** 7 hours after the 25th execution day for final evidence reconciliation and RC readiness reporting; no additional feature scope.
 **Target:** v3.0.0 Release Candidate, not an automatic production launch
 
 > PRD.md remains the product source of truth. This document is the time-boxed execution order. If this roadmap and PRD acceptance criteria conflict, PRD wins until the owner approves a separate PRD revision.
@@ -75,7 +76,7 @@ The advantage is not more providers or more animation. It is that a lyric can mo
 | D22 | Jan 16 | Quality | Explainable Quality Index | Score explanation tests |
 | D23 | Jan 17 | Hardening | Security, performance, accessibility, backup/restore, dependency review | No unresolved critical/high |
 | D24 | Jan 18 | Beta | Rights-cleared corpus, real contributor onboarding, moderation rehearsal | Evidence, no fabricated users |
-| D25 | Jan 19 | RC | Freeze, CI/release artifact audit, rollback drill, RC readiness report | PASS/BLOCKED signed report |
+| D25 | Jan 19 | RC | Freeze, CI/release artifact audit, rollback drill, RC readiness report | Evidence collected by end of D25; final owner-facing RC report due Jan 20, 11:08 WIB |
 
 The schedule is a target. An unfinished dependency must not be hidden by relabeling it as complete. If schedule slips, defer lower-value SHOULD/COULD work before weakening correctness, privacy, security, copyright, or offline guarantees.
 
