@@ -161,7 +161,7 @@ function partitionParentheticalBackingWords(words) {
           skipWhitespaceAfterBackingClose = true;
         }
       } else {
-        if (skipWhitespaceAfterBackingClose && /\\s/u.test(char)) continue;
+        if (skipWhitespaceAfterBackingClose && /\s/u.test(char)) continue;
         skipWhitespaceAfterBackingClose = false;
         current += char;
       }
