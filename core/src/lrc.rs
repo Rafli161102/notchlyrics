@@ -245,49 +245,49 @@ fn partition_parenthetical_words(words: Vec<CoreWordV2>) -> (Vec<CoreWordV2>, Ve
     let mut backing = Vec::new();
     let mut in_backing = false;
     for word in words {
+        let mut segments: Vec<(String, bool)> = Vec::new();
         let mut segment = String::new();
         let mut segment_is_backing = in_backing;
         for ch in word.text.chars() {
             match ch {
-                '(' => {
+                '(' | ')' => {
                     if !segment.trim().is_empty() {
-                        let mut part = word.clone();
-                        part.text = segment.trim().to_string();
-                        if segment_is_backing {
-                            backing.push(part);
-                        } else {
-                            main.push(part);
-                        }
+                        segments.push((segment.trim().to_string(), segment_is_backing));
                     }
                     segment.clear();
-                    in_backing = true;
-                    segment_is_backing = true;
-                }
-                ')' => {
-                    if !segment.trim().is_empty() {
-                        let mut part = word.clone();
-                        part.text = segment.trim().to_string();
-                        if segment_is_backing {
-                            backing.push(part);
-                        } else {
-                            main.push(part);
-                        }
-                    }
-                    segment.clear();
-                    in_backing = false;
-                    segment_is_backing = false;
+                    in_backing = ch == '(';
+                    segment_is_backing = in_backing;
                 }
                 _ => segment.push(ch),
             }
         }
         if !segment.trim().is_empty() {
-            let mut part = word;
-            part.text = segment.trim().to_string();
-            if in_backing || segment_is_backing {
+            segments.push((segment.trim().to_string(), segment_is_backing));
+        }
+        let total_chars: i64 = segments.iter().map(|(text, _)| text.chars().count() as i64).sum();
+        let mut cursor = word.start_ms;
+        let mut remaining_duration = word.duration_ms.max(0);
+        let mut remaining_chars = total_chars.max(1);
+        for (index, (text, is_backing)) in segments.iter().enumerate() {
+            let chars = text.chars().count() as i64;
+            let duration = if index + 1 == segments.len() {
+                remaining_duration
+            } else {
+                (remaining_duration * chars / remaining_chars).max(0)
+            };
+            let part = CoreWordV2 {
+                text: text.clone(),
+                start_ms: cursor,
+                duration_ms: duration,
+            };
+            if *is_backing {
                 backing.push(part);
             } else {
                 main.push(part);
             }
+            cursor = cursor.saturating_add(duration);
+            remaining_duration = remaining_duration.saturating_sub(duration);
+            remaining_chars = remaining_chars.saturating_sub(chars);
         }
     }
     (main, backing)
