@@ -141,18 +141,28 @@ function partitionParentheticalBackingWords(words) {
     const segments = [];
     let current = '';
     let segmentBacking = inBacking;
+    let skipWhitespaceAfterBackingClose = false;
     for (const char of Array.from(text)) {
       if (char === '(' || char === ')') {
-        if (current.trim()) segments.push({ text: current, backing: segmentBacking });
+        if (current.trim()) {
+          segments.push({
+            text: segmentBacking ? current.trim() : current,
+            backing: segmentBacking
+          });
+        }
         current = '';
         if (char === '(') {
           inBacking = true;
           segmentBacking = true;
+          skipWhitespaceAfterBackingClose = false;
         } else {
           inBacking = false;
           segmentBacking = false;
+          skipWhitespaceAfterBackingClose = true;
         }
       } else {
+        if (skipWhitespaceAfterBackingClose && /\\s/u.test(char)) continue;
+        skipWhitespaceAfterBackingClose = false;
         current += char;
       }
     }
