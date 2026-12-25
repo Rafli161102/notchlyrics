@@ -226,6 +226,30 @@ jobs:
             windows/dist/*.deb
           if-no-files-found: error
 
+  community-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: community
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: community/package-lock.json
+      - name: Install Community dependencies
+        run: npm ci
+      - name: Lint Community
+        run: npm run lint
+      - name: Typecheck Community
+        run: npm run typecheck
+      - name: Run Community unit tests
+        run: npm test
+      - name: Build Community application
+        run: npm run build
+
   tauri-check:
     runs-on: windows-latest
     steps:
