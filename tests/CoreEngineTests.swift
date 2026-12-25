@@ -104,6 +104,30 @@ enum CoreEngineTests {
         let repairedResult = try! JSONDecoder().decode(FetchedLyricsResult.self, from: repairedData)
         check(repairedResult.hasWordTimings && repairedResult.hasEstimatedWordTimings, "legacy cache metadata is reconstructed from persisted word arrays")
 
+        func cacheHash(_ key: String) -> String {
+            var hash: UInt64 = 14695981039346656037
+            for byte in key.utf8 {
+                hash ^= UInt64(byte)
+                hash = hash &* 1099511628211
+            }
+            return String(format: "%016llx", hash)
+        }
+        let migrationDir = (NSTemporaryDirectory() as NSString).appendingPathComponent("notchlyrics_cache_migration_\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(atPath: migrationDir, withIntermediateDirectories: true)
+        let legacyCacheKey = "legacy-track|legacy-artist|5"
+        let legacyCacheURL = URL(fileURLWithPath: migrationDir).appendingPathComponent("\(cacheHash(legacyCacheKey)).json")
+        try! repairedData.write(to: legacyCacheURL, options: .atomic)
+        let migrationCache = DiskLyricsCache(directory: migrationDir)
+        let migratedCacheResult = migrationCache.load(cacheKey: legacyCacheKey, fuzzyKey: "", targetDuration: 5)
+        check(migratedCacheResult?.hasWordTimings == true && migratedCacheResult?.hasEstimatedWordTimings == true, "disk cache load normalizes legacy synthesized timing")
+        Thread.sleep(forTimeInterval: 0.15)
+        let persistedMetadata = (try? Data(contentsOf: legacyCacheURL))
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        check(persistedMetadata?["hasWordTimings"] as? Bool == true
+            && persistedMetadata?["hasEstimatedWordTimings"] as? Bool == true,
+            "disk cache migration persists corrected timing metadata")
+        try? FileManager.default.removeItem(atPath: migrationDir)
+
         // 4. Cross-script & Line-Coverage Scoring Tests
         let crossScript = LyricsParserAndFetcher.scoreCandidate(
             trackName: "夜に駆ける",
