@@ -116,4 +116,58 @@ check(timing.computeRenderedLineProgress(renderedWordSample, .25, 1, 1.0) > 0 &&
       timing.computeRenderedLineProgress(renderedWordSample, .25, 1, 1.0) < 1, 'renderedWords source used');
 check(timing.computeFrameState({ lines: [renderedWordSample], duration: 1, isPlaying: true }, .39).renderedLineProgress === 1, 'renderedWords completion');
 
-console.log(`All M2 sync timing tests passed (${checks} checks)`);
+
+ 
+// Shared five-language regression corpus (SYNC-05), also consumed by Swift and Rust.
+const fs = require('fs');
+const path = require('path');
+const { parseLRC } = require('../engine/parsers');
+const { synthesizeWordTimings } = require('../engine/timing');
+const corpusPath = path.join(__dirname, '..', '..', 'tests', 'fixtures', 'lyrics-regression.json');
+const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+check(corpus.schemaVersion === 1 && corpus.cases.length >= 5, 'shared JP/KO/ZH/ID/EN regression corpus loads');
+for (const testCase of corpus.cases) {
+  const parsed = parseLRC(testCase.lrc);
+  const timed = synthesizeWordTimings(parsed);
+  check(parsed.length === testCase.expectedLines.length, `${testCase.id}: parser preserves fixture line count`);
+  for (let index = 0; index < testCase.expectedLines.length; index++) {
+    const expected = testCase.expectedLines[index];
+    const line = timed[index];
+    check(line && line.mainText === expected.text, `${testCase.id}: line text preserved`);
+    check(line && Math.round(line.time * 1000) === expected.timeMs, `${testCase.id}: timestamp preserved in ms`);
+    check(line && Array.isArray(line.words) && line.words.length >= expected.minimumWords,
+      `${testCase.id}: expected word count`);
+    let previousEnd = line.time;
+    const nextStart = index + 1 < timed.length ? timed[index + 1].time : Infinity;
+    let valid = true;
+    for (const word of line.words) {
+      const start = Number(word.time);
+      const end = start + Number(word.duration);
+      if (!Number.isFinite(start) || !Number.isFinite(end) ||
+          start < line.time - 1e-6 || start < previousEnd - 1e-6 ||
+          end <= start || end > line.endTime + 1e-6 || end > nextStart + 1e-6) valid = false;
+      previousEnd = end;
+    }
+    check(valid, `${testCase.id}: synthesized words are monotonic, non-overlapping and inside line window`);
+  }
+}
+
+// A single source word may contain lead text, a parenthetical backing phrase,
+// and trailing lead text. The main lane must remain ordered after partitioning.
+const { partitionParentheticalBackingWords } = require('../engine/text');
+const combined = partitionParentheticalBackingWords([
+  { time: 1, duration: 1.2, text: 'lead (echo) tail' }
+]);
+check(combined.main.map((word) => word.text).join('').trim() === 'lead tail',
+  'combined source token preserves both main-text segments');
+check(combined.backing.map((word) => word.text).join('').trim() === 'echo',
+  'combined source token isolates backing text');
+check(combined.main.length === 2 &&
+  combined.main[0].time + combined.main[0].duration <= combined.main[1].time + 1e-9,
+  'split main-word timings remain non-overlapping');
+check(combined.backing.length === 1 &&
+  combined.backing[0].time >= 1 &&
+  combined.backing[0].time + combined.backing[0].duration <= 2.2 + 1e-9,
+  'split backing-word timing stays inside the original word window');
+
+console.log(`All P1 sync timing tests passed (${checks} checks)`);
