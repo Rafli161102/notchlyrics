@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Status | **FINAL v1.5** (revisi aditif Universal Lyrics Platform + sprint 25 hari; requirement ID tetap menjadi baseline) |
-| Tanggal | 2026-12-26 (rev 1.4) |
+| Tanggal | 2026-12-26 (rev 1.5) |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
 | Baseline repo | `main`; rilis patch `v2.4.2` (desktop assets + Android preview APK) |
 | Target rilis | `v2.5.0` (Community + Local Lyrics beta); `v3.0.0` (Universal Lyrics Platform + Community launch, subject to RC and owner gates) |
