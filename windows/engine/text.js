@@ -143,7 +143,7 @@ function partitionParentheticalBackingWords(words) {
     let segmentBacking = inBacking;
     for (const char of Array.from(text)) {
       if (char === '(' || char === ')') {
-        if (current.trim()) segments.push({ text: current.trim(), backing: segmentBacking });
+        if (current.trim()) segments.push({ text: current, backing: segmentBacking });
         current = '';
         if (char === '(') {
           inBacking = true;
@@ -156,7 +156,7 @@ function partitionParentheticalBackingWords(words) {
         current += char;
       }
     }
-    if (current.trim()) segments.push({ text: current.trim(), backing: segmentBacking });
+    if (current.trim()) segments.push({ text: current, backing: segmentBacking });
     if (!segments.length) continue;
 
     // A provider may put main + parenthetical backing + trailing main text in
@@ -170,10 +170,12 @@ function partitionParentheticalBackingWords(words) {
     let remainingChars = totalChars;
     for (let index = 0; index < segments.length; index++) {
       const segment = segments[index];
-      const chars = Array.from(segment.text).length;
+      const chars = Array.from(segment.text.trim()).length;
       const duration = index === segments.length - 1
         ? remaining
         : Math.max(0, Math.round(remaining * chars / Math.max(1, remainingChars)));
+      // Keep source whitespace so concatenating adjacent lyric tokens does not
+      // collapse word boundaries (e.g. "Lead " + "line ").
       const part = { ...word, time: cursor, duration, text: segment.text };
       (segment.backing ? backing : main).push(part);
       cursor += duration;
