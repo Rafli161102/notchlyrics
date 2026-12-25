@@ -1,6 +1,6 @@
-import { authenticateWriteRequest } from '../../../../../lib/api-auth';
-import { checkRateLimit, clientIp, errorResponse, jsonResponse } from '../../../../../lib/http';
-import { getServerSupabaseClient } from '../../../../../lib/supabase-server';
+import { authenticateWriteRequest } from '../../../../lib/api-auth';
+import { checkRateLimit, clientIp, errorResponse, jsonResponse } from '../../../../lib/http';
+import { getServerSupabaseClient } from '../../../../lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
 
