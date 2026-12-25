@@ -116,7 +116,8 @@ fn store_cache(cache: &CacheManager, query_artist: &str, query_title: &str, trac
 /// Fetch a track's lyrics through the multi-source fallback chain, preserving
 /// the original version-1 safe API shape.
 pub fn fetch_track(artist: &str, title: &str) -> Option<CoreTrack> {
-    fetch_track_with_cache_path(artist, title, "notchlyrics-cache.json")
+    let path = CacheManager::default_path("notchlyrics-cache.json");
+    fetch_track_with_cache_path(artist, title, &path.to_string_lossy())
 }
 
 /// Same as [`fetch_track`], but stores/reads the on-disk cache at an
@@ -131,7 +132,8 @@ pub fn fetch_track_with_cache_path(
 
 /// Fetch a track using the enriched version-2 model.
 pub fn fetch_track_v2(artist: &str, title: &str) -> Option<CoreTrackV2> {
-    fetch_track_with_cache_path_v2(artist, title, "notchlyrics-cache.json")
+    let path = CacheManager::default_path("notchlyrics-cache.json");
+    fetch_track_with_cache_path_v2(artist, title, &path.to_string_lossy())
 }
 
 /// Version-2 counterpart to [`fetch_track_with_cache_path`].
@@ -156,7 +158,7 @@ fn fetch_track_with_context(
     cache_path: &str,
     community_base_url: &str,
 ) -> Option<CoreTrackV2> {
-    let cache = CacheManager::new(cache_path);
+    let cache = CacheManager::from_path(cache_path);
     let now = now_ms();
     let (fresh_community, stale_community) = cached_community_state(&cache, artist, title, now);
     if let Some(track) = fresh_community {
