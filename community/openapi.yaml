@@ -283,7 +283,116 @@ paths:
           $ref: '#/components/responses/RateLimited'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/lyrics:
+    post:
+      operationId: submitLyrics
+      tags: [lyrics]
+      summary: Submit a new lyric document for moderation
+      description: |
+        Requires a verified Supabase web session or a bearer API token with
+        the lyrics:write scope. Member submissions enter the moderation queue;
+        trusted contributors are auto-published with an audit record.
+      security:
+        - cookieSession: []
+        - bearerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [track, language, kind, document]
+              properties:
+                track:
+                  type: object
+                  required: [title, artist]
+                  properties:
+                    title: { type: string, maxLength: 200 }
+                    artist: { type: string, maxLength: 200 }
+                    album: { type: string, maxLength: 200 }
+                    variant: { type: string, maxLength: 80 }
+                    durationMs: { type: integer, minimum: 0 }
+                language: { type: string, description: BCP-47 language tag }
+                kind: { type: string, enum: [original, translation] }
+                changeSummary: { type: string, maxLength: 500 }
+                document:
+                  $ref: '#/components/schemas/LyricsDocument'
+      responses:
+        '201':
+          description: Submission created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [lyricId, revisionId, status, trackId]
+                properties:
+                  lyricId: { type: string, format: uuid }
+                  revisionId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending, published] }
+                  trackId: { type: string, format: uuid }
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Sign-in or valid API token required.
+        '403':
+          description: Account is banned or token scope is insufficient.
+        '409':
+          description: A lyric entry already exists for this track and language.
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/reports:
+    post:
+      operationId: createTrackReport
+      tags: [lyrics]
+      summary: Report a track or community lyric
+      security:
+        - cookieSession: []
+        - bearerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [track, reason]
+              properties:
+                track:
+                  type: object
+                  required: [title, artist]
+                  properties:
+                    title: { type: string }
+                    artist: { type: string }
+                    album: { type: string }
+                    durationMs: { type: integer, minimum: 0 }
+                reason:
+                  type: string
+                  enum: [spam, wrong_timing, copyright, abuse, other]
+                details: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Report created.
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Sign-in or valid API token required.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
+  securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: sb-access-token
+    bearerToken:
+      type: http
+      scheme: bearer
+      bearerFormat: nlc_ token
   parameters:
     LyricId:
       name: id
