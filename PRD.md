@@ -6,7 +6,7 @@
 | Tanggal | 2026-12-26 (rev 1.4) |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
 | Baseline repo | `main`; rilis patch `v2.4.2` (desktop assets + Android preview APK) |
-| Target rilis | `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
+| Target rilis | `v2.5.0` (Community + Local Lyrics beta); `v3.0.0` (Universal Lyrics Platform + Community launch, subject to RC and owner gates) |
 | Dokumen terkait | `README.md`, `CHANGELOG.md`, `MILESTONE_RUST_PORTING.md`, `windows/MILESTONES.md`, `windows/README.md`, `web/README.md` |
 
 > Dokumen ini adalah sumber kebenaran produk. Semua pekerjaan implementasi wajib merujuk ID requirement (`SYNC-*`, `EDIT-*`, `API-*`, dst.) dan fase (`P0`–`P6`). Jika kode dan PRD bertentangan, PRD menang sampai PRD direvisi lewat PR terpisah.
@@ -136,6 +136,8 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | D-14 | **Konten pengguna dirender sebagai teks** (tidak ada HTML mentah), validasi server-side, sanitasi, rate limit, audit log untuk semua aksi moderasi/admin. |
 | D-15 | **Versi rilis**: `v2.4.2` untuk Phase 0+1; `v2.5.0` untuk Phase 2+3 (komunitas baca + lirik lokal, beta); `v3.0.0` untuk launch komunitas (Phase 4–6). Nomor versi tidak dinaikkan di PR fitur; hanya di PR rilis terpisah setelah keputusan owner. |
 | D-16 | **Vendor netral di batas API**: semua akses klien lewat `/api/v1/*` (OpenAPI). Implementasi Supabase berada di balik lapisan repository server sehingga dapat diganti tanpa mengubah kontrak klien. |
+| D-17 | **Provenance envelope**: metadata asal, varian track, versi dokumen, atribusi/lisensi, timing provenance, dan event verifikasi disimpan sebagai envelope aditif di luar `LyricsDocument v1`; tidak mengubah payload kanonik atau membuat atribusi/lisensi berdasarkan tebakan. |
+| D-18 | **Explainable Quality Index**: skor kualitas menghitung kelengkapan dan bukti yang tersedia secara deterministik; tidak disebut akurasi empiris, tidak menggunakan popularitas sebagai bukti, dan menyatakan data hilang sebagai `unknown`. |
 
 ---
 
@@ -145,7 +147,7 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 |---|---|---|
 | **v2.4.2** | Phase 0 + Phase 1: hygiene, kontrak/regresi, perbaikan sinkronisasi JS | `SYNC-01..05`, `CONTRACT-01`, `REL-01..02`, `OPS-01..02` |
 | **v2.5.0** | Phase 2 + Phase 3: komunitas MVP (baca, editor, submit, moderasi) + integrasi klien baca + lirik lokal | `WEB-*`, `EDIT-*`, `MOD-*`, `API-*`, `CLIENT-*`, `CORE-*` |
-| **v3.0.0** | Phase 4–6: engagement komunitas, token/device submit, hardening, seed, launch | `COM-*`, `CLIENT-06..08`, `REL-03..05`, `LAUNCH-*` |
+| **v3.0.0** | Universal Lyrics Platform: Community, source resolver, Local Lyrics, provenance, explainable quality, cross-surface adapters, hardening dan launch setelah semua owner gate | `COM-*`, `CLIENT-*`, `PROV-*`, `QIDX-*`, `REL-03..05`, `LAUNCH-*` |
 
 > Requirement `EDGE-*` (§7.11, revisi 1.1) bersifat SHOULD/COULD dan **tidak memblokir** milestone. Bila owner memprioritaskan, `EDGE-*` dapat masuk `v3.0.0`; jika tidak, dikerjakan setelah `v3.0.0` dengan catatan penundaan di PR.
 
@@ -316,6 +318,32 @@ Prioritas: **MUST** (wajib untuk milestone terkait), **SHOULD** (diinginkan kuat
 | EDGE-14 | Interoperabilitas LRCLIB word-sync: parser `lyricsfile` YAML (`lines[].words`) + flag `hasWordSync` di klien; fixture offline; fallback ke LRC/format lama | SHOULD | P5 | Mock test `hasWordSync` true/false; fallback utuh; tidak ada dependensi wajib baru; test LRCLIB lama lulus |
 
 ---
+
+### 7.12 Lyric Provenance Passport (`PROV`)
+
+Provenance adalah envelope aditif di luar LyricsDocument v1 agar dokumen lirik tetap kompatibel dan sumber dapat ditelusuri tanpa mencampur kepemilikan hak dengan asal teknis.
+
+| ID | Requirement | Prioritas | Fase | Kriteria penerimaan |
+|---|---|---|---|---|
+| PROV-01 | Identitas asal: source kind, provider/source ID, retrieval timestamp, canonical source URL atau local/community identifier bila tersedia | MUST | P3 | Adapter/provider tests mempertahankan metadata; field tidak diketahui dinyatakan unknown/null, bukan dibuat-buat |
+| PROV-02 | Track identity envelope: normalized artist/title, duration, explicit variant dan BCP-47 content language | MUST | P3 | Track matching fixture membedakan live/cover/remix/acoustic dan bahasa; tidak menggabungkan varian yang tidak cocok |
+| PROV-03 | Integrity identity: document version, community revision ID bila berlaku, content hash dan hubungan superseded/revision | MUST | P3 | Hash deterministik untuk canonical serialization; perubahan isi menghasilkan hash berbeda; revision lama tidak ditimpa |
+| PROV-04 | Attribution and license: simpan atribusi dan lisensi hanya dari sumber yang menyediakannya; pisahkan provider, submitter, publisher, dan rights holder | MUST | P3 | API/klien menampilkan status diketahui/tidak diketahui; tidak mengklaim kontributor sebagai pemegang hak |
+| PROV-05 | Timing provenance: native, synthesized, manually edited, atau unavailable; coverage line/word/backing | MUST | P3 | Fixture membedakan timing asli dari sintesis; UI, resolver dan API tidak melabeli synthesized sebagai native |
+| PROV-06 | Verification events: schema validation, moderator review, accepted correction, report/takedown disposition dengan waktu dan aktor/role yang aman dipublikasikan | MUST | P4 | Audit trail immutable; public response tidak mengekspos PII atau informasi moderator yang privat |
+| PROV-07 | Privacy projection: public passport hanya mengeluarkan field aman; tidak memuat email, token, IP, private note atau path lokal pengguna | MUST | P3 | Contract/security tests memeriksa redaction untuk guest, member, moderator dan API token |
+
+### 7.13 Explainable Quality Index (`QIDX`)
+
+Quality Index adalah indikator **kelengkapan dan evidence**, bukan klaim bahwa teks lirik benar secara objektif. Skor hanya boleh dihitung dari komponen yang dapat diperiksa dan alasannya harus dapat dijelaskan.
+
+| ID | Requirement | Prioritas | Fase | Kriteria penerimaan |
+|---|---|---|---|---|
+| QIDX-01 | Deterministic quality breakdown: metadata completeness, format validity, timing coverage/source type, language metadata, provenance completeness, verification events | MUST | P4 | Input identik menghasilkan output identik; tiap komponen dan alasan dapat ditampilkan/diaudit |
+| QIDX-02 | Missing evidence semantics: data yang tidak tersedia tetap `unknown`, bukan otomatis dianggap benar atau salah | MUST | P4 | Test untuk missing provider, attribution, license, language dan verification event |
+| QIDX-03 | Accuracy-claim guard: dilarang menyebut skor sebagai lyric accuracy atau percentage correctness tanpa benchmark manusia yang representatif, metodologi dan periode yang dipublikasikan | MUST | P4 | Copy/API/docs tidak memakai klaim akurasi; benchmark gate terdokumentasi bila kelak dibuat |
+| QIDX-04 | Popularity separation: play count, views, likes atau reputasi kontributor tidak boleh menjadi bukti kebenaran teks/timing | MUST | P4 | Unit test scoring; kontribusi populer tidak otomatis menaikkan correctness/completeness |
+| QIDX-05 | Explainability and compatibility: API mengembalikan komponen/alasan secara additive; klien lama mengabaikan field yang tidak dikenal | MUST | P4 | OpenAPI contract test, compatibility fixture dan UI state saat skor belum tersedia |
 
 ## 8. Data Model & Format Lirik
 
