@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { authenticateWriteRequest } from '../../../../../lib/api-auth';
-import { checkRateLimit, clientIp, errorResponse, jsonResponse } from '../../../../../lib/http';
-import { validateLyricsDocument } from '../../../../../lib/lyrics-document';
-import { getServerSupabaseClient } from '../../../../../lib/supabase-server';
+import { authenticateWriteRequest } from '../../../../lib/api-auth';
+import { checkRateLimit, clientIp, errorResponse, jsonResponse } from '../../../../lib/http';
+import { validateLyricsDocument } from '../../../../lib/lyrics-document';
+import { getServerSupabaseClient } from '../../../../lib/supabase-server';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
