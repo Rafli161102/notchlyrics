@@ -136,18 +136,50 @@ function partitionParentheticalBackingWords(words) {
   const main = [];
   const backing = [];
   let inBacking = false;
-  for (const w of words) {
-    const txt = String((w && w.text) || '');
-    let skip = inBacking;
-    let hasOpen = false;
-    let hasClose = false;
-    for (let k = 0; k < txt.length; k++) {
-      const ch = txt[k];
-      if (ch === '(') { skip = true; inBacking = true; hasOpen = true; }
-      else if (ch === ')') { skip = true; inBacking = false; hasClose = true; }
+  for (const word of words) {
+    const text = String((word && word.text) || '');
+    const segments = [];
+    let current = '';
+    let segmentBacking = inBacking;
+    for (const char of Array.from(text)) {
+      if (char === '(' || char === ')') {
+        if (current.trim()) segments.push({ text: current.trim(), backing: segmentBacking });
+        current = '';
+        if (char === '(') {
+          inBacking = true;
+          segmentBacking = true;
+        } else {
+          inBacking = false;
+          segmentBacking = false;
+        }
+      } else {
+        current += char;
+      }
     }
-    if (!skip) main.push(w);
-    else backing.push({ ...w, text: cleanBackingWordText(txt, hasOpen, hasClose) });
+    if (current.trim()) segments.push({ text: current.trim(), backing: segmentBacking });
+    if (!segments.length) continue;
+
+    // A provider may put main + parenthetical backing + trailing main text in
+    // one timed token. Split its original interval proportionally by visible
+    // characters so no main-lane words overlap after partitioning.
+    const totalChars = segments.reduce((sum, segment) => sum + Array.from(segment.text).length, 0);
+    const originalStart = Number(word.time) || 0;
+    const originalDuration = Math.max(0, Number(word.duration) || 0);
+    let cursor = originalStart;
+    let remaining = originalDuration;
+    let remainingChars = totalChars;
+    for (let index = 0; index < segments.length; index++) {
+      const segment = segments[index];
+      const chars = Array.from(segment.text).length;
+      const duration = index === segments.length - 1
+        ? remaining
+        : Math.max(0, Math.round(remaining * chars / Math.max(1, remainingChars)));
+      const part = { ...word, time: cursor, duration, text: segment.text };
+      (segment.backing ? backing : main).push(part);
+      cursor += duration;
+      remaining -= duration;
+      remainingChars -= chars;
+    }
   }
   return { main, backing };
 }
