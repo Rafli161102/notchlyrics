@@ -17,7 +17,7 @@
 >
 > **Revisi 1.3 (aditif):** mencatat rilis patch `v2.4.2` dan status APK Android preview yang dibangun serta diuji di CI. Ini tidak mengubah requirement MUST komunitas atau mengklaim Android sudah lolos uji perangkat, audit izin, signing produksi, maupun kepatuhan Play Store.
 >
-> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 11.08 WIB. Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
+> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 04.08 WIB. Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
 
 ---
 
@@ -43,18 +43,18 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 
 ## 2. Baseline & Celah Saat Ini (ringkas, terverifikasi)
 
-| Area | Kondisi sekarang | Celah yang ditangani PRD |
+| Area | Kondisi sekarang (snapshot 26 Desember 2026) | Celah yang ditangani PRD |
 |---|---|---|
-| macOS Swift | Rilis universal, Rust core via `RustBridge.swift` | Runtime tak bisa diuji di mesin Windows; FFI belum membawa word timing/backing; perlu kontrak & test lintas parser |
-| Windows/Linux Electron | Rilis utama, engine JS di `windows/engine/*`, 7 suite test Node lulus; SYNC-01..04 sudah diimplementasikan dan diuji; fixture regresi bersama tersedia | Akurasi timing sumber masih bervariasi; auto-align, lirik komunitas, dan lirik lokal belum diverifikasi/diimplementasikan |
-| Rust core | `core/src/*`, FFI `include/notchlyrics_core.h`, 35 unit tests pass + 4 ignored + 1 doctest, cache, romanizer, 4 sources | Shared parser fixture is tested; `CoreLine` still has line timing only, without word timing, backing vocals, community source, or ABI v2 |
-| Tauri shell | `windows/src-tauri/`, 15 unit test lulus, command terbatas | Belum ada audio reactivity, customization window, updater, autostart, ikon final, bundling rilis, MPRIS Linux; belum ada build bundle di CI |
-| Browser extension & web widget | MV3 mandiri, tanpa test | Tidak berbagi engine; belum mendukung sumber komunitas |
-| Situs `site/` | Landing statis + link rilis | Belum ada tautan/komunitas; belum ada halaman eksplorasi lirik |
-| CI | Cross-platform CI + Android build/unit tests; release workflow builds macOS, Windows, Linux, and Android assets | Belum ada job komunitas; tidak ada smoke test runtime pada release |
-| Dokumen | `MILESTONE_RUST_PORTING.md` mengklaim "v2.5.0 complete" dan M5 selesai; `windows/MILESTONES.md` masih v2.4.0 | Drift dokumentasi; PR draft #15 menumpuk pekerjaan yang sudah merged + kontribusi korpus lintas parser yang layak di-salvage |
-| Rilis | `v2.4.2` mencakup timing/ABI Rust, perbaikan CI lintas platform, dan Android preview APK | Device testing/signing Android dan milestone komunitas tetap di luar patch ini |
-| Lain-lain | 22 remote branch, hanya `fix/p0-stabilization` belum merged; Kuwo kadang 301; endpoint word-level eksternal belum dipakai | Kebersihan repo, fallback sumber, prioritas pengembangan |
+| macOS Swift | Rilis universal; Rust core diintegrasikan melalui RustBridge; ABI v2 mendukung word timing/backing dan fallback ABI v1 | CI build/test bukan runtime di perangkat nyata; verifikasi UI Local Lyrics dan e2e Community di macOS tetap perlu bukti |
+| Windows/Linux Electron | Electron tetap shell rilis; engine JS; SYNC-01..05 dan fixture lintas bahasa tercatat di changelog; Community client dengan timeout, cache dan fallback tersedia di engine | UI Local Lyrics desktop, provenance lintas hasil, runtime matrix dan parity adapter perlu diselesaikan; kualitas timing sumber tetap bervariasi |
+| Rust core | Parser/timing word-level, backing metadata, cache migration, ABI v2 dan Community fetcher tersedia; macOS memakai RustBridge | E2E lintas semua client masih wajib; Tauri bukan bukti bahwa Electron sudah pindah ke Rust |
+| Tauri shell | Lapisan parity eksperimental; CI check/test ada | Belum menjadi shell rilis; feature parity, runtime, bundle dan decision gate tetap terbuka. Jangan memaksakan migrasi dalam sprint 25 hari |
+| Browser extension & web widget | MV3 extension dan widget ada sebagai surface terpisah | Integrasi kontrak/provenance dan test pemilihan sumber belum lengkap; browser runtime perlu verifikasi |
+| Community web/API | Next.js TypeScript app, health/lookup API, Supabase schema/migrations/RLS/seed dan lookup RPC telah dikembangkan; lookup lokal dengan seed tercatat di changelog | Public reader/editor, auth/moderation end-to-end, deployment produksi, legal review dan beta operation belum boleh dianggap selesai |
+| Android | Kotlin/Compose preview scaffold dan CI APK/unit tests; MediaSession, notification/overlay fallback, local import dan Community client scaffold | Uji perangkat nyata, izin, baterai, safe area, signing/distribution dan Play policy belum terverifikasi |
+| CI & release | Workflow lintas platform, Community checks, Tauri checks dan Android build tersedia; v2.4.2 adalah baseline produk | Setiap merge wajib diperiksa pada exact SHA; runtime/signing/production artifacts tidak dapat disimpulkan dari compile/test saja |
+| Dokumentasi | PRD, changelog, README dan milestone files masih perlu direkonsiliasi dengan implementasi aktual | OPS-02 tetap wajib: hilangkan klaim milestone lama yang tidak cocok dengan source dan evidence terkini |
+| Risiko sumber | Multi-source provider fallback sudah tersedia; Kuwo dapat intermittent 301; tidak semua sumber memberi native word timing | Resolver harus mempertahankan fallback, membedakan native vs synthesized timing, dan tidak mengasumsikan API provider stabil |
 
 ---
 
@@ -134,7 +134,7 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | D-12 | **Bahasa UI web**: enam bahasa yang sama dengan klien (`en`, `id`, `ja`, `ko`, `zh-Hans`, `es`), default mengikuti locale browser. Bahasa konten memakai tag BCP-47 dan tidak dibatasi. |
 | D-13 | **Autentikasi**: Supabase Auth dengan email magic link + OAuth GitHub + Google. Username unik; email tidak pernah tampil publik. API token pribadi (prefix `nlc_`) di-hash SHA-256, ditampilkan sekali. |
 | D-14 | **Konten pengguna dirender sebagai teks** (tidak ada HTML mentah), validasi server-side, sanitasi, rate limit, audit log untuk semua aksi moderasi/admin. |
-| D-15 | **Versi rilis**: `v2.4.2` untuk Phase 0+1; `v2.5.0` untuk Phase 2+3 (komunitas baca + lirik lokal, beta); `v3.0.0` untuk launch komunitas (Phase 4–6). Nomor versi tidak dinaikkan di PR fitur; hanya di PR rilis terpisah setelah keputusan owner. |
+| D-15 | **Versi rilis**: `v2.4.2` untuk Phase 0+1; `v2.5.0` untuk Phase 2+3 (Community + Local Lyrics beta); `v3.0.0` untuk Universal Lyrics Platform + Community launch setelah RC dan semua owner gates. Nomor versi tidak dinaikkan di PR fitur; hanya di PR rilis terpisah setelah keputusan owner. |
 | D-16 | **Vendor netral di batas API**: semua akses klien lewat `/api/v1/*` (OpenAPI). Implementasi Supabase berada di balik lapisan repository server sehingga dapat diganti tanpa mengubah kontrak klien. |
 | D-17 | **Provenance envelope**: metadata asal, varian track, versi dokumen, atribusi/lisensi, timing provenance, dan event verifikasi disimpan sebagai envelope aditif di luar `LyricsDocument v1`; tidak mengubah payload kanonik atau membuat atribusi/lisensi berdasarkan tebakan. |
 | D-18 | **Explainable Quality Index**: skor kualitas menghitung kelengkapan dan bukti yang tersedia secara deterministik; tidak disebut akurasi empiris, tidak menggunakan popularitas sebagai bukti, dan menyatakan data hilang sebagai `unknown`. |
