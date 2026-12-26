@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **FINAL v1.3** (revisi aditif status rilis; v1.0 tetap baseline eksekusi) |
-| Tanggal | 2026-12-19 (rev 1.3: 2026-12-21) |
+| Status | **FINAL v1.6** (revisi aditif Universal Lyrics Platform + sprint 25 hari + owner override otomasi; requirement ID tetap menjadi baseline) |
+| Tanggal | 2026-12-26 (rev 1.6) |
 | Pemilik produk | Rafli161102 (owner repo `Rafli161102/notchlyrics`) |
 | Baseline repo | `main`; rilis patch `v2.4.2` (desktop assets + Android preview APK) |
-| Target rilis | `v2.5.0` (komunitas baca + lirik lokal), `v3.0.0` (launch NotchLyrics Community) |
+| Target rilis | `v2.5.0` (Community + Local Lyrics beta); `v3.0.0` (Universal Lyrics Platform + Community launch, subject to RC and owner gates) |
 | Dokumen terkait | `README.md`, `CHANGELOG.md`, `MILESTONE_RUST_PORTING.md`, `windows/MILESTONES.md`, `windows/README.md`, `web/README.md` |
 
 > Dokumen ini adalah sumber kebenaran produk. Semua pekerjaan implementasi wajib merujuk ID requirement (`SYNC-*`, `EDIT-*`, `API-*`, dst.) dan fase (`P0`–`P6`). Jika kode dan PRD bertentangan, PRD menang sampai PRD direvisi lewat PR terpisah.
@@ -16,6 +16,12 @@
 > **Revisi 1.2 (aditif):** menambahkan rencana platform Android (bagian 20) sebagai track terpisah di luar gate `v3.0.0`; catatan tersebut menggambarkan status saat revisi dibuat.
 >
 > **Revisi 1.3 (aditif):** mencatat rilis patch `v2.4.2` dan status APK Android preview yang dibangun serta diuji di CI. Ini tidak mengubah requirement MUST komunitas atau mengklaim Android sudah lolos uji perangkat, audit izin, signing produksi, maupun kepatuhan Play Store.
+>
+> **Revisi 1.4 (aditif):** menetapkan arah **Universal Lyrics Platform**, lapisan **Lyric Provenance Passport** dan **Explainable Quality Index**, serta charter sprint eksekusi 25 hari menuju **v3.0.0 Release Candidate** paling lambat 20 Januari 2027 pukul 04.08 WIB. Charter ini mengurutkan prioritas implementasi tanpa menghapus requirement, tidak mengubah persetujuan owner untuk rilis/tag/production, dan tidak menyamakan Release Candidate dengan public launch.
+>
+> **Revisi 1.5 (aditif):** mengonfirmasi penyesuaian deadline owner menjadi **20 Januari 2027 pukul 11.08 WIB**. Kickoff tetap 26 Desember 2026 pukul 04.08 WIB; tambahan tujuh jam merupakan buffer operasional untuk rekonsiliasi bukti dan penyusunan RC readiness report setelah 25 hari eksekusi, tanpa menambah scope atau menurunkan acceptance criteria.
+
+> **Revisi 1.6 (aditif, owner override 26 Desember 2026):** menetapkan otorisasi otomasi repository setelah review independen PR Gate disetujui dan seluruh required checks/jobs serta Preview/evidence relevan sukses pada exact latest HEAD SHA. Roadmap Executor tetap single writer dan tidak self-approve/merge; PR Gate tetap satu-satunya reviewer independen dan merger. Setelah merge, main wajib diverifikasi pada exact merge SHA. Setelah release gate lulus, PR Gate/workflow yang ditunjuk boleh otomatis membuat tag, GitHub Release, dan production deploy aplikasi tanpa approval per-operasi. Otorisasi tidak mencakup force-push, penghapusan data/branch, secrets/credentials, DNS, destructive migration, auth/RLS/copyright/legal/admin policy, OAuth/email produksi, atau perubahan infrastruktur/production configuration sensitif; hal-hal tersebut tetap memerlukan approval owner eksplisit. RC tetap bukan klaim launch/production-ready tanpa bukti.
 
 ---
 
@@ -33,7 +39,7 @@ PRD ini menetapkan dua gelombang pengembangan yang saling terkait:
    - aplikasi desktop dan browser extension mengambil lirik komunitas sebagai **sumber tambahan kelas satu** lewat API publik;
    - pengguna juga dapat **mengimpor/menyunting lirik sendiri secara lokal** (override per lagu) lalu mengajukannya ke komunitas.
 
-Visi produk: **"Wikipedia-nya lirik tersinkronisasi"** — lirik yang akurat, ber-versi, dan dimoderasi komunitas, langsung tampil rapi di notch pengguna.
+Visi produk: **Universal Lyrics Platform** — satu kontrak lirik kanonik, satu sistem pemilihan sumber yang dapat dijelaskan, dan pengalaman lirik yang konsisten lintas pemutar musik, perangkat, bahasa, serta komunitas. Prinsip kontribusi komunitas tetap memakai model wiki: revisi terlacak, atribusi, kurasi, dan moderasi.
 
 Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publik (LRCLIB, Musixmatch, Apple Music Sing, Spotify, Lyricify, BetterLyrics, LyricsX, Genius) di §19 dan requirement `EDGE-*` di §7.11 untuk menutup celah pada kepercayaan wiki, kedalaman multibahasa, pengalaman desktop, distribusi, dan interoperabilitas. Requirement MUST v1.0 dan target rilis tidak berubah; `EDGE-*` berstatus SHOULD/COULD dan tidak memblokir gate `v3.0.0`.
 
@@ -41,18 +47,18 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 
 ## 2. Baseline & Celah Saat Ini (ringkas, terverifikasi)
 
-| Area | Kondisi sekarang | Celah yang ditangani PRD |
+| Area | Kondisi sekarang (snapshot 26 Desember 2026) | Celah yang ditangani PRD |
 |---|---|---|
-| macOS Swift | Rilis universal, Rust core via `RustBridge.swift` | Runtime tak bisa diuji di mesin Windows; FFI belum membawa word timing/backing; perlu kontrak & test lintas parser |
-| Windows/Linux Electron | Rilis utama, engine JS di `windows/engine/*`, 7 suite test Node lulus; SYNC-01..04 sudah diimplementasikan dan diuji; fixture regresi bersama tersedia | Akurasi timing sumber masih bervariasi; auto-align, lirik komunitas, dan lirik lokal belum diverifikasi/diimplementasikan |
-| Rust core | `core/src/*`, FFI `include/notchlyrics_core.h`, 35 unit tests pass + 4 ignored + 1 doctest, cache, romanizer, 4 sources | Shared parser fixture is tested; `CoreLine` still has line timing only, without word timing, backing vocals, community source, or ABI v2 |
-| Tauri shell | `windows/src-tauri/`, 15 unit test lulus, command terbatas | Belum ada audio reactivity, customization window, updater, autostart, ikon final, bundling rilis, MPRIS Linux; belum ada build bundle di CI |
-| Browser extension & web widget | MV3 mandiri, tanpa test | Tidak berbagi engine; belum mendukung sumber komunitas |
-| Situs `site/` | Landing statis + link rilis | Belum ada tautan/komunitas; belum ada halaman eksplorasi lirik |
-| CI | Cross-platform CI + Android build/unit tests; release workflow builds macOS, Windows, Linux, and Android assets | Belum ada job komunitas; tidak ada smoke test runtime pada release |
-| Dokumen | `MILESTONE_RUST_PORTING.md` mengklaim "v2.5.0 complete" dan M5 selesai; `windows/MILESTONES.md` masih v2.4.0 | Drift dokumentasi; PR draft #15 menumpuk pekerjaan yang sudah merged + kontribusi korpus lintas parser yang layak di-salvage |
-| Rilis | `v2.4.2` mencakup timing/ABI Rust, perbaikan CI lintas platform, dan Android preview APK | Device testing/signing Android dan milestone komunitas tetap di luar patch ini |
-| Lain-lain | 22 remote branch, hanya `fix/p0-stabilization` belum merged; Kuwo kadang 301; endpoint word-level eksternal belum dipakai | Kebersihan repo, fallback sumber, prioritas pengembangan |
+| macOS Swift | Rilis universal; Rust core diintegrasikan melalui RustBridge; ABI v2 mendukung word timing/backing dan fallback ABI v1 | CI build/test bukan runtime di perangkat nyata; verifikasi UI Local Lyrics dan e2e Community di macOS tetap perlu bukti |
+| Windows/Linux Electron | Electron tetap shell rilis; engine JS; SYNC-01..05 dan fixture lintas bahasa tercatat di changelog; Community client dengan timeout, cache dan fallback tersedia di engine | UI Local Lyrics desktop, provenance lintas hasil, runtime matrix dan parity adapter perlu diselesaikan; kualitas timing sumber tetap bervariasi |
+| Rust core | Parser/timing word-level, backing metadata, cache migration, ABI v2 dan Community fetcher tersedia; macOS memakai RustBridge | E2E lintas semua client masih wajib; Tauri bukan bukti bahwa Electron sudah pindah ke Rust |
+| Tauri shell | Lapisan parity eksperimental; CI check/test ada | Belum menjadi shell rilis; feature parity, runtime, bundle dan decision gate tetap terbuka. Jangan memaksakan migrasi dalam sprint 25 hari |
+| Browser extension & web widget | MV3 extension dan widget ada sebagai surface terpisah | Integrasi kontrak/provenance dan test pemilihan sumber belum lengkap; browser runtime perlu verifikasi |
+| Community web/API | Next.js TypeScript app, health/lookup API, Supabase schema/migrations/RLS/seed dan lookup RPC telah dikembangkan; lookup lokal dengan seed tercatat di changelog | Public reader/editor, auth/moderation end-to-end, deployment produksi, legal review dan beta operation belum boleh dianggap selesai |
+| Android | Kotlin/Compose preview scaffold dan CI APK/unit tests; MediaSession, notification/overlay fallback, local import dan Community client scaffold | Uji perangkat nyata, izin, baterai, safe area, signing/distribution dan Play policy belum terverifikasi |
+| CI & release | Workflow lintas platform, Community checks, Tauri checks dan Android build tersedia; v2.4.2 adalah baseline produk | Setiap merge wajib diperiksa pada exact SHA; runtime/signing/production artifacts tidak dapat disimpulkan dari compile/test saja |
+| Dokumentasi | PRD, changelog, README dan milestone files masih perlu direkonsiliasi dengan implementasi aktual | OPS-02 tetap wajib: hilangkan klaim milestone lama yang tidak cocok dengan source dan evidence terkini |
+| Risiko sumber | Multi-source provider fallback sudah tersedia; Kuwo dapat intermittent 301; tidak semua sumber memberi native word timing | Resolver harus mempertahankan fallback, membedakan native vs synthesized timing, dan tidak mengasumsikan API provider stabil |
 
 ---
 
@@ -67,6 +73,8 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | G3 | Integrasi klien yang mulus | Semua klien (macOS, Windows/Linux Electron, extension; Tauri bila aktif) dapat mengambil lirik komunitas; lookup klien dibatasi deadline 1500 ms dan tidak pernah memblokir tampilan sumber lain; fallback offline bekerja |
 | G4 | Kepercayaan & keamanan | 100% revisi published punya jejak moderator atau audit auto-publish; 0 temuan keamanan kritis; takedown hak cipta ditangani ≤72 jam; backup restore teruji |
 | G5 | Kualitas rekayasa | Semua PR lolos CI resmi 100%; release gate menjalankan Swift + Rust + Node + komunitas test; target API read p95 <300 ms (cached) / <500 ms (uncached) |
+| G6 | Universal lyrics contract | Semua klien yang dinyatakan didukung memakai adapter teruji untuk LyricsDocument kanonik; satu fixture lintas bahasa memeriksa kesetaraan parser, timing, metadata, dan fallback. Platform yang tidak diuji diberi status eksplisit, bukan klaim kompatibilitas. |
+| G7 | Provenance & trust | Kandidat lirik dapat membawa sumber, identitas track/variant, bahasa, revision/hash, atribusi/lisensi, cakupan timing, dan event verifikasi. Quality Index menjelaskan kelengkapan bukti; tidak mengklaim akurasi empiris tanpa dataset penilaian manusia yang terdokumentasi. |
 
 ### 3.2 Non-Goals (Final — tidak dikerjakan dalam PRD ini)
 
@@ -130,8 +138,10 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 | D-12 | **Bahasa UI web**: enam bahasa yang sama dengan klien (`en`, `id`, `ja`, `ko`, `zh-Hans`, `es`), default mengikuti locale browser. Bahasa konten memakai tag BCP-47 dan tidak dibatasi. |
 | D-13 | **Autentikasi**: Supabase Auth dengan email magic link + OAuth GitHub + Google. Username unik; email tidak pernah tampil publik. API token pribadi (prefix `nlc_`) di-hash SHA-256, ditampilkan sekali. |
 | D-14 | **Konten pengguna dirender sebagai teks** (tidak ada HTML mentah), validasi server-side, sanitasi, rate limit, audit log untuk semua aksi moderasi/admin. |
-| D-15 | **Versi rilis**: `v2.4.2` untuk Phase 0+1; `v2.5.0` untuk Phase 2+3 (komunitas baca + lirik lokal, beta); `v3.0.0` untuk launch komunitas (Phase 4–6). Nomor versi tidak dinaikkan di PR fitur; hanya di PR rilis terpisah setelah keputusan owner. |
+| D-15 | **Versi rilis**: `v2.4.2` untuk Phase 0+1; `v2.5.0` untuk Phase 2+3 (Community + Local Lyrics beta); `v3.0.0` untuk Universal Lyrics Platform + Community launch setelah RC dan semua owner gates. Nomor versi tidak dinaikkan di PR fitur; hanya di PR rilis terpisah setelah keputusan owner. |
 | D-16 | **Vendor netral di batas API**: semua akses klien lewat `/api/v1/*` (OpenAPI). Implementasi Supabase berada di balik lapisan repository server sehingga dapat diganti tanpa mengubah kontrak klien. |
+| D-17 | **Provenance envelope**: metadata asal, varian track, versi dokumen, atribusi/lisensi, timing provenance, dan event verifikasi disimpan sebagai envelope aditif di luar `LyricsDocument v1`; tidak mengubah payload kanonik atau membuat atribusi/lisensi berdasarkan tebakan. |
+| D-18 | **Explainable Quality Index**: skor kualitas menghitung kelengkapan dan bukti yang tersedia secara deterministik; tidak disebut akurasi empiris, tidak menggunakan popularitas sebagai bukti, dan menyatakan data hilang sebagai `unknown`. |
 
 ---
 
@@ -141,7 +151,7 @@ Revisi 1.1 menambahkan lapisan kompetitif yang aditif: analisis kompetitor publi
 |---|---|---|
 | **v2.4.2** | Phase 0 + Phase 1: hygiene, kontrak/regresi, perbaikan sinkronisasi JS | `SYNC-01..05`, `CONTRACT-01`, `REL-01..02`, `OPS-01..02` |
 | **v2.5.0** | Phase 2 + Phase 3: komunitas MVP (baca, editor, submit, moderasi) + integrasi klien baca + lirik lokal | `WEB-*`, `EDIT-*`, `MOD-*`, `API-*`, `CLIENT-*`, `CORE-*` |
-| **v3.0.0** | Phase 4–6: engagement komunitas, token/device submit, hardening, seed, launch | `COM-*`, `CLIENT-06..08`, `REL-03..05`, `LAUNCH-*` |
+| **v3.0.0** | Universal Lyrics Platform: Community, source resolver, Local Lyrics, provenance, explainable quality, cross-surface adapters, hardening dan launch setelah semua owner gate | `COM-*`, `CLIENT-*`, `PROV-*`, `QIDX-*`, `REL-03..05`, `LAUNCH-*` |
 
 > Requirement `EDGE-*` (§7.11, revisi 1.1) bersifat SHOULD/COULD dan **tidak memblokir** milestone. Bila owner memprioritaskan, `EDGE-*` dapat masuk `v3.0.0`; jika tidak, dikerjakan setelah `v3.0.0` dengan catatan penundaan di PR.
 
@@ -312,6 +322,32 @@ Prioritas: **MUST** (wajib untuk milestone terkait), **SHOULD** (diinginkan kuat
 | EDGE-14 | Interoperabilitas LRCLIB word-sync: parser `lyricsfile` YAML (`lines[].words`) + flag `hasWordSync` di klien; fixture offline; fallback ke LRC/format lama | SHOULD | P5 | Mock test `hasWordSync` true/false; fallback utuh; tidak ada dependensi wajib baru; test LRCLIB lama lulus |
 
 ---
+
+### 7.12 Lyric Provenance Passport (`PROV`)
+
+Provenance adalah envelope aditif di luar LyricsDocument v1 agar dokumen lirik tetap kompatibel dan sumber dapat ditelusuri tanpa mencampur kepemilikan hak dengan asal teknis.
+
+| ID | Requirement | Prioritas | Fase | Kriteria penerimaan |
+|---|---|---|---|---|
+| PROV-01 | Identitas asal: source kind, provider/source ID, retrieval timestamp, canonical source URL atau local/community identifier bila tersedia | MUST | P3 | Adapter/provider tests mempertahankan metadata; field tidak diketahui dinyatakan unknown/null, bukan dibuat-buat |
+| PROV-02 | Track identity envelope: normalized artist/title, duration, explicit variant dan BCP-47 content language | MUST | P3 | Track matching fixture membedakan live/cover/remix/acoustic dan bahasa; tidak menggabungkan varian yang tidak cocok |
+| PROV-03 | Integrity identity: document version, community revision ID bila berlaku, content hash dan hubungan superseded/revision | MUST | P3 | Hash deterministik untuk canonical serialization; perubahan isi menghasilkan hash berbeda; revision lama tidak ditimpa |
+| PROV-04 | Attribution and license: simpan atribusi dan lisensi hanya dari sumber yang menyediakannya; pisahkan provider, submitter, publisher, dan rights holder | MUST | P3 | API/klien menampilkan status diketahui/tidak diketahui; tidak mengklaim kontributor sebagai pemegang hak |
+| PROV-05 | Timing provenance: native, synthesized, manually edited, atau unavailable; coverage line/word/backing | MUST | P3 | Fixture membedakan timing asli dari sintesis; UI, resolver dan API tidak melabeli synthesized sebagai native |
+| PROV-06 | Verification events: schema validation, moderator review, accepted correction, report/takedown disposition dengan waktu dan aktor/role yang aman dipublikasikan | MUST | P4 | Audit trail immutable; public response tidak mengekspos PII atau informasi moderator yang privat |
+| PROV-07 | Privacy projection: public passport hanya mengeluarkan field aman; tidak memuat email, token, IP, private note atau path lokal pengguna | MUST | P3 | Contract/security tests memeriksa redaction untuk guest, member, moderator dan API token |
+
+### 7.13 Explainable Quality Index (`QIDX`)
+
+Quality Index adalah indikator **kelengkapan dan evidence**, bukan klaim bahwa teks lirik benar secara objektif. Skor hanya boleh dihitung dari komponen yang dapat diperiksa dan alasannya harus dapat dijelaskan.
+
+| ID | Requirement | Prioritas | Fase | Kriteria penerimaan |
+|---|---|---|---|---|
+| QIDX-01 | Deterministic quality breakdown: metadata completeness, format validity, timing coverage/source type, language metadata, provenance completeness, verification events | MUST | P4 | Input identik menghasilkan output identik; tiap komponen dan alasan dapat ditampilkan/diaudit |
+| QIDX-02 | Missing evidence semantics: data yang tidak tersedia tetap `unknown`, bukan otomatis dianggap benar atau salah | MUST | P4 | Test untuk missing provider, attribution, license, language dan verification event |
+| QIDX-03 | Accuracy-claim guard: dilarang menyebut skor sebagai lyric accuracy atau percentage correctness tanpa benchmark manusia yang representatif, metodologi dan periode yang dipublikasikan | MUST | P4 | Copy/API/docs tidak memakai klaim akurasi; benchmark gate terdokumentasi bila kelak dibuat |
+| QIDX-04 | Popularity separation: play count, views, likes atau reputasi kontributor tidak boleh menjadi bukti kebenaran teks/timing | MUST | P4 | Unit test scoring; kontribusi populer tidak otomatis menaikkan correctness/completeness |
+| QIDX-05 | Explainability and compatibility: API mengembalikan komponen/alasan secara additive; klien lama mengabaikan field yang tidak dikenal | MUST | P4 | OpenAPI contract test, compatibility fixture dan UI state saat skor belum tersedia |
 
 ## 8. Data Model & Format Lirik
 
@@ -655,6 +691,80 @@ Setiap task = satu PR (boleh digabung bila saling bergantung dan kecil) dengan j
 | P6.5 | Hypercare 2 minggu: pantau KPI, error, antrean moderasi, laporan; review PRD | P6.4 | Laporan pasca-launch; perbaikan hotfix lewat PR; PRD direvisi bila scope berubah |
 
 ---
+
+## 13.1 Universal Lyrics Platform — charter eksekusi 25 hari
+
+**Kickoff:** 26 Desember 2026, 04.08 WIB.
+**Hard deadline:** 20 Januari 2027, 11.08 WIB (deadline owner-adjusted; buffer closeout 7 jam).
+**Target akhir:** v3.0.0 Release Candidate dengan bukti acceptance lintas permukaan yang benar-benar tersedia. Ini bukan izin otomatis untuk membuat tag/release, deploy produksi, mengaktifkan kredensial produksi, atau menyatakan public launch. Public launch tetap tunduk pada owner actions §11.4 dan §16.
+
+Charter ini adalah urutan prioritas 25 hari di atas fase P0–P6; tidak menghapus requirement MUST, mengubah keputusan arsitektur, atau menganggap kode yang belum diuji sebagai selesai. Setiap hari adalah target alokasi, bukan alasan untuk melompati dependency atau quality gate. Bila dependency kritis terlambat, drop SHOULD/COULD lebih dahulu dan catat perubahan secara eksplisit.
+
+| Hari / tanggal | Fokus | Output yang harus dibuktikan |
+|---|---|---|
+| D1 · 26 Des | Baseline, ownership, anti-slop | Main SHA, daftar PR/branch/checks, inventory requirement, AGENTS.md, DESIGN.md, anti-slop policy, gap list berbasis source |
+| D2 · 27 Des | P0 reliability dan salvage | Perubahan PR #15 diselamatkan selektif ke PR baru dari main; perbaikan build blocker bila masih relevan; tidak ada merge langsung PR #15 |
+| D3 · 28 Des | Canonical engine contract | ENGINE_CONTRACT.md, LyricsDocument ms, fixture lintas bahasa dan uji adapter JS/Rust/Swift/TypeScript |
+| D4 · 29 Des | Source resolver foundation | Kontrak kandidat, exact/variant/duration matching, ranking deterministik, timeout 1500 ms, non-blocking fallback dan mock tests |
+| D5 · 30 Des | Data model & validator | Validator LyricsDocument v1, batas ukuran, timestamp monotonik, roundtrip LRC/Enhanced LRC/YRC, invalid payload tests |
+| D6 · 31 Des | Community security foundation | Migrasi idempoten, RLS/RBAC, auth flows di local/mock, audit fields, rate limit; tidak menyentuh production |
+| D7 · 1 Jan | Public API & search | OpenAPI contract, public lookup/search, pagination, caching/ETag, published-only visibility |
+| D8 · 2 Jan | Public web surfaces | Search, track/lyrics viewer, contributor profile, SEO, locale, keyboard/axe checks, empty/loading/error/offline states |
+| D9 · 3 Jan | Contributor editor | Draft, import/paste, structured editing, save/submit/withdraw, validasi server |
+| D10 · 4 Jan | Multilingual timing workspace | Line/word timing, romaji/transliteration, translation, backing vocals, fixture and regression tests |
+| D11 · 5 Jan | Revision integrity | Revision/diff/fork, conflict detection (409), immutable published revision, attribution and audit trail |
+| D12 · 6 Jan | Moderation operations | Queue, approve/reject/request changes, self-approval restrictions, reports, role tests |
+| D13 · 7 Jan | Security & rights workflow | XSS/authz/rate-limit tests, legal/takedown workflow, rights-aware contribution guard; legal review remains owner action |
+| D14 · 8 Jan | Deterministic Source Resolver | Multi-source candidate scoring and provenance-aware selection in JS/Rust; strict 1500 ms timeout and fail-soft |
+| D15 · 9 Jan | Local-first Lyrics Vault | Import/paste/edit/override/export, local cache, offline read, explicit opt-in before submit/sync |
+| D16 · 10 Jan | macOS client | RustBridge/Swift consumes canonical model, local override priority, source attribution and offline fallback |
+| D17 · 11 Jan | Windows/Linux Electron clients | JS engine parity, community resolver, local vault, cache migration, runtime/build verification per OS |
+| D18 · 12 Jan | Browser extension & web widget | Reuse contract/adapter, source labels, graceful unavailable state, functional extraction/lookup tests |
+| D19 · 13 Jan | Android device checkpoint | Real device smoke for Now Playing, permissions, overlay/notification fallback, safe-area behavior; if device unavailable mark BLOCKED |
+| D20 · 14 Jan | Cross-client E2E | Community lookup → resolver → displayed synced lyrics → offline/cache fallback across every supported test surface |
+| D21 · 15 Jan | Lyric Provenance Passport | Source URI/provider ID, track/variant, language, revision/hash, attribution/license, timing coverage, verification and correction events where available |
+| D22 · 16 Jan | Explainable Quality Index | Documented score components and reasons based on completeness/evidence; no unsupported accuracy claims; test score stability and missing evidence |
+| D23 · 17 Jan | Hardening | Security review, accessibility, performance baselines, privacy review, backup/restore in non-production, dependency audit |
+| D24 · 18 Jan | Beta and corpus | Rights-cleared seed corpus across five target languages; real beta contributors and moderation rehearsal; never fabricate content/users |
+| D25 · 19 Jan | RC verification | Full release-gate CI, artifact inventory, rollback/feature-flag drill, known limitations, RC readiness report finalized by the owner-adjusted hard deadline |
+
+### Definisi Universal Platform
+
+1. **Satu model, banyak adapters.** LyricsDocument v1 adalah kontrak data kanonik; JS, Rust, Swift, TypeScript, Android dan extension tidak boleh mengembangkan format yang saling berbeda. Timestamp internal tetap integer milidetik. Conversion ke format eksternal berada di adapter yang diuji.
+2. **Deterministic Source Resolver.** Resolver mengumpulkan kandidat dari Community dan provider yang sah/tersedia, memeriksa identitas lagu, versi/variant, bahasa, durasi, timing coverage, freshness, provenance dan trust signal. Ranking harus dapat dijelaskan; request ke satu sumber tidak boleh menahan sumber lain. Batas lookup klien tetap 1500 ms.
+3. **Local-first Lyrics Vault.** Lirik lokal dapat dibaca, diedit, diimpor, dan diekspor tanpa login. Override lokal mengalahkan hasil jaringan. Tidak ada unggah atau sinkronisasi lokal tanpa tindakan eksplisit pengguna.
+4. **Lyric Provenance Passport.** Metadata asal dan jejak revisi mengikuti lirik melalui API dan klien. Tampilkan hanya data yang benar-benar diketahui; jangan menyamakan provider, kontributor, dan pemegang hak.
+5. **Explainable Quality Index.** Nilai meliputi kelengkapan metadata, keberadaan native word timing, coverage, validasi format, asal yang terlacak, dan verifikasi komunitas yang dapat dibuktikan. Indeks bukan pernyataan akurasi lirik kecuali ada benchmark manusia yang representatif dan terdokumentasi.
+6. **Cross-surface, not false parity.** macOS, Windows/Linux Electron, extension, web/API dan Android memiliki status verifikasi terpisah. Android preview harus diuji di perangkat; iOS native bukan target charter; Tauri tetap eksperimen sampai ada evidence parity dan keputusan eksplisit.
+
+### Critical path dan prioritas yang boleh ditunda
+
+**Critical path:** contract + fixtures → validator/data model → API/community trust → editor/moderation/security → resolver + local vault → client adapters → E2E → provenance/quality → RC verification.
+
+Jika batas waktu terancam, tunda dahulu fitur engagement non-esensial (leaderboard lanjutan, komentar berutas, in-app notifications), OAuth provider kedua, source providers tambahan yang tidak stabil, WASAPI auto-align, Tauri migration, theme marketplace/plugin ecosystem, native iOS, dan fitur visual dekoratif. Jangan menunda authz/RLS, hak cipta/takedown, local fallback, regression tests, provenance, ataupun observability minimum demi mengejar tanggal.
+
+### Gate D25 — syarat Release Candidate
+
+- [ ] Semua requirement MUST pada jalur P0–P3 yang dipertahankan mempunyai PR merged dan CI main pada exact merge SHA lulus.
+- [ ] Community lookup/search, LyricsDocument validator, revision integrity, moderation/RBAC, rate limit dan takedown workflow telah diuji di local/staging.
+- [ ] Source resolver tidak memblokir sumber lain; batas 1500 ms, ranking, cache, attribution dan fallback dibuktikan melalui automated tests.
+- [ ] Local Vault dapat beroperasi offline dan tidak mengunggah data tanpa instruksi eksplisit.
+- [ ] Platform matrix mencatat build, test, runtime, device, signing dan batas yang belum diverifikasi per OS.
+- [ ] Tidak ada temuan security Critical/High yang tidak dimitigasi; backup/restore diuji di non-production.
+- [ ] UI/copy melewati anti-slop Delivery Gate; seluruh kontrol berfungsi, keyboard/focus, kontras, reduced motion, dan state error/offline diverifikasi.
+- [ ] Konten seed memiliki hak/izin yang jelas; angka kontributor/beta hanya memakai orang nyata yang benar-benar ikut.
+- [ ] Owner action (legal approval, prod credentials, OAuth/email, DNS, production backup/monitoring, beta recruitment) dicatat dan tidak diasumsikan selesai.
+- [ ] RC readiness report menyebut PASS / BLOCKED per gate, bukti, SHA dan owner action yang tersisa.
+
+**Makna final:** bila seluruh gate teknis lolos, hasilnya adalah v3.0.0 RC. Bila legal approval, rights-cleared corpus, production credentials, perangkat uji, atau pengguna beta nyata belum tersedia, statusnya BLOCKED — Owner Action, bukan public launch. Tag/release dan production deployment tetap memerlukan persetujuan owner terpisah sesuai §16.
+
+### Hasil yang tidak boleh dikorbankan demi cepat
+
+- Tidak ada fitur palsu, metrik palsu, testimoni fiktif, seed contributor fiktif, atau klaim cross-platform tested tanpa hasil per platform.
+- Tidak ada merge ketika gate belum selesai atau PR lain masih mengunci file/area terkait.
+- Tidak ada breaking change kontrak tanpa adapter/migrasi kompatibel dan fixture.
+- Tidak ada bypass RLS/auth, copyright/takedown, consent, atau offline fallback.
+- Tidak ada UI generik yang dibuat hanya untuk memenuhi daftar fitur; setiap keputusan visual harus mempunyai tujuan dan lolos anti-slop gate.
 
 ## 14. Protokol Kerja AI Agent
 
