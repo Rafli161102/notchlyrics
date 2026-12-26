@@ -311,6 +311,23 @@ function cachedTrack(cacheDir, opts = TRACK) {
     doc: { schemaVersion: 1, language: 'en', lines: [{ timeMs: 1235, endTimeMs: 2234, text: 'round me' }] }
   }), { now: () => T0 });
   check(rounded.lines[0].time === 1.235 && rounded.lines[0].endTime === 2.234, 'ms -> seconds keeps 3 decimal places');
+  const millisecondEdges = documentToResult(makeMatch({
+    doc: {
+      schemaVersion: 1,
+      language: 'en',
+      lines: [{
+        timeMs: 1,
+        endTimeMs: 1234,
+        text: 'millisecond edges',
+        words: [{ text: 'edge', timeMs: 999, durationMs: 50 }]
+      }]
+    }
+  }), { now: () => T0 });
+  check(millisecondEdges.lines[0].time === 0.001 &&
+    millisecondEdges.lines[0].endTime === 1.234 &&
+    millisecondEdges.lines[0].words[0].time === 0.999 &&
+    millisecondEdges.lines[0].words[0].duration === 0.05,
+  'canonical integer milliseconds preserve 1 ms and sub-second word boundaries at the JS adapter');
   check(rounded.hasWordTimings === false && rounded.communityNativeWordTimings === false, 'line-level document reports no native word timings');
   check(!Object.prototype.hasOwnProperty.call(rounded.lines[0], 'words') && rounded.lines[0].backingText === null && rounded.lines[0].backingIsSuffix === false, 'line-level conversion fills safe defaults');
   check(!Object.prototype.hasOwnProperty.call(rounded.lines[0], 'backingTime') && !Object.prototype.hasOwnProperty.call(rounded.lines[0], 'romaText'), 'absent optional fields stay absent');

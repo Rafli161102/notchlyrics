@@ -4,6 +4,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), version
 
 ## [Unreleased]
 ### Changed
+- **Canonical millisecond adapter regression (D3 / PRD §8.3):** added boundary coverage for 1 ms line starts, 1234 ms line ends, and 999 ms word starts through the Community-to-JS seconds adapter; no wire-format or runtime behavior changed.
 - **Universal macOS Rust packaging (OPS-01 / REL-02):** CI installs both Apple target triples before packaging, and `build.sh` verifies the bundled Rust dylib contains `arm64` and `x86_64` after `lipo` assembly.
 - **Universal Lyrics Platform sprint charter (PRD v1.6 / roadmap):** aligned the RC reporting deadline to 20 January 2027, 11:08 WIB and recorded the owner-approved automation path: Executor writes; PR Gate independently reviews and alone merges; tag, GitHub Release and application production deployment may run automatically only after exact-SHA review, required checks, release artifacts and health gates pass. Sensitive infrastructure, credentials, policy and destructive changes remain owner-approved.
 ### Added
