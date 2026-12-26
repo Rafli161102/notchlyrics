@@ -134,6 +134,7 @@ if command -v cargo >/dev/null 2>&1; then
         lipo -create -output "$RUST_OUT" \
           "$ROOT/core/target/aarch64-apple-darwin/release/$RUST_ARTIFACT" \
           "$ROOT/core/target/x86_64-apple-darwin/release/$RUST_ARTIFACT"
+        lipo "$RUST_OUT" -verify_arch arm64 x86_64
         print "    bundled:  $RUST_ARTIFACT (universal)"
       else
         RUST_SRC="$ROOT/core/target/${RUST_TARGETS[0]}/release/$RUST_ARTIFACT"
