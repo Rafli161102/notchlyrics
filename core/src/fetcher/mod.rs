@@ -8,9 +8,15 @@ mod kuwo;
 mod lrclib;
 mod netease;
 
+use std::time::{Duration, Instant};
+
 use crate::cache::{CacheEntryV2, CacheManager};
+use crate::resolver::{
+    race_sources, resolve_candidates, LyricCandidate, ResolverQuery, SourceKind, SourceTask,
+    LOOKUP_DEADLINE_MS,
+};
 use crate::timing::synthesize_word_timings;
-use crate::types::{track_v1_from_v2, track_v2_from_parsed, CoreTrack, CoreTrackV2};
+use crate::types::{track_v1_from_v2, track_v2_from_parsed, CoreTrack, CoreTrackV2, ParsedTrack};
 
 use self::community::{community_base_url, fetch_community, CommunityMeta, COMMUNITY_SOFT_TTL_MS};
 use self::kugou::fetch_kugou;
@@ -143,13 +149,73 @@ pub fn fetch_track_v2(artist: &str, title: &str) -> Option<CoreTrackV2> {
 /// 2. Other fresh entries (24-hour TTL) return immediately.
 /// 3. The community lookup is tried first with a 1500 ms deadline.
 /// 4. If the refresh fails and a stale community entry exists, it is served.
-/// 5. Otherwise the legacy chain runs: LRCLIB -> NetEase -> Kugou -> Kuwo.
+/// 5. Otherwise LRCLIB, NetEase, Kugou and Kuwo are raced concurrently within
+///    the remaining lookup budget and the deterministic resolver picks the best
+///    eligible candidate.
 pub fn fetch_track_with_cache_path_v2(
     artist: &str,
     title: &str,
     cache_path: &str,
 ) -> Option<CoreTrackV2> {
     fetch_track_with_context(artist, title, cache_path, &community_base_url())
+}
+
+type ProviderFetcher = fn(&reqwest::blocking::Client, &str, &str) -> Option<ParsedTrack>;
+
+fn provider_client(timeout: Duration) -> Option<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .timeout(timeout)
+        .connect_timeout(timeout)
+        .user_agent(format!(
+            "NotchLyrics/{} (rust-core)",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .build()
+        .ok()
+}
+
+fn provider_task(
+    source: SourceKind,
+    fetcher: ProviderFetcher,
+    artist: &str,
+    title: &str,
+    timeout: Duration,
+) -> (SourceKind, SourceTask<LyricCandidate>) {
+    let artist = artist.to_string();
+    let title = title.to_string();
+    let task = Box::new(move || {
+        let client = provider_client(timeout)?;
+        let parsed = fetcher(&client, &artist, &title)?;
+        Some(LyricCandidate::from_parsed(source, parsed))
+    });
+    (source, task)
+}
+
+fn fetch_from_providers(artist: &str, title: &str, budget: Duration) -> Option<CoreTrackV2> {
+    if budget.is_zero() {
+        return None;
+    }
+    let tasks = vec![
+        provider_task(SourceKind::Lrclib, fetch_lrclib, artist, title, budget),
+        provider_task(SourceKind::Netease, fetch_netease, artist, title, budget),
+        provider_task(SourceKind::Kugou, fetch_kugou, artist, title, budget),
+        provider_task(SourceKind::Kuwo, fetch_kuwo, artist, title, budget),
+    ];
+    let race = race_sources(tasks, budget);
+    let candidates = race
+        .completed
+        .into_iter()
+        .filter_map(|outcome| outcome.value)
+        .collect();
+    let resolution = resolve_candidates(&ResolverQuery::new(artist, title), candidates);
+    let selected = resolution.selected?;
+    let mut track = track_v2_from_parsed(ParsedTrack {
+        title: selected.title,
+        artist: selected.artist,
+        lines: selected.lines,
+    });
+    synthesize_word_timings(&mut track.lines);
+    Some(track)
 }
 
 fn fetch_track_with_context(
@@ -169,6 +235,7 @@ fn fetch_track_with_context(
             return Some(cached);
         }
     }
+    let lookup_started = Instant::now();
     if let Some(found) = fetch_community(artist, title, community_base_url) {
         let mut track = track_v2_from_parsed(found.parsed);
         synthesize_word_timings(&mut track.lines);
@@ -178,17 +245,8 @@ fn fetch_track_with_context(
     if let Some(stale) = stale_community {
         return prepare_cached_entry(&cache, stale);
     }
-    let client = reqwest::blocking::Client::builder()
-        .timeout(std::time::Duration::from_secs(15))
-        .user_agent("NotchLyrics/2.4.2 (rust-core)")
-        .build()
-        .ok()?;
-    let parsed = fetch_lrclib(&client, artist, title)
-        .or_else(|| fetch_netease(&client, artist, title))
-        .or_else(|| fetch_kugou(&client, artist, title))
-        .or_else(|| fetch_kuwo(&client, artist, title))?;
-    let mut track = track_v2_from_parsed(parsed);
-    synthesize_word_timings(&mut track.lines);
+    let budget = Duration::from_millis(LOOKUP_DEADLINE_MS).saturating_sub(lookup_started.elapsed());
+    let track = fetch_from_providers(artist, title, budget)?;
     store_cache(&cache, artist, title, &track);
     Some(track)
 }
@@ -216,6 +274,11 @@ mod tests {
             romaji: text.to_string(),
             ..CoreLineV2::default()
         }
+    }
+
+    #[test]
+    fn provider_race_skips_when_lookup_budget_is_exhausted() {
+        assert!(fetch_from_providers("Artist", "Title", Duration::ZERO).is_none());
     }
 
     #[test]
