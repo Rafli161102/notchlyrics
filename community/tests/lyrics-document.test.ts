@@ -1,9 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   documentHasWordTimings,
   validateLyricsDocument,
   type LyricsDocumentV1
 } from '../src/lib/lyrics-document';
+
+type RegressionCorpus = {
+  schemaVersion: number;
+  cases: Array<{
+    id: string;
+    language: string;
+    expectedLines: Array<{ timeMs: number; text: string; minimumWords: number }>;
+  }>;
+};
 
 function validDoc(): LyricsDocumentV1 {
   return {
@@ -54,6 +64,38 @@ describe('validateLyricsDocument', () => {
     delete doc.lines[1].backingWords;
     expect(documentHasWordTimings(doc)).toBe(false);
     expect(validateLyricsDocument(doc, { trackDurationMs: 210000 })).toEqual({ ok: true });
+  });
+
+  it('accepts the shared multilingual fixture through the TypeScript validator', () => {
+    const fixtureUrl = new URL('../../tests/fixtures/lyrics-regression.json', import.meta.url);
+    const corpus = JSON.parse(readFileSync(fixtureUrl, 'utf8')) as RegressionCorpus;
+
+    expect(corpus.schemaVersion).toBe(1);
+    expect(corpus.cases).toHaveLength(5);
+
+    for (const testCase of corpus.cases) {
+      const doc: LyricsDocumentV1 = {
+        schemaVersion: 1,
+        language: testCase.language,
+        lines: testCase.expectedLines.map(({ timeMs, text }) => ({ timeMs, text }))
+      };
+
+      expect(validateLyricsDocument(doc)).toEqual({ ok: true });
+      expect(doc.lines.map((line) => line.timeMs)).toEqual(
+        testCase.expectedLines.map((line) => line.timeMs)
+      );
+      expect(doc.lines.map((line) => line.text)).toEqual(
+        testCase.expectedLines.map((line) => line.text)
+      );
+
+      const fractionalTimestamp: LyricsDocumentV1 = {
+        ...doc,
+        lines: doc.lines.map((line, index) =>
+          index === 0 ? { ...line, timeMs: line.timeMs + 0.5 } : line
+        )
+      };
+      expect(validateLyricsDocument(fractionalTimestamp).ok).toBe(false);
+    }
   });
 
   const invalidCases: Array<[string, (doc: any) => void]> = [

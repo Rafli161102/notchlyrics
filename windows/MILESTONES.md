@@ -19,6 +19,7 @@
 - raw Japanese per kana `words`, `mainWords`, `backingWords`, rendered words
 - CJK character-unit synthesis in JS and Swift; old cache entries are synthesized and their `hasWordTimings` metadata is corrected/persisted; combined parenthetical word arrays split into main/backing timings
 - `ENGINE_CONTRACT.md`, `tests/fixtures/lyrics-regression.json`; corpus assertions in Windows, Swift, and Rust parser tests
+- Community TypeScript `LyricsDocument v1` validator test reads the same fixture and checks all five languages, canonical millisecond values, and rejection of fractional timestamps; this is validator coverage, not a TypeScript playback-engine parity claim.
 - `renderedWords` output builder uses incremental Kuroshiro prefix rendering + `formatRomajiSpacing`; recovers `motte ki ta`→`mottekita`, `matte i ta`→`matteita`, simple + verbal cases when rendered output comes from Kuroshiro
 - `wordSpeedScale`, `endTime`, breaks, `playingLead`, `manualOffset`, `backingOffsetSeconds`, seek, pause/resume, loop, track change, duration sticky
 - `tests/handle-media-state`, `tests/lyrics-timing`, `tests/lyrics-engine`
