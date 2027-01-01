@@ -39,6 +39,29 @@ const {
   fetchCommunityLyrics,
   isCommunityCacheStale
 } = require('./engine/community');
+const {
+  SCHEMA_VERSION,
+  MAX_DOCUMENT_BYTES,
+  MAX_LINES,
+  MAX_WORDS_PER_LINE,
+  toMs,
+  toSeconds,
+  validateLyricPayload,
+  linesToDocument,
+  documentToLines,
+  linesToLrc,
+  linesToEnhancedLrc
+} = require('./engine/validator');
+const {
+  DEFAULT_LOOKUP_BUDGET_MS,
+  DURATION_TOLERANCE_MS,
+  SOURCE_PRIORITY,
+  TIMING_ORIGIN_PRIORITY,
+  detectVariant,
+  evaluateCandidate,
+  resolveCandidates,
+  raceSources
+} = require('./engine/resolver');
 
 module.exports = {
   normalizeDashSeparators,
@@ -71,6 +94,25 @@ module.exports = {
   documentToResult,
   fetchCommunityLyrics,
   isCommunityCacheStale,
+  SCHEMA_VERSION,
+  MAX_DOCUMENT_BYTES,
+  MAX_LINES,
+  MAX_WORDS_PER_LINE,
+  toMs,
+  toSeconds,
+  validateLyricPayload,
+  linesToDocument,
+  documentToLines,
+  linesToLrc,
+  linesToEnhancedLrc,
+  DEFAULT_LOOKUP_BUDGET_MS,
+  DURATION_TOLERANCE_MS,
+  SOURCE_PRIORITY,
+  TIMING_ORIGIN_PRIORITY,
+  detectVariant,
+  evaluateCandidate,
+  resolveCandidates,
+  raceSources,
   findActiveLineIndex,
   computeLineProgress,
   computeFrameState
