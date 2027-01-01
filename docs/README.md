@@ -5,9 +5,13 @@ Dokumentasi proyek NotchLyrics. Gunakan file ini sebagai pintu masuk saat mainte
 ## Dokumen utama
 
 - [`../README.md`](../README.md) — gambaran produk, fitur, instalasi, build, dan platform.
+- [`CASE_STUDY.md`](./CASE_STUDY.md) — studi kasus teknis & arsitektur NotchLyrics.
+- [`../ENGINE_CONTRACT.md`](../ENGINE_CONTRACT.md) — kontrak lintas-engine (waktu, validasi, dan D4 resolver).
+- [`../DESIGN.md`](../DESIGN.md) — arah visual dan UX.
 - [`../PRD.md`](../PRD.md) — PRD produk (baseline + revisi aditif). Sumber kebenaran requirement (`SYNC-*`, `EDIT-*`, `API-*`, `AND-*`, dll.).
 - [`../CHANGELOG.md`](../CHANGELOG.md) — riwayat perubahan.
 - [`../MILESTONE_RUST_PORTING.md`](../MILESTONE_RUST_PORTING.md) — status porting Rust core.
+- [`../ROADMAP_UNIVERSAL_PLATFORM_25D.md`](../ROADMAP_UNIVERSAL_PLATFORM_25D.md) — roadmap 25 hari menuju v3.0.0 RC.
 - [`PROJECT_STRUCTURE.md`](./PROJECT_STRUCTURE.md) — peta folder & aturan maintenance.
 - [`ANDROID.md`](./ANDROID.md) — ringkasan track Android dan pointer ke implementasi.
 

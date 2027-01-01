@@ -16,6 +16,23 @@ Project requirements and release gates are documented in [PRD.md](PRD.md).
 
 The [Universal Lyrics Platform 25-day roadmap](ROADMAP_UNIVERSAL_PLATFORM_25D.md) defines the time-boxed route to a v3.0.0 Release Candidate. Repository agent work follows [AGENTS.md](AGENTS.md), [DESIGN.md](DESIGN.md), and the [anti-AI-slop policy](antislop.md).
 
+### Documentation & Case Study
+
+| Document | Description |
+| :--- | :--- |
+| [docs/CASE_STUDY.md](docs/CASE_STUDY.md) | Engineering case study: problem, architecture, trade-offs, and current status |
+| [docs/README.md](docs/README.md) | Full documentation index across all platforms and modules |
+| [ENGINE_CONTRACT.md](ENGINE_CONTRACT.md) | Shared timing, `LyricsDocument v1`, and D4 source resolver contract |
+| [DESIGN.md](DESIGN.md) | Visual, typography, and UX direction |
+| [PRD.md](PRD.md) | Authoritative product requirements and release gates |
+| [ROADMAP_UNIVERSAL_PLATFORM_25D.md](ROADMAP_UNIVERSAL_PLATFORM_25D.md) | 25-day execution roadmap to `v3.0.0` RC |
+| [MILESTONE_RUST_PORTING.md](MILESTONE_RUST_PORTING.md) | Rust core porting milestones and ABI v2 status |
+| [CHANGELOG.md](CHANGELOG.md) | Release history and unreleased changes |
+| [core/README.md](core/README.md) | Rust core crate and C ABI overview |
+| [community/README.md](community/README.md) | Next.js + Supabase Community backend notes |
+| [windows/README.md](windows/README.md) | Windows & Linux Electron app documentation |
+| [docs/ANDROID.md](docs/ANDROID.md) | Android preview track summary |
+
 Real-time synchronized karaoke lyrics for the **macOS Touch Bar**, **macOS Top-Center Notch Overlay**, **Windows 10/11 Desktop Notch Overlay**, **Linux Desktop (MPRIS2)**, **Chromium/Edge/Brave Browser Extension**, and an **Android pre-release scaffold**.
 
 Designed around **Golden Ratio ($\varphi \approx 1.618$) proportions**, **pure OLED `#000000` black surfaces**, **album-matched adaptive text colors**, **multi-line zero-truncation Notch rendering**, and **real-time vocal intonation & BPM audio auto-sync**.
