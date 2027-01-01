@@ -78,6 +78,32 @@ corpus.
 - Parsers must preserve source text and stable line order. They may discard
   metadata/credit rows, but must not silently reinterpret lyric text as HTML.
 
+## Source resolver (D4/D14 foundation)
+
+- The Rust resolver (`core/src/resolver.rs`) evaluates `LyricCandidate` values
+  against a `ResolverQuery` and returns a `Resolution` containing the selected
+  candidate, an ordered score trace (`CandidateScore` with `ScoreReason` codes
+  and points), and rejected candidates with reason codes.
+- Hard eligibility: language must match when both sides are known (case-insensitive
+  BCP-47 tag or primary subtag), duration must be within ±3000 ms when both
+  sides are known, title/artist must not contradict the query, and explicit
+  variant markers (`live`, `cover`, `remix`, `acoustic`, `instrumental`, plus
+  `studio`) must not conflict. Variant markers are read only from bracket groups
+  and ` - ` suffixes so titles such as "Live Forever" stay studio/unspecified.
+- Ranking is deterministic and independent of candidate input order: score
+  descending, then timing origin (native > synthesized > line-only), then source
+  priority (local > community > LRCLIB > NetEase > Kugou > Kuwo > other), then
+  newer `updated_at_ms`, then stable candidate id/content. Score components are
+  title/artist match, duration proximity, variant match, native vs synthesized
+  timing, backing vocals, and source provenance; popularity and play counts are
+  never inputs.
+- Missing metadata (duration, language, artist, variant) is unknown, not a
+  mismatch and not a penalty. Synthesized timing never receives the native timing
+  score.
+- Provider lookups race concurrently via `race_sources` and only results that
+  arrive within the remaining 1500 ms client lookup budget are eligible; slow
+  or hung sources are reported as timed out and cannot block a completed source.
+
 ## Shared regression corpus
 
 The fixture records canonical millisecond starts and expected text for Japanese,

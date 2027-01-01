@@ -9,6 +9,7 @@ Rust cdylib/rlib untuk logika inti lirik (fetch/parse/romanize/cache) yang dipak
 - `src/types.rs` — tipe data
 - `src/lrc.rs` — parser LRC
 - `src/fetcher/` - sumber lirik (NotchLyrics Community, LRCLIB, NetEase, Kugou, Kuwo); `community.rs` memakai `GET /api/v1/lyrics/lookup` dengan timeout 1500 ms, validasi `LyricsDocument v1`, TTL lunak cache 7 hari, dan fallback
+- `src/resolver.rs` - deterministic source resolver (D4/D14): kontrak kandidat, matching bahasa/durasi/varian/identitas, skor dengan alasan, tie-break deterministik, dan `race_sources` non-blocking dalam batas 1500 ms
 - `src/romanizer.rs` + `src/kamus/` - romanisasi
 - `src/cache.rs` - cache JSON
 - `src/ffi.rs` - C ABI exports

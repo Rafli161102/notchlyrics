@@ -23,6 +23,7 @@ mod fetcher;
 mod ffi;
 pub mod kamus;
 mod lrc;
+pub mod resolver;
 mod romanizer;
 mod timing;
 mod types;
@@ -37,6 +38,11 @@ pub use ffi::{
     fetch_lyrics_v2, free_track_result, free_track_result_v2, notchlyrics_core_abi_version,
     notchlyrics_core_version, notchlyrics_free_string, romanize_japanese, romanize_korean,
     romanize_mandarin, CORE_ABI_VERSION,
+};
+pub use resolver::{
+    race_sources, resolve_candidates, CandidateScore, LyricCandidate, RaceResult,
+    RejectedCandidate, Resolution, ResolverQuery, ScoreReason, SourceKind, SourceOutcome,
+    SourceTask, TimingOrigin, Variant, DURATION_TOLERANCE_MS, LOOKUP_DEADLINE_MS,
 };
 pub use types::{
     CoreLine, CoreLineV2, CoreTrack, CoreTrackV2, CoreWordV2, LyricLine, TrackResult, TrackResultV2,
